@@ -1,0 +1,92 @@
+package com.erp.backend.services;
+
+import com.erp.backend.entities.Project;
+import com.erp.backend.entities.Task;
+import com.erp.backend.entities.Tenant;
+import com.erp.backend.entities.User;
+import com.erp.backend.enums.TaskPriority;
+import com.erp.backend.enums.TaskStatus;
+import com.erp.backend.repositories.ProjectRepository;
+import com.erp.backend.repositories.TaskRepository;
+import com.erp.backend.repositories.TenantRepository;
+import com.erp.backend.repositories.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class TaskService {
+
+    private final TaskRepository taskRepository;
+    private final ProjectRepository projectRepository;
+    private final TenantRepository tenantRepository;
+    private final UserRepository userRepository;
+
+    public TaskService(TaskRepository taskRepository,
+                       ProjectRepository projectRepository,
+                       TenantRepository tenantRepository,
+                       UserRepository userRepository) {
+        this.taskRepository = taskRepository;
+        this.projectRepository = projectRepository;
+        this.tenantRepository = tenantRepository;
+        this.userRepository = userRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Task> findByTenant(Long tenantId) {
+        return taskRepository.findByTenantId(tenantId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Task> findById(Long tenantId, Long taskId) {
+        return taskRepository.findByIdAndTenantId(taskId, tenantId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Task> findByAssignee(Long tenantId, Long userId) {
+        return taskRepository.findByAssigneeAndTenant(userId, tenantId);
+    }
+
+    @Transactional
+    public Task createTask(Long tenantId,
+                          Long projectId,
+                          Long assigneeId,
+                          String title,
+                          String description,
+                          String priority,
+                          LocalDate dueDate) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+
+        Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
+
+        User assignee = userRepository.findById(assigneeId)
+            .orElseThrow(() -> new IllegalArgumentException("User not found: " + assigneeId));
+
+        if (!assignee.getTenant().getId().equals(tenantId)) {
+            throw new IllegalArgumentException("User does not belong to this tenant");
+        }
+
+        Task task = new Task();
+        task.setTenant(tenant);
+        task.setProject(project);
+        task.setAssignee(assignee);
+        task.setTitle(title == null || title.isBlank() ? "Untitled task" : title.trim());
+        task.setDescription(description);
+        task.setStatus(TaskStatus.NOT_STARTED);
+        task.setPriority(TaskPriority.valueOf(priority == null ? "NORMAL" : priority.trim().toUpperCase()));
+        task.setDueDate(dueDate == null ? LocalDate.now().plusDays(7) : dueDate);
+        task.setEstimatedHours(BigDecimal.ZERO);
+        task.setActualHours(BigDecimal.ZERO);
+        task.setCreatedAt(LocalDateTime.now());
+        task.setUpdatedAt(LocalDateTime.now());
+
+        return taskRepository.save(task);
+    }
+}

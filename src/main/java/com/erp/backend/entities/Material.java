@@ -1,0 +1,71 @@
+package com.erp.backend.entities;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "materials")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Material {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false, unique = true)
+    private String sku;
+
+    @Column(length = 100)
+    private String category;
+
+    @Column(length = 100)
+    private String supplier;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal purchasePrice;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal salesPrice;
+
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal vat;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal stockQuantity;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal reorderPoint;
+
+    @Column(length = 500)
+    private String notes;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(nullable = false)
+    private LocalDateTime updatedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tenant_id", nullable = false)
+    private Tenant tenant;
+
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+}

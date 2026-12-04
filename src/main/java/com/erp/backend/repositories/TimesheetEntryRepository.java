@@ -1,0 +1,27 @@
+package com.erp.backend.repositories;
+
+import com.erp.backend.entities.TimesheetEntry;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+public interface TimesheetEntryRepository extends JpaRepository<TimesheetEntry, Long> {
+    @Query("SELECT t FROM TimesheetEntry t WHERE t.id = :id AND t.tenant.id = :tenantId")
+    Optional<TimesheetEntry> findByIdAndTenantId(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT t FROM TimesheetEntry t WHERE t.user.id = :userId AND t.tenant.id = :tenantId ORDER BY t.workDate DESC")
+    List<TimesheetEntry> findByUserAndTenant(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT t FROM TimesheetEntry t WHERE t.user.id = :userId AND t.workDate = :workDate AND t.tenant.id = :tenantId")
+    List<TimesheetEntry> findByUserAndDate(@Param("userId") Long userId, @Param("workDate") LocalDate workDate, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT t FROM TimesheetEntry t WHERE t.workDate >= :startDate AND t.workDate <= :endDate AND t.user.id = :userId AND t.tenant.id = :tenantId")
+    List<TimesheetEntry> findByUserAndDateRange(@Param("userId") Long userId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT t FROM TimesheetEntry t WHERE t.project.id = :projectId AND t.tenant.id = :tenantId ORDER BY t.workDate DESC")
+    List<TimesheetEntry> findByProjectAndTenant(@Param("projectId") Long projectId, @Param("tenantId") Long tenantId);
+}

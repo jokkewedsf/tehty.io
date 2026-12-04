@@ -1,0 +1,227 @@
+# ERP Backend - Production Deployment Guide
+
+## Overview
+
+This guide describes how to deploy the ERP backend as a multi-tenant SaaS application with PostgreSQL for production use.
+
+## Architecture
+
+- **Multi-Tenancy Model**: Tenant-per-domain (e.g., `client.yourdomain.com`)
+- **Data Model**: Full tenant isolation with tenant-scoped repository queries
+- **Authentication**: HTTP Basic Auth with Spring Security RBAC
+- **Database**: PostgreSQL with connection pooling (HikariCP)
+- **API**: RESTful endpoints with tenant-context validation
+
+## Prerequisites
+
+- Java 17+
+- PostgreSQL 12+
+- Maven 3.9+
+- SSL certificates (recommended)
+
+## Database Setup
+
+### Create PostgreSQL Database
+
+```bash
+createdb erpdb
+createuser erpuser
+psql -c "ALTER USER erpuser WITH PASSWORD 'your-secure-password';"
+psql -c "GRANT ALL PRIVILEGES ON DATABASE erpdb TO erpuser;"
+```
+
+### Connection String Format
+
+```
+jdbc:postgresql://host:5432/erpdb?sslmode=require&application_name=erp-backend
+```
+
+## Environment Variables
+
+Set these environment variables on the server:
+
+```bash
+# Database Connection
+export DB_URL="jdbc:postgresql://your-postgres-server:5432/erpdb?sslmode=require"
+export DB_USERNAME="erpuser"
+export DB_PASSWORD="your-secure-password"
+export DB_SSL_MODE="require"
+
+# Server Configuration
+export SERVER_PORT="8080"
+export ADMIN_USERNAME="admin"
+export ADMIN_PASSWORD="your-secure-admin-password"
+```
+
+## Build & Deploy
+
+### Build the Application
+
+```bash
+mvn clean package -DskipTests -Pprod
+```
+
+### Run with PostgreSQL Profile
+
+```bash
+java -jar target/erp-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+```
+
+## Tenant Initialization
+
+Create a new tenant:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@tenant.yourdomain.com",
+    "password": "admin123",
+    "tenantName": "Tenant Name",
+    "tenantSubdomain": "tenant"
+  }'
+```
+
+Access tenant by subdomain:
+
+```
+http://tenant.yourdomain.com:8080/api/admin/dashboard
+```
+
+Or by header:
+
+```bash
+curl -H "X-Tenant-Id: tenant" http://localhost:8080/api/admin/dashboard
+```
+
+## Security Configuration
+
+### SSL/TLS
+
+The PostgreSQL configuration expects SSL connections in production:
+
+```properties
+# application-prod.properties
+spring.datasource.hikari.jdbc-url-properties=sslmode=require&ssl=true
+```
+
+### Admin Credentials
+
+Change default admin credentials immediately:
+
+```bash
+export ADMIN_USERNAME="your-secure-username"
+export ADMIN_PASSWORD="your-secure-password"
+```
+
+## Connection Pooling
+
+HikariCP connection pool defaults:
+
+- **Maximum Pool Size**: 20
+- **Minimum Idle**: 5
+- **Connection Timeout**: 30 seconds
+- **Idle Timeout**: 10 minutes
+- **Max Lifetime**: 30 minutes
+
+Tune these in PostgresConfig.java for your workload.
+
+## Tenant Isolation
+
+All repository queries enforce tenant-scoped access:
+
+```java
+// Only returns data for the specific tenant
+List<Product> products = productRepository.findByTenantId(tenantId);
+
+// Cross-tenant lookups return empty
+Optional<Product> product = productRepository.findByIdAndTenantId(productId, wrongTenantId);
+```
+
+The `TenantFilter` extracts tenant ID from:
+
+1. `X-Tenant-Id` HTTP header (priority)
+2. Subdomain prefix (e.g., `client.yourdomain.com`)
+
+## Monitoring
+
+Health endpoint (requires authentication):
+
+```bash
+curl -u admin:password http://localhost:8080/actuator/health
+```
+
+Metrics available at:
+
+```
+/actuator/metrics
+/actuator/info
+```
+
+## Database Migrations
+
+The schema is auto-generated on startup with `spring.jpa.hibernate.ddl-auto=validate`.
+
+For production, pre-create the schema:
+
+```bash
+# Set ddl-auto=validate and run the application once to create schema
+# Then keep it as validate to prevent schema changes
+```
+
+## Backup & Recovery
+
+Regular PostgreSQL backups:
+
+```bash
+pg_dump -U erpuser erpdb > backup.sql
+psql -U erpuser erpdb < backup.sql
+```
+
+## Performance Tuning
+
+### Hibernate Batch Processing
+
+Set for bulk operations:
+
+```properties
+spring.jpa.properties.hibernate.jdbc.batch_size=20
+spring.jpa.properties.hibernate.order_inserts=true
+spring.jpa.properties.hibernate.order_updates=true
+```
+
+### PostgreSQL Connection Tuning
+
+Recommended settings in postgresql.conf:
+
+```ini
+max_connections = 200
+shared_buffers = 256MB
+effective_cache_size = 1GB
+work_mem = 16MB
+checkpoint_completion_target = 0.9
+```
+
+## Troubleshooting
+
+### Connection Pool Exhausted
+
+Check max pool size and slow queries:
+
+```sql
+SELECT * FROM pg_stat_activity WHERE datname = 'erpdb';
+```
+
+### Tenant Context Missing
+
+Ensure requests include either:
+- `X-Tenant-Id` header, or
+- Request is made to proper subdomain
+
+### SSL Connection Errors
+
+Verify PostgreSQL SSL is enabled:
+
+```bash
+psql -U erpuser -h your-host -d erpdb -c "SELECT ssl_is_used();"
+```
