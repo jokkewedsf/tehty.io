@@ -1,0 +1,173 @@
+export type Session = {
+  email: string;
+  name: string;
+  role: string;
+  tenantId: string;
+  userId: number;
+  mode: "api" | "demo";
+};
+
+export type Customer = {
+  id: number;
+  name: string;
+  type: string;
+  status: string;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  address: string | null;
+  businessId: string | null;
+};
+
+export type Quote = {
+  id: number;
+  quoteNumber: string;
+  title: string;
+  status: string;
+  customerId: number | null;
+  customerName: string | null;
+  customerType: string | null;
+  labourAmount: number;
+  materialAmount: number;
+  subtotal: number;
+  vat: number;
+  totalAmount: number;
+  marginPercent: number;
+  validityDate: string;
+  paymentTerms: string;
+  convertedProjectId: number | null;
+};
+
+export type Project = {
+  id: number;
+  code: string;
+  name: string;
+  clientName: string;
+  customerId: number | null;
+  status: string;
+  budget: number;
+  progressPercent: number;
+  siteAddress: string | null;
+  description: string | null;
+  startDate: string;
+  endDate: string;
+};
+
+export type Task = {
+  id: number;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: string;
+  dueDate: string;
+  projectId: number | null;
+  projectName: string | null;
+  estimatedHours: number;
+};
+
+export type Material = {
+  id: number;
+  name: string;
+  sku: string;
+  category: string | null;
+  supplier: string | null;
+  purchasePrice: number;
+  salesPrice: number;
+  vat: number;
+  stockQuantity: number;
+  reorderPoint: number;
+};
+
+export type WorkType = {
+  id: number;
+  name: string;
+  hourlyRate: number;
+  costRate: number;
+};
+
+export type Timesheet = {
+  id: number;
+  projectId: number;
+  workTypeId: number;
+  workTypeName: string;
+  workDate: string;
+  startTime: string;
+  endTime: string;
+  totalHours: number;
+  status: string;
+  description: string | null;
+};
+
+export type JobMaterial = {
+  id: number;
+  projectId: number;
+  materialId: number;
+  name: string;
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+};
+
+export type Invoice = {
+  id: number;
+  number: string;
+  reference: string;
+  status: string;
+  issueDate: string;
+  dueDate: string;
+  paymentTerms: string;
+  customerId: number | null;
+  customerName: string;
+  customerType: string | null;
+  projectId: number | null;
+  projectName: string;
+  labourNet: number;
+  materialNet: number;
+  subtotal: number;
+  vat: number;
+  total: number;
+  householdCredit: number;
+  sellerName: string;
+  sellerBusinessId: string;
+};
+
+export type DashboardSummary = {
+  customerCount: number;
+  projectCount: number;
+  openProjectCount: number;
+  taskCount: number;
+  quoteCount: number;
+  companyName: string;
+  businessId: string;
+};
+
+export type Profitability = {
+  projectId: number;
+  budget: number;
+  actualHours: number;
+  laborRevenue: number;
+  laborCost: number;
+  grossProfit: number;
+  remainingBudget: number;
+};
+
+export type Product = {
+  code: string;
+  name: string;
+  unitPrice: number;
+};
+
+export type DemoDb = {
+  version: number;
+  nextId: number;
+  customers: Customer[];
+  quotes: Quote[];
+  projects: Project[];
+  tasks: Task[];
+  materials: Material[];
+  workTypes: WorkType[];
+  products: Product[];
+  timesheets: Timesheet[];
+  jobMaterials: JobMaterial[];
+  invoices: Invoice[];
+};

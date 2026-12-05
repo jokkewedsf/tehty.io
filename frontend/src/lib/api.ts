@@ -1,0 +1,141 @@
+import { DemoError, demoRequest, resetDemo } from "./demo-store";
+import { DEMO_USERS } from "./seed";
+import type { Session } from "./types";
+
+const SESSION_KEY = "kentta-session";
+
+let memoryPassword: string | null = null;
+let memorySession: Session | null = null;
+
+export function loadSession(): Session | null {
+  if (memorySession) return memorySession;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Session;
+    if (parsed.mode !== "demo" || !parsed.email) return null;
+    memorySession = parsed;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function currentSession(): Session | null {
+  return memorySession ?? loadSession();
+}
+
+function persist(session: Session | null) {
+  memorySession = session;
+  if (typeof window === "undefined") return;
+  if (session?.mode === "demo") sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  else sessionStorage.removeItem(SESSION_KEY);
+}
+
+export function logout() {
+  memoryPassword = null;
+  persist(null);
+}
+
+export function resetDemoData() {
+  resetDemo();
+}
+
+async function backendReachable(): Promise<boolean> {
+  try {
+    const response = await fetch("/backend/auth/health", { cache: "no-store" });
+    const type = response.headers.get("content-type") ?? "";
+    return response.ok && type.includes("json");
+  } catch {
+    return false;
+  }
+}
+
+export async function login(email: string, password: string): Promise<Session> {
+  if (await backendReachable()) {
+    const response = await fetch("/backend/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) throw new Error("Virheellinen sähköposti tai salasana");
+    const body = await response.json() as { email: string; name: string; role: string; tenantId: number; userId: number };
+    memoryPassword = password;
+    const session: Session = {
+      email: body.email,
+      name: body.name,
+      role: body.role,
+      tenantId: String(body.tenantId),
+      userId: body.userId,
+      mode: "api",
+    };
+    persist(session);
+    return session;
+  }
+
+  const user = DEMO_USERS.find((item) => item.email === email && item.password === password);
+  if (!user) throw new Error("Virheellinen sähköposti tai salasana");
+  memoryPassword = null;
+  const session: Session = {
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    tenantId: user.tenantId,
+    userId: user.userId,
+    mode: "demo",
+  };
+  persist(session);
+  return session;
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const session = currentSession();
+  if (!session) throw new Error("Kirjaudu sisään");
+  const [pathname, search = ""] = path.split("?");
+  const query = new URLSearchParams(search);
+
+  if (session.mode === "demo") {
+    try {
+      return demoRequest(method, pathname, body, query) as T;
+    } catch (error) {
+      if (error instanceof DemoError) throw new Error(error.message);
+      throw error;
+    }
+  }
+
+  const headers: Record<string, string> = {};
+  if (memoryPassword) {
+    headers.Authorization = `Basic ${btoa(`${session.email}:${memoryPassword}`)}`;
+    headers["X-Tenant-Id"] = session.tenantId;
+  }
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  let response: Response;
+  try {
+    response = await fetch(`/backend${pathname}${search ? `?${search}` : ""}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Palvelimeen ei saada yhteyttä");
+  }
+
+  const type = response.headers.get("content-type") ?? "";
+  if (response.status === 404 && type.includes("text/html")) {
+    throw new Error("Palvelimeen ei saada yhteyttä");
+  }
+  if (!response.ok) {
+    let message = "Pyyntö epäonnistui";
+    try {
+      const payload = await response.json() as { message?: string };
+      if (payload.message) message = payload.message;
+    } catch {
+      message = response.status === 401 ? "Kirjautuminen vanheni" : message;
+    }
+    throw new Error(message);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}

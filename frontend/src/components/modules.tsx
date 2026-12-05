@@ -1,0 +1,557 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { ArrowUpRight, Plus } from "lucide-react";
+import { request } from "@/lib/api";
+import { labelStatus } from "@/lib/labels";
+import { COMPANY, VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
+import type { Customer, Invoice, JobMaterial, Material, Product, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import { useData } from "@/lib/use-data";
+import { Editor, Field, StateMessage, StatusBadge } from "./ui";
+
+function useSave(reload: () => Promise<void>) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const run = async (action: () => Promise<void>) => {
+    setSaving(true);
+    setError("");
+    try {
+      await action();
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Tallennus epäonnistui");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return { saving, error, setError, run };
+}
+
+function Breakdown({ labour, material, marginPercent, vat, total, customerType }: { labour: number; material: number; marginPercent: number; vat: number; total: number; customerType: string | null }) {
+  const margin = money((labour + material) * (marginPercent / 100));
+  const credit = householdCredit(labour, customerType === "PRIVATE");
+  return (
+    <div>
+      <div className="kv"><span>Työ, veroton</span><b>{formatEuro(labour)}</b></div>
+      <div className="kv"><span>Materiaalit, veroton</span><b>{formatEuro(material)}</b></div>
+      {margin > 0 && <div className="kv"><span>Kate {marginPercent} %</span><b>{formatEuro(margin)}</b></div>}
+      <div className="kv"><span>ALV {VAT_LABEL}</span><b>{formatEuro(vat)}</b></div>
+      <div className="kv"><span>Yhteensä</span><b>{formatEuro(total)}</b></div>
+      <div className="kv"><span>Y-tunnus</span><b>{COMPANY.businessId}</b></div>
+      <p className="subheading credit-note">
+        {credit.applies
+          ? `Kotitalousvähennysarvio ${formatEuro(credit.estimate)}. 40 % työn osuudesta sis. alv (${formatEuro(credit.labourGross)}) on ${formatEuro(credit.raw)}, josta on vähennetty 150 €:n omavastuu. Katto on 2 100 € / henkilö / vuosi (2026). Omavastuu vähennetään vain kerran vuodessa, joten tämä on arvio tästä tositteesta, ei veropäätös.`
+          : "Kotitalousvähennys lasketaan vain yksityisasiakkaan työn osuudesta. Yritysasiakkaalle arviota ei näytetä."}
+      </p>
+    </div>
+  );
+}
+
+export function Overview({ onOpen, userName }: { onOpen: (section: string) => void; userName: string }) {
+  const dashboard = useData<import("@/lib/types").DashboardSummary>("/dashboard");
+  const projects = useData<Project[]>("/projects");
+  const tasks = useData<Task[]>("/tasks");
+  const invoices = useData<Invoice[]>("/invoices");
+  const openInvoices = (invoices.data ?? []).filter((invoice) => invoice.status !== "PAID");
+  const openSum = openInvoices.reduce((sum, invoice) => sum + invoice.total, 0);
+  return (
+    <div className="page-content">
+      <div className="welcome-row">
+        <div>
+          <p className="eyebrow">{COMPANY.name} · Y-tunnus {COMPANY.businessId}</p>
+          <h1>Hei {userName.split(" ")[0]}</h1>
+          <p className="subheading">Pyyntö, tarjous, työ ja lasku samassa ketjussa.</p>
+        </div>
+        <div className="quick-create">
+          <button className="primary-button" type="button" onClick={() => onOpen("Tarjoukset")}><Plus size={16} /> Uusi tarjous</button>
+          <button className="ghost-button" type="button" onClick={() => onOpen("Työt")}><Plus size={15} /> Uusi työ</button>
+        </div>
+      </div>
+      <StateMessage loading={dashboard.loading} error={dashboard.error} onRetry={() => void dashboard.reload()} />
+      <div className="jobber-summary">
+        <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><span>Avoimet työt</span><strong>{dashboard.data?.openProjectCount ?? "–"}</strong><small>{dashboard.data?.projectCount ?? 0} työtä yhteensä</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><span>Tarjoukset</span><strong>{dashboard.data?.quoteCount ?? "–"}</strong><small>{dashboard.data?.customerCount ?? 0} asiakasta</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Tehtävät")}><span>Tehtävät</span><strong>{dashboard.data?.taskCount ?? "–"}</strong><small>Omat ja tiimin työt</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><span>Avoimet laskut</span><strong>{formatEuro(openSum)}</strong><small>{openInvoices.length} laskua</small></button>
+      </div>
+      <div className="lower-grid">
+        <section className="panel">
+          <div className="panel-heading"><div><p className="section-kicker">Työmaalla</p><h2>Aktiiviset työt</h2></div></div>
+          <StateMessage loading={projects.loading} error={projects.error} empty={(projects.data ?? []).length === 0} onRetry={() => void projects.reload()} />
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Työ</th><th>Asiakas</th><th>Tila</th><th>Eteneminen</th></tr></thead>
+              <tbody>
+                {(projects.data ?? []).map((project) => (
+                  <tr key={project.id}><td><b>{project.name}</b><span>{project.code}</span></td><td>{project.clientName}</td><td><StatusBadge status={project.status} /></td><td>{project.progressPercent} %</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section className="panel">
+          <div className="panel-heading"><div><p className="section-kicker">Tehtävät</p><h2>Seuraavat työt</h2></div></div>
+          <StateMessage loading={tasks.loading} error={tasks.error} empty={(tasks.data ?? []).length === 0} onRetry={() => void tasks.reload()} />
+          <div className="task-list">
+            {(tasks.data ?? []).slice(0, 5).map((task) => (
+              <div className="task-row" key={task.id}><span className="task-text">{task.title}</span><span className="task-date">{task.dueDate}</span></div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export function Customers({ search }: { search: string }) {
+  const query = useData<Customer[]>("/customers");
+  const rows = (query.data ?? []).filter((item) => `${item.name} ${item.city ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const [selected, setSelected] = useState<Customer | null>(null);
+  const [editing, setEditing] = useState<Customer | "new" | null>(null);
+  const save = useSave(query.reload);
+  const draft = editing === "new" ? null : editing;
+  return (
+    <ModuleFrame title="Asiakkaat" kicker="Kenttäpalvelu" text="Yritykset ja kotitaloudet, joille työt tehdään." action="Uusi asiakas" onAction={() => setEditing("new")}>
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+      <div className="split">
+        <section className="panel module-panel">
+          <div className="module-list">
+            {rows.map((customer) => (
+              <button className="module-row row-button" type="button" key={customer.id} onClick={() => setSelected(customer)}>
+                <div><b>{customer.name}</b><span>{customer.city || "Ei kaupunkia"} · {labelStatus(customer.type)}</span></div>
+                <StatusBadge status={customer.status} /><ArrowUpRight size={16} />
+              </button>
+            ))}
+          </div>
+        </section>
+        <aside className="panel">
+          {selected ? <CustomerDetail customer={selected} onEdit={() => setEditing(selected)} /> : <div className="empty-state">Valitse asiakas nähdäksesi tiedot.</div>}
+        </aside>
+      </div>
+      {editing && (
+        <Editor title={draft ? "Muokkaa asiakasta" : "Uusi asiakas"} kicker="Asiakas" onClose={() => { setEditing(null); save.setError(""); }} saving={save.saving} error={save.error} submitLabel={draft ? "Tallenna" : "Luo asiakas"} onSubmit={(event) => {
+          const form = readForm(event);
+          const body = {
+            name: String(form.get("name") || ""),
+            email: String(form.get("email") || ""),
+            phone: String(form.get("phone") || ""),
+            city: String(form.get("city") || ""),
+            address: String(form.get("address") || ""),
+            businessId: String(form.get("businessId") || ""),
+            type: String(form.get("type") || "COMPANY"),
+          };
+          void save.run(async () => {
+            const saved = await request<Customer>(draft ? "PUT" : "POST", draft ? `/customers/${draft.id}` : "/customers", body);
+            setEditing(null);
+            setSelected(saved);
+          });
+        }}>
+          <Field label="Nimi"><input name="name" required defaultValue={draft?.name ?? ""} /></Field>
+          <Field label="Tyyppi"><select name="type" defaultValue={draft?.type ?? "COMPANY"}><option value="COMPANY">Yritys</option><option value="PRIVATE">Yksityinen</option></select></Field>
+          <Field label="Sähköposti"><input name="email" type="email" defaultValue={draft?.email ?? ""} /></Field>
+          <Field label="Puhelin"><input name="phone" defaultValue={draft?.phone ?? ""} /></Field>
+          <Field label="Kaupunki"><input name="city" defaultValue={draft?.city ?? ""} /></Field>
+          <Field label="Osoite"><input name="address" defaultValue={draft?.address ?? ""} /></Field>
+          <Field label="Y-tunnus"><input name="businessId" defaultValue={draft?.businessId ?? ""} /></Field>
+        </Editor>
+      )}
+    </ModuleFrame>
+  );
+}
+
+function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () => void }) {
+  return (
+    <>
+      <p className="section-kicker">Asiakas</p>
+      <h2>{customer.name}</h2>
+      <div className="kv"><span>Tyyppi</span><b>{labelStatus(customer.type)}</b></div>
+      <div className="kv"><span>Sähköposti</span><b>{customer.email || "—"}</b></div>
+      <div className="kv"><span>Puhelin</span><b>{customer.phone || "—"}</b></div>
+      <div className="kv"><span>Osoite</span><b>{customer.address || customer.city || "—"}</b></div>
+      <div className="kv"><span>Y-tunnus</span><b>{customer.businessId || "—"}</b></div>
+      <button className="ghost-button" type="button" onClick={onEdit}>Muokkaa</button>
+    </>
+  );
+}
+
+export function Quotes({ search }: { search: string }) {
+  const query = useData<Quote[]>("/quotes");
+  const products = useData<Product[]>("/products");
+  const rows = (query.data ?? []).filter((item) => `${item.quoteNumber} ${item.title} ${item.customerName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const [selected, setSelected] = useState<Quote | null>(null);
+  const [creating, setCreating] = useState(false);
+  const save = useSave(async () => { await query.reload(); });
+  return (
+    <ModuleFrame title="Tarjoukset" kicker="Myynti" text="Laske työ ja materiaalit, hyväksy tarjous ja siirrä se työksi." action="Laske tarjous" onAction={() => setCreating(true)}>
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+      {save.error && <p className="form-error">{save.error}</p>}
+      <div className="split">
+        <section className="panel module-panel">
+          <div className="module-list">
+            {rows.map((quote) => (
+              <button className="module-row row-button" type="button" key={quote.id} onClick={() => setSelected(quote)}>
+                <div><b>{quote.quoteNumber} · {quote.title}</b><span>{quote.customerName} · {formatEuro(quote.totalAmount)}</span></div>
+                <StatusBadge status={quote.status} /><ArrowUpRight size={16} />
+              </button>
+            ))}
+          </div>
+        </section>
+        <aside className="panel">
+          {selected ? (
+            <>
+              <p className="section-kicker">{selected.quoteNumber}</p>
+              <h2>{selected.title}</h2>
+              <p className="subheading">{selected.customerName} · voimassa {selected.validityDate} · {selected.paymentTerms}</p>
+              <Breakdown labour={selected.labourAmount} material={selected.materialAmount} marginPercent={selected.marginPercent} vat={selected.vat} total={selected.totalAmount} customerType={selected.customerType} />
+              <div className="modal-actions">
+                {selected.status !== "ACCEPTED" && <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const updated = await request<Quote>("POST", `/quotes/${selected.id}/accept`); setSelected(updated); })}>Hyväksy</button>}
+                {selected.status === "ACCEPTED" && !selected.convertedProjectId && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const project = await request<Project>("POST", `/quotes/${selected.id}/convert-to-project`, { name: selected.title }); setSelected({ ...selected, convertedProjectId: project.id }); })}>Luo työ</button>}
+                {selected.convertedProjectId && <p className="subheading">Työ on luotu tästä tarjouksesta.</p>}
+              </div>
+            </>
+          ) : <div className="empty-state">Valitse tarjous nähdäksesi ALV-erittelyn.</div>}
+        </aside>
+      </div>
+      {creating && (
+        <Editor title="Laske tarjous" kicker="Uusi tarjous" onClose={() => setCreating(false)} saving={save.saving} error={save.error} submitLabel="Laske tarjous" onSubmit={(event) => {
+          const form = readForm(event);
+          const params = new URLSearchParams({ clientName: String(form.get("clientName") || ""), projectDescription: String(form.get("description") || ""), productCode: String(form.get("productCode") || "A-100"), quantity: String(form.get("quantity") || "1"), laborHours: String(form.get("laborHours") || "0"), targetMarginPercent: String(form.get("margin") || "0") });
+          void save.run(async () => {
+            const created = await request<Quote>("POST", `/quotes/calculate?${params.toString()}`);
+            setCreating(false);
+            setSelected(created);
+          });
+        }}>
+          <Field label="Asiakas"><input name="clientName" required placeholder="Kallio & Co." /></Field>
+          <Field label="Työn kuvaus"><input name="description" required placeholder="Ilmalämpöpumpun asennus" /></Field>
+          <Field label="Tuote"><select name="productCode">{(products.data ?? []).map((product) => <option key={product.code} value={product.code}>{product.name}</option>)}</select></Field>
+          <Field label="Määrä"><input name="quantity" type="number" min="1" defaultValue="1" required /></Field>
+          <Field label="Työtunnit"><input name="laborHours" type="number" min="0" step="0.5" defaultValue="4" required /></Field>
+          <Field label="Kate %"><input name="margin" type="number" min="0" defaultValue="20" required /></Field>
+        </Editor>
+      )}
+    </ModuleFrame>
+  );
+}
+
+export function Jobs({ search }: { search: string }) {
+  const query = useData<Project[]>("/projects");
+  const rows = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const save = useSave(query.reload);
+  const selected = rows.find((item) => item.id === selectedId) ?? query.data?.find((item) => item.id === selectedId) ?? null;
+  return (
+    <ModuleFrame title="Työt" kicker="Työmääräys" text="Tunnit ja materiaalit kirjataan työlle, ja niistä syntyy lasku." action="Uusi työ" onAction={() => setCreating(true)}>
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+      <div className="module-list panel">
+        {rows.map((project) => (
+          <button className="module-row row-button" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
+            <div><b>{project.code} · {project.name}</b><span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}</span></div>
+            <StatusBadge status={project.status} /><ArrowUpRight size={16} />
+          </button>
+        ))}
+      </div>
+      {selected && <JobDetail project={selected} onChanged={() => void query.reload()} />}
+      {creating && (
+        <Editor title="Uusi työ" kicker="Työ" onClose={() => setCreating(false)} saving={save.saving} error={save.error} submitLabel="Luo työ" onSubmit={(event) => {
+          const form = readForm(event);
+          void save.run(async () => {
+            await request("POST", "/projects", { name: form.get("name"), clientName: form.get("clientName"), budget: Number(form.get("budget") || 0), siteAddress: form.get("siteAddress"), description: form.get("description") });
+            setCreating(false);
+          });
+        }}>
+          <Field label="Työn nimi"><input name="name" required /></Field>
+          <Field label="Asiakas"><input name="clientName" required /></Field>
+          <Field label="Osoite"><input name="siteAddress" /></Field>
+          <Field label="Kuvaus"><input name="description" /></Field>
+          <Field label="Budjetti €"><input name="budget" type="number" min="0" step="0.01" defaultValue="0" /></Field>
+        </Editor>
+      )}
+    </ModuleFrame>
+  );
+}
+
+function JobDetail({ project, onChanged }: { project: Project; onChanged: () => void }) {
+  const timesheets = useData<Timesheet[]>(`/timesheets/project/${project.id}`);
+  const materials = useData<JobMaterial[]>(`/projects/${project.id}/materials`);
+  const catalog = useData<Material[]>("/materials");
+  const workTypes = useData<WorkType[]>("/worktypes");
+  const profit = useData<Profitability>(`/projects/${project.id}/profitability`);
+  const save = useSave(async () => { await Promise.all([timesheets.reload(), materials.reload(), profit.reload()]); onChanged(); });
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="detail-stack">
+      <section className="panel">
+        <div className="panel-heading"><div><p className="section-kicker">{project.code} · {labelStatus(project.status)}</p><h2>{project.name}</h2></div><button className="ghost-button" type="button" onClick={() => setEditing(true)}>Muokkaa</button></div>
+        <p className="subheading">{project.clientName} · {project.siteAddress || "Osoite puuttuu"}</p>
+        <div className="kv"><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>
+        <div className="kv"><span>Eteneminen</span><b>{project.progressPercent} %</b></div>
+        <div className="kv"><span>Toteutuneet tunnit</span><b>{profit.data?.actualHours ?? 0} h</b></div>
+        <div className="kv"><span>Työmyynti</span><b>{formatEuro(profit.data?.laborRevenue)}</b></div>
+        {save.error && <p className="form-error">{save.error}</p>}
+        <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/projects/${project.id}/invoices`); })}>Luo lasku työstä</button>
+      </section>
+      <div className="split">
+        <section className="panel">
+          <h2>Tunnit</h2>
+          <StateMessage loading={timesheets.loading} error={timesheets.error} empty={(timesheets.data ?? []).length === 0} onRetry={() => void timesheets.reload()} />
+          {(timesheets.data ?? []).map((entry) => <div className="kv" key={entry.id}><span>{entry.workDate} · {entry.description || entry.workTypeName}</span><b>{entry.totalHours} h</b></div>)}
+          <form className="inline-form" onSubmit={(event) => {
+            const form = readForm(event);
+            void save.run(async () => { await request("POST", "/timesheets", { projectId: project.id, userId: 1, workTypeId: Number(form.get("workTypeId")), workDate: form.get("workDate"), startTime: form.get("startTime"), endTime: form.get("endTime"), breakMinutes: Number(form.get("breakMinutes") || 0), description: form.get("description") }); });
+          }}>
+            <Field label="Työlaji"><select name="workTypeId">{(workTypes.data ?? []).map((type) => <option key={type.id} value={type.id}>{type.name} · {formatEuro(type.hourlyRate)}/h</option>)}</select></Field>
+            <Field label="Päivä"><input name="workDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></Field>
+            <Field label="Alku"><input name="startTime" type="time" required defaultValue="08:00" /></Field>
+            <Field label="Loppu"><input name="endTime" type="time" required defaultValue="16:00" /></Field>
+            <Field label="Tauko min"><input name="breakMinutes" type="number" min="0" defaultValue="30" /></Field>
+            <Field label="Kuvaus"><input name="description" placeholder="Mitä työmaalla tehtiin?" /></Field>
+            <button className="ghost-button" type="submit">Kirjaa tunnit</button>
+          </form>
+        </section>
+        <section className="panel">
+          <h2>Materiaalit</h2>
+          <StateMessage loading={materials.loading} error={materials.error} empty={(materials.data ?? []).length === 0} onRetry={() => void materials.reload()} />
+          {(materials.data ?? []).map((line) => <div className="kv" key={line.id}><span>{line.sku} · {line.name} × {line.quantity}</span><b>{formatEuro(line.quantity * line.unitPrice)}</b></div>)}
+          <form className="inline-form" onSubmit={(event) => {
+            const form = readForm(event);
+            void save.run(async () => { await request("POST", `/projects/${project.id}/materials`, { materialId: Number(form.get("materialId")), quantity: Number(form.get("quantity") || 1) }); });
+          }}>
+            <Field label="Tuote"><select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+            <Field label="Määrä"><input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></Field>
+            <button className="ghost-button" type="submit">Lisää työlle</button>
+          </form>
+        </section>
+      </div>
+      {editing && (
+        <Editor title="Muokkaa työtä" kicker={project.code} onClose={() => setEditing(false)} saving={save.saving} error={save.error} submitLabel="Tallenna" onSubmit={(event) => {
+          const form = readForm(event);
+          void save.run(async () => {
+            await request("PUT", `/projects/${project.id}`, { name: form.get("name"), clientName: form.get("clientName"), status: form.get("status"), siteAddress: form.get("siteAddress"), description: form.get("description"), progressPercent: Number(form.get("progress") || 0), budget: Number(form.get("budget") || 0) });
+            setEditing(false);
+          });
+        }}>
+          <Field label="Nimi"><input name="name" required defaultValue={project.name} /></Field>
+          <Field label="Asiakas"><input name="clientName" required defaultValue={project.clientName} /></Field>
+          <Field label="Tila"><select name="status" defaultValue={project.status}><option value="PLANNING">Suunnittelu</option><option value="ACTIVE">Aktiivinen</option><option value="ON_HOLD">Pidossa</option><option value="COMPLETED">Valmis</option></select></Field>
+          <Field label="Osoite"><input name="siteAddress" defaultValue={project.siteAddress ?? ""} /></Field>
+          <Field label="Kuvaus"><input name="description" defaultValue={project.description ?? ""} /></Field>
+          <Field label="Eteneminen %"><input name="progress" type="number" min="0" max="100" defaultValue={project.progressPercent} /></Field>
+          <Field label="Budjetti"><input name="budget" type="number" min="0" step="0.01" defaultValue={project.budget} /></Field>
+        </Editor>
+      )}
+    </div>
+  );
+}
+
+export function Tasks({ search }: { search: string }) {
+  const query = useData<Task[]>("/tasks");
+  const projects = useData<Project[]>("/projects");
+  const rows = (query.data ?? []).filter((item) => item.title.toLowerCase().includes(search.toLowerCase()));
+  const [editing, setEditing] = useState<Task | "new" | null>(null);
+  const save = useSave(query.reload);
+  const draft = editing === "new" ? null : editing;
+  return (
+    <ModuleFrame title="Tehtävät" kicker="Kenttätyö" text="Pienet työt, jotka pitää saada valmiiksi ennen laskutusta." action="Uusi tehtävä" onAction={() => setEditing("new")}>
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+      <div className="module-list panel">
+        {rows.map((task) => (
+          <button className="module-row row-button" type="button" key={task.id} onClick={() => setEditing(task)}>
+            <div><b>{task.title}</b><span>{task.projectName || "Ei työtä"} · {task.dueDate}</span></div>
+            <StatusBadge status={task.status} /><ArrowUpRight size={16} />
+          </button>
+        ))}
+      </div>
+      {editing && (
+        <Editor title={draft ? "Muokkaa tehtävää" : "Uusi tehtävä"} kicker="Tehtävä" onClose={() => setEditing(null)} saving={save.saving} error={save.error} submitLabel="Tallenna" onSubmit={(event) => {
+          const form = readForm(event);
+          void save.run(async () => {
+            const body = { title: form.get("title"), description: form.get("description"), priority: form.get("priority"), dueDate: form.get("dueDate"), status: form.get("status"), projectId: Number(form.get("projectId")) };
+            await request(draft ? "PUT" : "POST", draft ? `/tasks/${draft.id}` : "/tasks", body);
+            setEditing(null);
+          });
+        }}>
+          <Field label="Otsikko"><input name="title" required defaultValue={draft?.title ?? ""} /></Field>
+          <Field label="Kuvaus"><input name="description" defaultValue={draft?.description ?? ""} /></Field>
+          <Field label="Työ"><select name="projectId" defaultValue={draft?.projectId ?? projects.data?.[0]?.id}>{ (projects.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field>
+          <Field label="Tila"><select name="status" defaultValue={draft?.status ?? "NOT_STARTED"}><option value="NOT_STARTED">Aloittamatta</option><option value="IN_PROGRESS">Käynnissä</option><option value="WAITING">Odottaa</option><option value="COMPLETED">Valmis</option></select></Field>
+          <Field label="Tärkeys"><select name="priority" defaultValue={draft?.priority ?? "NORMAL"}><option value="LOW">Matala</option><option value="NORMAL">Normaali</option><option value="HIGH">Korkea</option><option value="URGENT">Kiireellinen</option></select></Field>
+          <Field label="Eräpäivä"><input name="dueDate" type="date" required defaultValue={draft?.dueDate ?? new Date().toISOString().slice(0, 10)} /></Field>
+        </Editor>
+      )}
+    </ModuleFrame>
+  );
+}
+
+export function Materials({ search }: { search: string }) {
+  const query = useData<Material[]>("/materials");
+  const rows = (query.data ?? []).filter((item) => `${item.name} ${item.sku}`.toLowerCase().includes(search.toLowerCase()));
+  const [editing, setEditing] = useState<Material | "new" | null>(null);
+  const save = useSave(query.reload);
+  const draft = editing === "new" ? null : editing;
+  return (
+    <ModuleFrame title="Materiaalit" kicker="Varasto" text="Hinnat ovat verottomia. Laskulle lisätään ALV 25,5 %." action="Uusi materiaali" onAction={() => setEditing("new")}>
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+      <div className="module-list panel">
+        {rows.map((item) => (
+          <button className="module-row row-button" type="button" key={item.id} onClick={() => setEditing(item)}>
+            <div><b>{item.sku} · {item.name}</b><span>{item.category || "Ei kategoriaa"} · varasto {item.stockQuantity} · {formatEuro(item.salesPrice)}</span></div>
+            <StatusBadge status={item.stockQuantity <= item.reorderPoint ? "OVERDUE" : "ACTIVE"} /><ArrowUpRight size={16} />
+          </button>
+        ))}
+      </div>
+      {editing && (
+        <Editor title={draft ? "Muokkaa materiaalia" : "Uusi materiaali"} kicker="Varasto" onClose={() => setEditing(null)} saving={save.saving} error={save.error} submitLabel="Tallenna" onSubmit={(event) => {
+          const form = readForm(event);
+          void save.run(async () => {
+            const body = { name: form.get("name"), sku: form.get("sku"), category: form.get("category"), salesPrice: Number(form.get("salesPrice") || 0), purchasePrice: Number(form.get("salesPrice") || 0) * 0.65, stockQuantity: Number(form.get("stockQuantity") || 0), reorderPoint: Number(form.get("reorderPoint") || 0), vat: 25.5 };
+            await request(draft ? "PUT" : "POST", draft ? `/materials/${draft.id}` : "/materials", body);
+            setEditing(null);
+          });
+        }}>
+          <Field label="Nimi"><input name="name" required defaultValue={draft?.name ?? ""} /></Field>
+          <Field label="Tuotekoodi"><input name="sku" required defaultValue={draft?.sku ?? ""} /></Field>
+          <Field label="Kategoria"><input name="category" defaultValue={draft?.category ?? ""} /></Field>
+          <Field label="Myyntihinta veroton €"><input name="salesPrice" type="number" min="0" step="0.01" required defaultValue={draft?.salesPrice ?? ""} /></Field>
+          <Field label="Varasto"><input name="stockQuantity" type="number" min="0" step="0.1" defaultValue={draft?.stockQuantity ?? 0} /></Field>
+          <Field label="Hälytysraja"><input name="reorderPoint" type="number" min="0" step="0.1" defaultValue={draft?.reorderPoint ?? 0} /></Field>
+        </Editor>
+      )}
+    </ModuleFrame>
+  );
+}
+
+export function Invoices({ search }: { search: string }) {
+  const query = useData<Invoice[]>("/invoices");
+  const [filter, setFilter] = useState("ALL");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const save = useSave(query.reload);
+  const rows = (query.data ?? []).filter((invoice) => (filter === "ALL" || invoice.status === filter) && `${invoice.number} ${invoice.customerName} ${invoice.projectName}`.toLowerCase().includes(search.toLowerCase()));
+  const selected = (query.data ?? []).find((invoice) => invoice.id === selectedId) ?? rows[0];
+  return (
+    <div className="page-content invoice-page">
+      <div className="module-heading"><div><p className="eyebrow">Laskutus</p><h1>Laskut</h1><p className="subheading">ALV 25,5 %, viitenumero ja eräpäivä. Maksu jää muistiin.</p></div></div>
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && (query.data ?? []).length === 0} onRetry={() => void query.reload()} />
+      <div className="invoice-filters">
+        {[["ALL", "Kaikki"], ["DRAFT", "Luonnokset"], ["SENT", "Lähetetyt"], ["OVERDUE", "Erääntyneet"], ["PAID", "Maksetut"]].map(([id, label]) => (
+          <button className={filter === id ? "active" : ""} type="button" key={id} onClick={() => setFilter(id)}>{label}</button>
+        ))}
+      </div>
+      <div className="invoice-layout">
+        <section className="panel invoice-list-panel">
+          {rows.map((invoice) => (
+            <button className={selected?.id === invoice.id ? "invoice-row active" : "invoice-row"} type="button" key={invoice.id} onClick={() => setSelectedId(invoice.id)}>
+              <div><b>{invoice.number}</b><span>{invoice.projectName}</span></div>
+              <div><b>{invoice.customerName}</b><span className={`invoice-status ${invoice.status.toLowerCase()}`}>{labelStatus(invoice.status)}</span></div>
+              <span>{invoice.dueDate}</span>
+              <strong>{formatEuro(invoice.total)}</strong>
+            </button>
+          ))}
+          {rows.length === 0 && !query.loading && <div className="empty-state">Ei laskuja tällä suodattimella.</div>}
+        </section>
+        <aside className="panel">
+          {selected ? (
+            <>
+              <p className="section-kicker">{selected.number}</p>
+              <h2>{selected.customerName}</h2>
+              <StatusBadge status={selected.status} />
+              <div className="kv"><span>Eräpäivä</span><b>{selected.dueDate}</b></div>
+              <div className="kv"><span>Maksuehto</span><b>{selected.paymentTerms}</b></div>
+              <div className="kv"><span>Viitenumero</span><b>{formatViite(selected.reference)}</b></div>
+              <div className="kv"><span>Tilinumero</span><b>{COMPANY.iban}</b></div>
+              <div className="kv"><span>Myyjä</span><b>{selected.sellerName}</b></div>
+              <div className="kv"><span>Y-tunnus</span><b>{selected.sellerBusinessId}</b></div>
+              <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
+              {selected.status !== "PAID" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}
+              {save.error && <p className="form-error">{save.error}</p>}
+            </>
+          ) : <div className="empty-state">Valitse lasku.</div>}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export function Schedule({ search }: { search: string }) {
+  const query = useData<Project[]>("/projects");
+  const save = useSave(query.reload);
+  const columns = [
+    { id: "PLANNING", title: "Suunniteltu" },
+    { id: "LEAD", title: "Lähdössä" },
+    { id: "ACTIVE", title: "Työmaalla" },
+    { id: "COMPLETED", title: "Valmis" },
+  ];
+  const cards = (query.data ?? []).filter((project) => `${project.name} ${project.clientName}`.toLowerCase().includes(search.toLowerCase()));
+  return (
+    <div className="page-content resource-page">
+      <div className="module-heading"><div><p className="eyebrow">Aikataulu</p><h1>Päivän työt</h1><p className="subheading">Siirrä työ sarakkeesta toiseen. Tila tallentuu.</p></div></div>
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && cards.length === 0} onRetry={() => void query.reload()} />
+      {save.error && <p className="form-error">{save.error}</p>}
+      <div className="resource-board">
+        {columns.map((column) => (
+          <section className="resource-column" key={column.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+            const id = Number(event.dataTransfer.getData("text/plain"));
+            void save.run(async () => { await request("PUT", `/projects/${id}`, { status: column.id }); });
+          }}>
+            <div className="resource-column-heading"><div><h2>{column.title}</h2></div><b>{cards.filter((card) => (card.status === "ON_HOLD" ? "PLANNING" : card.status) === column.id).length}</b></div>
+            {cards.filter((card) => (card.status === "ON_HOLD" ? "PLANNING" : card.status === "CANCELLED" ? "COMPLETED" : card.status) === column.id).map((card) => (
+              <article className="resource-card" key={card.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(card.id))}>
+                <h3>{card.name}</h3>
+                <p>{card.clientName}</p>
+                <div className="resource-card-meta"><span>{card.siteAddress || "Osoite puuttuu"}</span></div>
+              </article>
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Reports() {
+  const invoices = useData<Invoice[]>("/invoices");
+  const paid = (invoices.data ?? []).filter((invoice) => invoice.status === "PAID").reduce((sum, invoice) => sum + invoice.total, 0);
+  const open = (invoices.data ?? []).filter((invoice) => invoice.status !== "PAID").reduce((sum, invoice) => sum + invoice.total, 0);
+  return (
+    <ModuleFrame title="Raportit" kicker="Talous" text="Avoin ja maksettu laskutus tästä demosta." action="">
+      <StateMessage loading={invoices.loading} error={invoices.error} onRetry={() => void invoices.reload()} />
+      <div className="jobber-summary">
+        <div className="summary-card"><span>Avoinna</span><strong>{formatEuro(open)}</strong><small>Sisältää erääntyneet</small></div>
+        <div className="summary-card"><span>Maksettu</span><strong>{formatEuro(paid)}</strong><small>Merkityt maksetuiksi</small></div>
+      </div>
+    </ModuleFrame>
+  );
+}
+
+export function Settings() {
+  return (
+    <ModuleFrame title="Asetukset" kicker={COMPANY.name} text="Yrityksen laskutustiedot. Demossa ne ovat kiinteät." action="">
+      <section className="panel">
+        <div className="kv"><span>Yritys</span><b>{COMPANY.name}</b></div>
+        <div className="kv"><span>Y-tunnus</span><b>{COMPANY.businessId}</b></div>
+        <div className="kv"><span>Osoite</span><b>{COMPANY.address}</b></div>
+        <div className="kv"><span>Maksuehto</span><b>{COMPANY.paymentTerms}</b></div>
+        <div className="kv"><span>ALV</span><b>{VAT_LABEL}</b></div>
+        <div className="kv"><span>Tilinumero</span><b>{COMPANY.iban}</b></div>
+      </section>
+    </ModuleFrame>
+  );
+}
+
+function ModuleFrame({ title, kicker, text, action, onAction, children }: { title: string; kicker: string; text: string; action: string; onAction?: () => void; children: React.ReactNode }) {
+  return (
+    <div className="page-content module-page">
+      <div className="module-heading">
+        <div><p className="eyebrow">{kicker}</p><h1>{title}</h1><p className="subheading">{text}</p></div>
+        {action && <button className="primary-button" type="button" onClick={onAction}><Plus size={16} /> {action}</button>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function readForm(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+  return new FormData(event.currentTarget);
+}
