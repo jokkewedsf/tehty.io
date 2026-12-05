@@ -101,6 +101,8 @@ function getStoredAuth(): AuthSession {
   }
 }
 
+const DEMO_SESSION: AuthSession = { email: "admin@demo.local", password: "admin123", tenantId: "1" };
+
 function getAuthHeaders() {
   const session = getStoredAuth();
   return {
@@ -116,28 +118,15 @@ export default function Home() {
   const [checked, setChecked] = useState<number[]>([1]);
   const [search, setSearch] = useState("");
   const [dashboard, setDashboard] = useState<DashboardSummary>(fallbackSummary);
-  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
-  const [loginForm, setLoginForm] = useState<AuthSession>({ email: "admin@demo.local", password: "admin123", tenantId: "1" });
+  const [authSession, setAuthSession] = useState<AuthSession | null>(DEMO_SESSION);
+  const [loginForm, setLoginForm] = useState<AuthSession>(DEMO_SESSION);
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("workflowhub-auth");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved) as Partial<AuthSession>;
-        const session = {
-          email: parsed.email ?? "admin@demo.local",
-          password: parsed.password ?? "admin123",
-          tenantId: String(parsed.tenantId ?? "1"),
-        };
-        setAuthSession(session);
-        setLoginForm(session);
-      } catch {
-        setAuthSession(null);
-      }
-    }
+    setAuthSession(DEMO_SESSION);
+    setLoginForm(DEMO_SESSION);
     setAuthReady(true);
   }, []);
 
