@@ -38,7 +38,7 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health", "/error", "/api/auth/**").permitAll()
+                .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/health").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/field/**").hasAnyRole("ADMIN", "FIELD_WORKER")
                 .anyRequest().authenticated())
@@ -70,7 +70,7 @@ public class SecurityConfig {
 
     @Bean
     public UserDetailsService userDetailsService(UserRepository userRepository) {
-        return username -> userRepository.findByEmail(username)
+        return username -> userRepository.findWithTenantByEmail(username)
             .map(user -> user)
             .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }

@@ -8,6 +8,7 @@ import com.erp.backend.repositories.CustomerRepository;
 import com.erp.backend.repositories.ProjectRepository;
 import com.erp.backend.repositories.QuoteRepository;
 import com.erp.backend.repositories.TaskRepository;
+import com.erp.backend.repositories.TenantRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,15 +21,18 @@ public class DashboardService {
     private final ProjectRepository projectRepository;
     private final TaskRepository taskRepository;
     private final QuoteRepository quoteRepository;
+    private final TenantRepository tenantRepository;
 
     public DashboardService(CustomerRepository customerRepository,
                            ProjectRepository projectRepository,
                            TaskRepository taskRepository,
-                           QuoteRepository quoteRepository) {
+                           QuoteRepository quoteRepository,
+                           TenantRepository tenantRepository) {
         this.customerRepository = customerRepository;
         this.projectRepository = projectRepository;
         this.taskRepository = taskRepository;
         this.quoteRepository = quoteRepository;
+        this.tenantRepository = tenantRepository;
     }
 
     @Transactional(readOnly = true)
@@ -43,12 +47,15 @@ public class DashboardService {
             .filter(project -> !project.getStatus().equals(com.erp.backend.enums.ProjectStatus.COMPLETED))
             .count();
 
+        var tenant = tenantRepository.findById(tenantId).orElse(null);
         return new DashboardSummary(
             customers.size(),
             projects.size(),
             openProjectCount,
             tasks.size(),
-            quotes.size()
+            quotes.size(),
+            tenant == null ? FinnishMoney.SELLER_NAME : tenant.getName(),
+            tenant == null || tenant.getBusinessId() == null ? FinnishMoney.SELLER_BUSINESS_ID : tenant.getBusinessId()
         );
     }
 
@@ -56,6 +63,8 @@ public class DashboardService {
                                   long projectCount,
                                   long openProjectCount,
                                   long taskCount,
-                                  long quoteCount) {
+                                  long quoteCount,
+                                  String companyName,
+                                  String businessId) {
     }
 }

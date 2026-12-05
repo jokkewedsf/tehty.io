@@ -1,10 +1,15 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.entities.JobMaterial;
+import com.erp.backend.entities.Material;
 import com.erp.backend.entities.Project;
 import com.erp.backend.entities.Tenant;
 import com.erp.backend.enums.ProjectStatus;
+import com.erp.backend.repositories.JobMaterialRepository;
+import com.erp.backend.repositories.MaterialRepository;
 import com.erp.backend.repositories.ProjectRepository;
 import com.erp.backend.repositories.TenantRepository;
+import com.erp.backend.services.InvoiceService;
 import com.erp.backend.services.TimesheetService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,12 +28,19 @@ public class ProjectController {
     private final ProjectRepository projectRepository;
     private final TenantRepository tenantRepository;
     private final TimesheetService timesheetService;
+    private final MaterialRepository materialRepository;
+    private final JobMaterialRepository jobMaterialRepository;
+    private final InvoiceService invoiceService;
 
     public ProjectController(ProjectRepository projectRepository, TenantRepository tenantRepository,
-                             TimesheetService timesheetService) {
+                             TimesheetService timesheetService, MaterialRepository materialRepository,
+                             JobMaterialRepository jobMaterialRepository, InvoiceService invoiceService) {
         this.projectRepository = projectRepository;
         this.tenantRepository = tenantRepository;
         this.timesheetService = timesheetService;
+        this.materialRepository = materialRepository;
+        this.jobMaterialRepository = jobMaterialRepository;
+        this.invoiceService = invoiceService;
     }
 
     @GetMapping
@@ -47,6 +59,9 @@ public class ProjectController {
         project.setTenant(tenant);
         project.setName(request.name());
         project.setClientName(request.clientName());
+        project.setCode("TY-" + (2400 + projectRepository.findByTenantId(tenantId).size() + 1));
+        project.setSiteAddress(request.siteAddress());
+        project.setDescription(request.description());
         project.setStatus(request.status() == null ? ProjectStatus.PLANNING : ProjectStatus.valueOf(request.status().toUpperCase()));
         project.setStartDate(request.startDate() == null ? LocalDate.now() : request.startDate());
         project.setEndDate(request.endDate() == null ? LocalDate.now().plusDays(90) : request.endDate());
@@ -56,21 +71,95 @@ public class ProjectController {
         return ResponseEntity.ok(ProjectSummary.from(projectRepository.save(project)));
     }
 
+    @GetMapping("/{projectId}")
+    public ResponseEntity<ProjectSummary> getProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                     @PathVariable Long projectId) {
+        return projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .map(project -> ResponseEntity.ok(ProjectSummary.from(project)))
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{projectId}")
+    public ResponseEntity<ProjectSummary> updateProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                        @PathVariable Long projectId,
+                                                        @RequestBody CreateProjectRequest request) {
+        Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
+        if (request.name() != null && !request.name().isBlank()) project.setName(request.name().trim());
+        if (request.clientName() != null && !request.clientName().isBlank()) project.setClientName(request.clientName().trim());
+        if (request.status() != null && !request.status().isBlank()) project.setStatus(ProjectStatus.valueOf(request.status().toUpperCase()));
+        if (request.siteAddress() != null) project.setSiteAddress(request.siteAddress());
+        if (request.description() != null) project.setDescription(request.description());
+        if (request.budget() != null) project.setBudget(request.budget());
+        if (request.progressPercent() != null) project.setProgressPercent(request.progressPercent());
+        return ResponseEntity.ok(ProjectSummary.from(projectRepository.save(project)));
+    }
+
+    @GetMapping("/{projectId}/materials")
+    public ResponseEntity<List<JobMaterialLine>> listMaterials(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                               @PathVariable Long projectId) {
+        projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
+        return ResponseEntity.ok(jobMaterialRepository.findByProjectAndTenant(projectId, tenantId).stream()
+            .map(JobMaterialLine::from).collect(Collectors.toList()));
+    }
+
+    @PostMapping("/{projectId}/materials")
+    public ResponseEntity<JobMaterialLine> addMaterial(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                       @PathVariable Long projectId,
+                                                       @RequestBody AddMaterialRequest request) {
+        Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
+        Material material = materialRepository.findByIdAndTenantId(request.materialId(), tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Materiaalia ei löydy"));
+        JobMaterial line = new JobMaterial();
+        line.setTenant(project.getTenant());
+        line.setProject(project);
+        line.setMaterial(material);
+        line.setQuantity(request.quantity() == null ? BigDecimal.ONE : request.quantity());
+        line.setUnitPrice(material.getSalesPrice());
+        material.setStockQuantity(material.getStockQuantity().subtract(line.getQuantity()));
+        materialRepository.save(material);
+        return ResponseEntity.ok(JobMaterialLine.from(jobMaterialRepository.save(line)));
+    }
+
+    @PostMapping("/{projectId}/invoices")
+    public ResponseEntity<InvoiceController.InvoiceSummary> invoiceProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                                           @PathVariable Long projectId) {
+        return ResponseEntity.ok(InvoiceController.InvoiceSummary.from(invoiceService.generateFromProject(tenantId, projectId)));
+    }
+
     public record CreateProjectRequest(String name,
                                        String clientName,
                                        BigDecimal budget,
+                                       BigDecimal progressPercent,
                                        LocalDate startDate,
                                        LocalDate endDate,
-                                       String status) {
+                                       String status,
+                                       String siteAddress,
+                                       String description) {
     }
 
-    public record ProjectSummary(Long id, String name, String clientName, String status,
+    public record AddMaterialRequest(Long materialId, BigDecimal quantity) {
+    }
+
+    public record JobMaterialLine(Long id, Long projectId, Long materialId, String name, String sku,
+                                  BigDecimal quantity, BigDecimal unitPrice) {
+        static JobMaterialLine from(JobMaterial line) {
+            return new JobMaterialLine(line.getId(), line.getProject().getId(), line.getMaterial().getId(),
+                line.getMaterial().getName(), line.getMaterial().getSku(), line.getQuantity(), line.getUnitPrice());
+        }
+    }
+
+    public record ProjectSummary(Long id, String code, String name, String clientName, Long customerId, String status,
                                  LocalDate startDate, LocalDate endDate,
-                                 BigDecimal budget, BigDecimal progressPercent) {
+                                 BigDecimal budget, BigDecimal progressPercent, String siteAddress, String description) {
         static ProjectSummary from(Project project) {
-            return new ProjectSummary(project.getId(), project.getName(), project.getClientName(),
+            return new ProjectSummary(project.getId(), project.getCode(), project.getName(), project.getClientName(),
+                project.getCustomer() == null ? null : project.getCustomer().getId(),
                 project.getStatus() == null ? null : project.getStatus().name(), project.getStartDate(),
-                project.getEndDate(), project.getBudget(), project.getProgressPercent());
+                project.getEndDate(), project.getBudget(), project.getProgressPercent(),
+                project.getSiteAddress(), project.getDescription());
         }
     }
 

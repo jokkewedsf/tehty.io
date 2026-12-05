@@ -36,10 +36,10 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}")
-    public ResponseEntity<Customer> getCustomer(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<CustomerSummary> getCustomer(@RequestHeader("X-Tenant-Id") Long tenantId,
                                               @PathVariable Long customerId) {
         return customerService.findById(tenantId, customerId)
-            .map(ResponseEntity::ok)
+            .map(customer -> ResponseEntity.ok(CustomerSummary.from(customer)))
             .orElse(ResponseEntity.notFound().build());
     }
 
@@ -47,13 +47,26 @@ public class CustomerController {
     public ResponseEntity<CustomerSummary> createCustomer(@RequestHeader("X-Tenant-Id") Long tenantId,
                                                  @RequestBody CreateCustomerRequest request) {
         Customer customer = customerService.createCustomer(tenantId, request.name(), request.email(), request.city());
+        if (request.phone() != null || request.address() != null || request.businessId() != null || request.type() != null) {
+            customer = customerService.updateCustomer(tenantId, customer.getId(), request.name(), request.email(),
+                request.phone(), request.city(), request.address(), request.businessId(), request.type());
+        }
         return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
-    public record CreateCustomerRequest(String name, String email, String city) {
+    @PutMapping("/{customerId}")
+    public ResponseEntity<CustomerSummary> updateCustomer(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                          @PathVariable Long customerId,
+                                                          @RequestBody CreateCustomerRequest request) {
+        Customer customer = customerService.updateCustomer(tenantId, customerId, request.name(), request.email(),
+            request.phone(), request.city(), request.address(), request.businessId(), request.type());
+        return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
-    public record CustomerSummary(Long id, String name, String type, String status, String email, String city) {
+    public record CreateCustomerRequest(String name, String email, String phone, String city, String address, String businessId, String type) {
+    }
+
+    public record CustomerSummary(Long id, String name, String type, String status, String email, String phone, String city, String address, String businessId) {
         static CustomerSummary from(Customer customer) {
             return new CustomerSummary(
                 customer.getId(),
@@ -61,7 +74,10 @@ public class CustomerController {
                 customer.getType() == null ? null : customer.getType().name(),
                 customer.getStatus() == null ? null : customer.getStatus().name(),
                 customer.getEmail(),
-                customer.getCity()
+                customer.getPhone(),
+                customer.getCity(),
+                customer.getAddress(),
+                customer.getBusinessId()
             );
         }
     }

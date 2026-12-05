@@ -60,8 +60,10 @@ class QuoteCalculationServiceTest {
             new BigDecimal("20")
         );
 
-        assertThat(quote.getTotalAmount()).isEqualByComparingTo(new BigDecimal("520.00"));
-        assertThat(quote.getTargetMargin()).isEqualByComparingTo(new BigDecimal("20"));
+        assertThat(quote.getTotalAmount()).isEqualByComparingTo(new BigDecimal("1036.13"));
+        assertThat(quote.getVat()).isEqualByComparingTo(new BigDecimal("210.53"));
+        assertThat(quote.getTargetMargin()).isEqualByComparingTo(new BigDecimal("137.60"));
+        assertThat(quote.getMarginPercent()).isEqualByComparingTo(new BigDecimal("20"));
         assertThat(quote.getStatus()).isEqualTo(QuoteStatus.DRAFT);
         assertThat(quoteRepository.findById(quote.getId())).isPresent();
     }

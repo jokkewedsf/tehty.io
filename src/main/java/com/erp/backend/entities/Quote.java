@@ -41,6 +41,14 @@ public class Quote {
     @Column(precision = 5, scale = 2)
     private BigDecimal marginPercent;
 
+    @Column(precision = 19, scale = 4)
+    private BigDecimal labourAmount;
+
+    @Column(precision = 19, scale = 4)
+    private BigDecimal materialAmount;
+
+    private Long convertedProjectId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private QuoteStatus status;

@@ -1,0 +1,144 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { Bell, CalendarDays, CheckCircle2, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, Search, Settings, Sun, Users, X } from "lucide-react";
+import { currentSession, login, logout, resetDemoData } from "@/lib/api";
+import type { Session } from "@/lib/types";
+import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Reports, Schedule, Settings as SettingsView, Tasks } from "./modules";
+
+const NAV = [
+  { id: "Koti", icon: LayoutDashboard },
+  { id: "Asiakkaat", icon: Users },
+  { id: "Tarjoukset", icon: FileText },
+  { id: "Työt", icon: FolderKanban },
+  { id: "Aikataulu", icon: CalendarDays },
+  { id: "Tehtävät", icon: CheckCircle2 },
+  { id: "Tunnit", icon: Clock3 },
+  { id: "Materiaalit", icon: Package },
+  { id: "Laskut", icon: FileText },
+  { id: "Raportit", icon: LayoutDashboard },
+  { id: "Asetukset", icon: Settings },
+];
+
+export function KenttaApp() {
+  const [ready, setReady] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [section, setSection] = useState("Koti");
+  const [search, setSearch] = useState("");
+  const [dark, setDark] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [demoVersion, setDemoVersion] = useState(0);
+
+  useEffect(() => {
+    setSession(currentSession());
+    setReady(true);
+  }, []);
+
+  if (!ready) {
+    return <main className="app-shell"><div className="login-screen"><div className="login-card"><h1>Kenttä</h1><p>Ladataan…</p></div></div></main>;
+  }
+  if (!session) return <Login onSuccess={setSession} />;
+
+  const refreshDemo = () => {
+    resetDemoData();
+    setDemoVersion((value) => value + 1);
+    setSection("Koti");
+  };
+
+  return (
+    <div className={dark ? "app-frame dark-mode" : "app-frame"}>
+      {session.mode === "demo" && (
+        <div className="demo-banner">
+          <span>Demo-tila: tiedot tallentuvat vain selaimeesi</span>
+          <button type="button" onClick={refreshDemo}>Palauta demotiedot</button>
+        </div>
+      )}
+      <main className="app-shell">
+        <aside className={open ? "sidebar sidebar-open" : "sidebar"}>
+          <div className="brand-row">
+            <div className="brand-mark">K</div>
+            <div><strong>Kenttä</strong><span>PALVELU</span></div>
+            <button className="icon-button mobile-close" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko"><X size={18} /></button>
+          </div>
+          <div className="workspace-switcher"><div className="workspace-avatar">N</div><div><small>Yritys</small><b>Nordic Service Oy</b></div></div>
+          <nav className="nav-list" aria-label="Päävalikko">
+            {NAV.map(({ id, icon: Icon }) => (
+              <button className={section === id ? "nav-item active" : "nav-item"} type="button" key={id} onClick={() => { setSection(id); setOpen(false); }}>
+                <Icon size={18} /><span>{id}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-footer">
+            <div className="user-row"><div className="user-avatar">{initials(session.name)}</div><div><b>{session.name}</b><span>{session.role === "ADMIN" ? "Ylläpitäjä" : "Kenttä"}</span></div></div>
+          </div>
+        </aside>
+        {open && <button className="sidebar-scrim" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko" />}
+        <section className="content-shell">
+          <header className="topbar">
+            <button className="icon-button mobile-menu" type="button" onClick={() => setOpen(true)} aria-label="Avaa valikko"><Menu size={20} /></button>
+            <div className="breadcrumbs"><span>Nordic Service Oy</span><b>/</b><strong>{section}</strong></div>
+            <div className="topbar-actions">
+              <label className="search-box"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hae" aria-label="Hae" /></label>
+              <button className="icon-button" type="button" aria-label="Ilmoitukset"><Bell size={18} /></button>
+              <button className="theme-button" type="button" onClick={() => setDark((value) => !value)} aria-label="Vaihda teema">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
+              <button className="ghost-button" type="button" onClick={() => { logout(); setSession(null); }}>Kirjaudu ulos</button>
+            </div>
+          </header>
+          <div key={`${session.mode}-${demoVersion}`}>
+            {section === "Koti" && <Overview onOpen={setSection} userName={session.name} />}
+            {section === "Asiakkaat" && <Customers search={search} />}
+            {section === "Tarjoukset" && <Quotes search={search} />}
+            {section === "Työt" && <Jobs search={search} />}
+            {section === "Aikataulu" && <Schedule search={search} />}
+            {section === "Tehtävät" && <Tasks search={search} />}
+            {section === "Tunnit" && <Jobs search={search} />}
+            {section === "Materiaalit" && <Materials search={search} />}
+            {section === "Laskut" && <Invoices search={search} />}
+            {section === "Raportit" && <Reports />}
+            {section === "Asetukset" && <SettingsView />}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setLoading(true);
+    setError("");
+    try {
+      onSuccess(await login(String(form.get("email") || ""), String(form.get("password") || "")));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Kirjautuminen epäonnistui");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <main className="app-shell login-shell">
+      <div className="login-screen">
+        <div className="login-card">
+          <div className="brand-mark">K</div>
+          <h1>Kenttä</h1>
+          <p>Nordic Service Oy · LVI, sähkö ja kodin huolto</p>
+          <form className="login-form" onSubmit={(event) => void submit(event)}>
+            <label>Sähköposti<input name="email" type="email" defaultValue="admin@demo.local" required /></label>
+            <label>Salasana<input name="password" type="password" defaultValue="admin123" required /></label>
+            {error && <p className="form-error">{error}</p>}
+            <button className="primary-button" type="submit" disabled={loading}>{loading ? "Kirjaudutaan…" : "Kirjaudu sisään"}</button>
+          </form>
+          <small className="demo-note">Demo: admin@demo.local / admin123</small>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function initials(name: string) {
+  return name.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+}

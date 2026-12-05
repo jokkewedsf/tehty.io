@@ -9,6 +9,9 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
+
+    @Query("SELECT u FROM User u JOIN FETCH u.tenant WHERE u.email = :email")
+    Optional<User> findWithTenantByEmail(@Param("email") String email);
     Optional<User> findByEmailAndTenantId(String email, Long tenantId);
 
     @Query("SELECT u FROM User u WHERE u.id = :id AND u.tenant.id = :tenantId")

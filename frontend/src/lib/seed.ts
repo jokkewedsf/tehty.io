@@ -1,0 +1,114 @@
+import { COMPANY, addDays, householdCredit, money, quoteTotals, todayIso, viitenumero } from "./money";
+import type { DemoDb, Invoice, Quote } from "./types";
+
+function quoteRow(id: number, quoteNumber: string, title: string, status: string, customerId: number, customerName: string, customerType: string, totals: ReturnType<typeof quoteTotals>, validityDate: string, convertedProjectId: number | null): Quote {
+  return {
+    id,
+    quoteNumber,
+    title,
+    status,
+    customerId,
+    customerName,
+    customerType,
+    labourAmount: totals.labourAmount,
+    materialAmount: totals.materialAmount,
+    subtotal: totals.subtotal,
+    vat: totals.vat,
+    totalAmount: totals.totalAmount,
+    marginPercent: totals.marginPercent,
+    validityDate,
+    paymentTerms: COMPANY.paymentTerms,
+    convertedProjectId,
+  };
+}
+
+const DEMO_VERSION = 2;
+
+function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusinessId" | "householdCredit" | "subtotal" | "vat" | "total"> & { subtotal?: number; vat?: number; total?: number }): Invoice {
+  const subtotal = money(partial.labourNet + partial.materialNet);
+  const vat = money(subtotal * 0.255);
+  const total = money(subtotal + vat);
+  const credit = householdCredit(partial.labourNet, partial.customerType === "PRIVATE");
+  const digits = partial.number.replace(/\D/g, "");
+  return {
+    ...partial,
+    subtotal,
+    vat,
+    total,
+    householdCredit: credit.estimate,
+    reference: viitenumero(digits),
+    sellerName: COMPANY.name,
+    sellerBusinessId: COMPANY.businessId,
+  };
+}
+
+export function buildSeed(): DemoDb {
+  const today = todayIso();
+  const heat = quoteTotals(8200, 6460, 0);
+  const electric = quoteTotals(2400, 1100, 0);
+  const terrace = quoteTotals(1680, 510, 0);
+  const office = quoteTotals(2100, 490, 0);
+
+  return {
+    version: DEMO_VERSION,
+    nextId: 200,
+    customers: [
+      { id: 1, name: "Kallio & Co.", type: "COMPANY", status: "ACTIVE", email: "hello@kallio.example", phone: "09 4241 110", city: "Helsinki", address: "Agricolankatu 12, 00530 Helsinki", businessId: "2617416-4" },
+      { id: 2, name: "Pohjoinen Kulma Oy", type: "COMPANY", status: "ACTIVE", email: "huolto@pohjoinenkulma.example", phone: "040 552 1180", city: "Helsinki", address: "Pasilanraitio 5, 00240 Helsinki", businessId: "1948372-7" },
+      { id: 3, name: "Mira Salonen", type: "PRIVATE", status: "ACTIVE", email: "mira@example.com", phone: "050 551 5474", city: "Espoo", address: "Suvelantie 8, 02760 Espoo", businessId: null },
+      { id: 4, name: "Helsingin Kiinteistöt Oy", type: "COMPANY", status: "ACTIVE", email: "projects@helsinginkiinteistot.example", phone: "09 681 220", city: "Helsinki", address: "Punavuorenkatu 2, 00120 Helsinki", businessId: "0832145-8" },
+    ],
+    projects: [
+      { id: 1, code: "TY-2408", name: "Ilmalämpöpumpun asennus", clientName: "Kallio & Co.", customerId: 1, status: "ACTIVE", budget: heat.totalAmount, progressPercent: 72, siteAddress: "Kallio, Helsinki", description: "Ilma-vesilämpöpumpun asennus ja käyttöönotto.", startDate: addDays(today, -20), endDate: addDays(today, 14) },
+      { id: 2, code: "TY-2411", name: "Sähkötöiden vikakorjaus", clientName: "Pohjoinen Kulma Oy", customerId: 2, status: "PLANNING", budget: electric.totalAmount, progressPercent: 34, siteAddress: "Pasila, Helsinki", description: "Vikavirtasuojien ja pistorasioiden korjaus.", startDate: addDays(today, -4), endDate: addDays(today, 21) },
+      { id: 3, code: "TY-2397", name: "Terassin vesieristys", clientName: "Mira Salonen", customerId: 3, status: "ACTIVE", budget: terrace.totalAmount, progressPercent: 58, siteAddress: "Espoo, Suvela", description: "Terassin vedeneristys ja kaadot.", startDate: addDays(today, -12), endDate: addDays(today, 10) },
+      { id: 4, code: "TY-2389", name: "Toimistokiinteistön huolto", clientName: "Helsingin Kiinteistöt Oy", customerId: 4, status: "COMPLETED", budget: office.totalAmount, progressPercent: 100, siteAddress: "Punavuori, Helsinki", description: "Ilmanvaihdon kausihuolto.", startDate: addDays(today, -40), endDate: addDays(today, -2) },
+    ],
+    quotes: [
+      quoteRow(1, "TAR-2408", "Ilmalämpöpumpun asennus", "SENT", 1, "Kallio & Co.", "COMPANY", heat, addDays(today, 21), 1),
+      quoteRow(2, "TAR-2411", "Sähkötöiden vikakorjaus", "DRAFT", 2, "Pohjoinen Kulma Oy", "COMPANY", electric, addDays(today, 14), null),
+      quoteRow(3, "TAR-2397", "Terassin vesieristys", "ACCEPTED", 3, "Mira Salonen", "PRIVATE", terrace, addDays(today, 7), 3),
+      quoteRow(4, "TAR-2389", "Toimistokiinteistön huolto", "ACCEPTED", 4, "Helsingin Kiinteistöt Oy", "COMPANY", office, addDays(today, -5), 4),
+    ],
+    tasks: [
+      { id: 1, title: "Vahvista materiaalitoimitus", description: "Lämpöpumpun sisäyksikkö saapuu torstaina.", status: "IN_PROGRESS", priority: "HIGH", dueDate: today, projectId: 1, projectName: "Ilmalämpöpumpun asennus", estimatedHours: 2 },
+      { id: 2, title: "Lähetä Kallion päivitetty tarjous", description: "Lisää käyttöönoton tunnit.", status: "NOT_STARTED", priority: "URGENT", dueDate: today, projectId: 1, projectName: "Ilmalämpöpumpun asennus", estimatedHours: 1 },
+      { id: 3, title: "Lisää työmaakuvat", description: "Terassin kaadot ennen pinnoitetta.", status: "NOT_STARTED", priority: "NORMAL", dueDate: addDays(today, 1), projectId: 3, projectName: "Terassin vesieristys", estimatedHours: 1 },
+      { id: 4, title: "Hyväksy viikon tunnit", description: "Viikko 49, Punavuoren huolto.", status: "COMPLETED", priority: "NORMAL", dueDate: addDays(today, 2), projectId: 4, projectName: "Toimistokiinteistön huolto", estimatedHours: 0.5 },
+    ],
+    materials: [
+      { id: 1, name: "Lämpöpumpun suodatinsarja", sku: "MAT-102", category: "LVI", supplier: "Tuotela", purchasePrice: 18.9, salesPrice: 32.5, vat: 25.5, stockQuantity: 24, reorderPoint: 8 },
+      { id: 2, name: "Sähkökaluste, matta musta", sku: "MAT-087", category: "Sähkö", supplier: "Sähkö-Tukku", purchasePrice: 42, salesPrice: 69, vat: 25.5, stockQuantity: 18, reorderPoint: 6 },
+      { id: 3, name: "Vedeneristysmatto", sku: "MAT-064", category: "Rakennus", supplier: "Rakennustarvike", purchasePrice: 28.5, salesPrice: 49.9, vat: 25.5, stockQuantity: 40, reorderPoint: 10 },
+      { id: 4, name: "Lattialämmityksen termostaatti", sku: "MAT-031", category: "LVI", supplier: "Tuotela", purchasePrice: 51, salesPrice: 89, vat: 25.5, stockQuantity: 6, reorderPoint: 4 },
+    ],
+    workTypes: [
+      { id: 1, name: "Asennustyö", hourlyRate: 58.5, costRate: 36 },
+      { id: 2, name: "Kunnossapito", hourlyRate: 52, costRate: 32 },
+      { id: 3, name: "Suunnittelu", hourlyRate: 75, costRate: 45 },
+    ],
+    products: [
+      { code: "A-100", name: "Seinäpaneeli 1200×3000", unitPrice: 18.9 },
+      { code: "A-200", name: "Kattovilla 150 mm", unitPrice: 21.5 },
+    ],
+    timesheets: [
+      { id: 1, projectId: 1, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -2), startTime: "08:00", endTime: "15:30", totalHours: 7, status: "SUBMITTED", description: "Ulkoyksikön asennus ja läpiviennit" },
+      { id: 2, projectId: 3, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -1), startTime: "09:00", endTime: "14:00", totalHours: 5, status: "SUBMITTED", description: "Terassin pohjan vedeneristys" },
+    ],
+    jobMaterials: [
+      { id: 1, projectId: 1, materialId: 1, name: "Lämpöpumpun suodatinsarja", sku: "MAT-102", quantity: 2, unitPrice: 32.5 },
+      { id: 2, projectId: 3, materialId: 3, name: "Vedeneristysmatto", sku: "MAT-064", quantity: 8, unitPrice: 49.9 },
+    ],
+    invoices: [
+      invoice({ id: 1, number: "L-1048", status: "SENT", issueDate: addDays(today, -3), dueDate: addDays(today, 11), paymentTerms: COMPANY.paymentTerms, customerId: 1, customerName: "Kallio & Co.", customerType: "COMPANY", projectId: 1, projectName: "Ilmalämpöpumpun asennus", labourNet: 4200, materialNet: 1860 }),
+      invoice({ id: 2, number: "L-1047", status: "OVERDUE", issueDate: addDays(today, -30), dueDate: addDays(today, -9), paymentTerms: COMPANY.paymentTerms, customerId: 2, customerName: "Pohjoinen Kulma Oy", customerType: "COMPANY", projectId: 2, projectName: "Sähkötöiden vikakorjaus", labourNet: 960, materialNet: 240 }),
+      invoice({ id: 3, number: "L-1046", status: "PAID", issueDate: addDays(today, -12), dueDate: addDays(today, 2), paymentTerms: COMPANY.paymentTerms, customerId: 3, customerName: "Mira Salonen", customerType: "PRIVATE", projectId: 3, projectName: "Terassin vesieristys", labourNet: 1680, materialNet: 399.2 }),
+      invoice({ id: 4, number: "L-1045", status: "DRAFT", issueDate: today, dueDate: addDays(today, 14), paymentTerms: COMPANY.paymentTerms, customerId: 4, customerName: "Helsingin Kiinteistöt Oy", customerType: "COMPANY", projectId: 4, projectName: "Toimistokiinteistön huolto", labourNet: 780, materialNet: 120 }),
+    ],
+  };
+}
+
+export const DEMO_USERS = [
+  { email: "admin@demo.local", password: "admin123", name: "Emilia Laine", role: "ADMIN", tenantId: "1", userId: 1 },
+  { email: "field@demo.local", password: "field123", name: "Mika Korhonen", role: "FIELD_WORKER", tenantId: "1", userId: 2 },
+];

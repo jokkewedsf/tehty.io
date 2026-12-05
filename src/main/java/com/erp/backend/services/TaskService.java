@@ -77,7 +77,7 @@ public class TaskService {
         task.setTenant(tenant);
         task.setProject(project);
         task.setAssignee(assignee);
-        task.setTitle(title == null || title.isBlank() ? "Untitled task" : title.trim());
+        task.setTitle(title == null || title.isBlank() ? "Nimeämätön tehtävä" : title.trim());
         task.setDescription(description);
         task.setStatus(TaskStatus.NOT_STARTED);
         task.setPriority(TaskPriority.valueOf(priority == null ? "NORMAL" : priority.trim().toUpperCase()));
@@ -87,6 +87,19 @@ public class TaskService {
         task.setCreatedAt(LocalDateTime.now());
         task.setUpdatedAt(LocalDateTime.now());
 
+        return taskRepository.save(task);
+    }
+
+    @Transactional
+    public Task updateTask(Long tenantId, Long taskId, String title, String description, String status, String priority, LocalDate dueDate) {
+        Task task = findById(tenantId, taskId)
+            .orElseThrow(() -> new IllegalArgumentException("Tehtävää ei löydy"));
+        if (title != null && !title.isBlank()) task.setTitle(title.trim());
+        if (description != null) task.setDescription(description);
+        if (status != null && !status.isBlank()) task.setStatus(TaskStatus.valueOf(status.trim().toUpperCase()));
+        if (priority != null && !priority.isBlank()) task.setPriority(TaskPriority.valueOf(priority.trim().toUpperCase()));
+        if (dueDate != null) task.setDueDate(dueDate);
+        task.setUpdatedAt(LocalDateTime.now());
         return taskRepository.save(task);
     }
 }

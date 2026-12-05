@@ -46,7 +46,7 @@ public class AuthController {
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
             Map<String, Object> body = new HashMap<>();
-            body.put("token", "demo-token-" + user.getId());
+            body.put("userId", user.getId());
             body.put("email", user.getEmail());
             body.put("role", user.getRole().name());
             body.put("tenantId", user.getTenant() != null ? user.getTenant().getId() : null);
@@ -61,16 +61,13 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Map<String, Object>> register(@RequestHeader(value = "X-Tenant-Id", required = false) String tenantId,
-                                                       @RequestBody RegisterRequest request) {
-        String effectiveTenant = tenantId != null && !tenantId.isBlank() ? tenantId : request.tenantSubdomain();
-        Tenant tenant = tenantRepository.findBySubdomain(effectiveTenant)
-            .orElseGet(() -> {
-                Tenant newTenant = new Tenant();
-                newTenant.setName(request.companyName());
-                newTenant.setSubdomain(effectiveTenant);
-                return tenantRepository.save(newTenant);
-            });
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterRequest request) {
+        User admin = ((User) org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal());
+        Tenant tenant = admin.getTenant();
+        if (userRepository.findByEmail(request.email()).isPresent()) {
+            throw new IllegalArgumentException("Sähköposti on jo käytössä");
+        }
 
         User user = new User();
         user.setTenant(tenant);
@@ -78,13 +75,13 @@ public class AuthController {
         user.setLastName(request.lastName());
         user.setEmail(request.email());
         user.setPassword(passwordEncoder.encode(request.password()));
-        user.setRole(Role.ADMIN);
+        user.setRole(Role.FIELD_WORKER);
         userRepository.save(user);
 
         Map<String, Object> body = new HashMap<>();
         body.put("tenantId", tenant.getId());
         body.put("subdomain", tenant.getSubdomain());
-        body.put("message", "Tenant and admin user created");
+        body.put("message", "Kenttäkäyttäjä luotu");
         return ResponseEntity.ok(body);
     }
 

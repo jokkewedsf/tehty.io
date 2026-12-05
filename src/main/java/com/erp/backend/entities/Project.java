@@ -20,6 +20,9 @@ public class Project {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(length = 40)
+    private String code;
+
     @Column(nullable = false)
     private String name;
 
