@@ -53,18 +53,18 @@ public class QuoteCalculationService {
             .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productCode));
 
         BigDecimal unitPrice = product.getUnitPrice();
-        BigDecimal materialTotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
-        BigDecimal laborRate = new BigDecimal("35.00");
-        BigDecimal laborTotal = laborRate.multiply(BigDecimal.valueOf(laborHours));
-        BigDecimal subtotal = materialTotal.add(laborTotal).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal materialTotal = FinnishMoney.money(unitPrice.multiply(BigDecimal.valueOf(quantity)));
+        BigDecimal laborRate = new BigDecimal("58.50");
+        BigDecimal laborTotal = FinnishMoney.money(laborRate.multiply(BigDecimal.valueOf(laborHours)));
+        BigDecimal subtotal = FinnishMoney.money(materialTotal.add(laborTotal));
+        BigDecimal marginPercent = targetMarginPercent == null ? BigDecimal.ZERO : targetMarginPercent;
+        BigDecimal marginAmount = FinnishMoney.money(subtotal.multiply(marginPercent).divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP));
+        BigDecimal net = FinnishMoney.money(subtotal.add(marginAmount));
+        BigDecimal vat = FinnishMoney.money(net.multiply(FinnishMoney.VAT_RATE));
+        BigDecimal totalAmount = FinnishMoney.money(net.add(vat));
 
-        BigDecimal marginAmount = targetMarginPercent == null ? BigDecimal.ZERO : targetMarginPercent
-            .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal vat = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal totalAmount = subtotal.add(marginAmount).setScale(2, RoundingMode.HALF_UP);
-
-        String normalizedClient = clientName == null || clientName.isBlank() ? "Client" : clientName.trim();
-        String projectTitle = normalizedClient + " - " + (projectDescription == null ? "Project" : projectDescription.trim());
+        String normalizedClient = clientName == null || clientName.isBlank() ? "Asiakas" : clientName.trim();
+        String projectTitle = projectDescription == null || projectDescription.isBlank() ? "Työ" : projectDescription.trim();
         Customer customer = findOrCreateCustomer(tenant, normalizedClient);
 
         Quote quote = new Quote();
@@ -75,11 +75,14 @@ public class QuoteCalculationService {
         quote.setSubtotal(subtotal);
         quote.setVat(vat);
         quote.setTotalAmount(totalAmount);
+        quote.setLabourAmount(laborTotal);
+        quote.setMaterialAmount(materialTotal);
         quote.setTargetMargin(marginAmount);
+        quote.setMarginPercent(marginPercent);
         quote.setValidityDate(LocalDate.now(ZoneId.systemDefault()).plusDays(30));
         quote.setStatus(QuoteStatus.DRAFT);
-        quote.setPaymentTerms("Net 14 days");
-        quote.setDeliveryTerms("Delivery according to schedule");
+        quote.setPaymentTerms(FinnishMoney.PAYMENT_TERMS);
+        quote.setDeliveryTerms("Toimitus sovitun aikataulun mukaan");
         quote.setCreatedAt(LocalDateTime.now(ZoneId.systemDefault()));
         quote.setUpdatedAt(LocalDateTime.now(ZoneId.systemDefault()));
 

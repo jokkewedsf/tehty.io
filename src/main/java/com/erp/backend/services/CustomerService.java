@@ -47,7 +47,7 @@ public class CustomerService {
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
 
-        String normalizedName = name == null || name.isBlank() ? "Unnamed customer" : name.trim();
+        String normalizedName = name == null || name.isBlank() ? "Nimeämätön asiakas" : name.trim();
         String normalizedEmail = email == null || email.isBlank() ? null : email.trim();
         String normalizedCity = city == null || city.isBlank() ? null : city.trim();
 
@@ -62,5 +62,25 @@ public class CustomerService {
         customer.setUpdatedAt(LocalDateTime.now());
 
         return customerRepository.save(customer);
+    }
+
+    @Transactional
+    public Customer updateCustomer(Long tenantId, Long customerId, String name, String email, String phone,
+                                   String city, String address, String businessId, String type) {
+        Customer customer = findById(tenantId, customerId)
+            .orElseThrow(() -> new IllegalArgumentException("Asiakasta ei löydy"));
+        if (name != null && !name.isBlank()) customer.setName(name.trim());
+        customer.setEmail(blankToNull(email));
+        customer.setPhone(blankToNull(phone));
+        customer.setCity(blankToNull(city));
+        customer.setAddress(blankToNull(address));
+        customer.setBusinessId(blankToNull(businessId));
+        if (type != null && !type.isBlank()) customer.setType(CustomerType.valueOf(type.trim().toUpperCase()));
+        customer.setUpdatedAt(LocalDateTime.now());
+        return customerRepository.save(customer);
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

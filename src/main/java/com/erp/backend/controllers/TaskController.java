@@ -30,11 +30,20 @@ public class TaskController {
     }
 
     @GetMapping("/{taskId}")
-    public ResponseEntity<Task> getTask(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<TaskSummary> getTask(@RequestHeader("X-Tenant-Id") Long tenantId,
                                       @PathVariable Long taskId) {
         return taskService.findById(tenantId, taskId)
-            .map(ResponseEntity::ok)
+            .map(task -> ResponseEntity.ok(TaskSummary.from(task)))
             .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{taskId}")
+    public ResponseEntity<TaskSummary> updateTask(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                  @PathVariable Long taskId,
+                                                  @RequestBody UpdateTaskRequest request) {
+        Task task = taskService.updateTask(tenantId, taskId, request.title(), request.description(),
+            request.status(), request.priority(), request.dueDate());
+        return ResponseEntity.ok(TaskSummary.from(task));
     }
 
     @PostMapping
@@ -57,16 +66,22 @@ public class TaskController {
                                    String title,
                                    String description,
                                    String priority,
+                                   String status,
                                    LocalDate dueDate) {
     }
 
-    public record TaskSummary(Long id, String title, String status, String priority,
-                              LocalDate dueDate, BigDecimal estimatedHours) {
+    public record UpdateTaskRequest(String title, String description, String status, String priority, LocalDate dueDate) {
+    }
+
+    public record TaskSummary(Long id, String title, String description, String status, String priority,
+                              LocalDate dueDate, BigDecimal estimatedHours, Long projectId, String projectName) {
         static TaskSummary from(Task task) {
-            return new TaskSummary(task.getId(), task.getTitle(),
+            return new TaskSummary(task.getId(), task.getTitle(), task.getDescription(),
                 task.getStatus() == null ? null : task.getStatus().name(),
                 task.getPriority() == null ? null : task.getPriority().name(),
-                task.getDueDate(), task.getEstimatedHours());
+                task.getDueDate(), task.getEstimatedHours(),
+                task.getProject() == null ? null : task.getProject().getId(),
+                task.getProject() == null ? null : task.getProject().getName());
         }
     }
 }

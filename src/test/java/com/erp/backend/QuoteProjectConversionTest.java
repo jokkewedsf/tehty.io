@@ -45,6 +45,6 @@ class QuoteProjectConversionTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Kitchen renovation project"))
             .andExpect(jsonPath("$.clientName").value("Conversion Client"))
-            .andExpect(jsonPath("$.budget").value(317.8));
+            .andExpect(jsonPath("$.budget").value(634.78));
     }
 }

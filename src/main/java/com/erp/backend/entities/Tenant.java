@@ -26,6 +26,11 @@ public class Tenant {
     @Setter
     private String subdomain;
 
+    @Column(length = 20)
+    @Getter
+    @Setter
+    private String businessId;
+
     @OneToMany(mappedBy = "tenant", cascade = CascadeType.ALL)
     @Getter
     @Setter

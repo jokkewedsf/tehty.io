@@ -36,6 +36,15 @@ public class MaterialController {
             .orElse(ResponseEntity.notFound().build());
     }
 
+    @PutMapping("/{materialId}")
+    public ResponseEntity<MaterialSummary> updateMaterial(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                          @PathVariable Long materialId,
+                                                          @RequestBody CreateMaterialRequest request) {
+        Material material = materialService.updateMaterial(tenantId, materialId, request.name(), request.sku(),
+            request.category(), request.salesPrice(), request.stockQuantity(), request.reorderPoint());
+        return ResponseEntity.ok(MaterialSummary.from(material));
+    }
+
     @PostMapping
     public ResponseEntity<MaterialSummary> createMaterial(@RequestHeader("X-Tenant-Id") Long tenantId,
                                                  @RequestBody CreateMaterialRequest request) {
@@ -63,13 +72,13 @@ public class MaterialController {
                                        BigDecimal reorderPoint) {
     }
 
-    public record MaterialSummary(Long id, String name, String sku, String category,
-                                  BigDecimal purchasePrice, BigDecimal salesPrice,
+    public record MaterialSummary(Long id, String name, String sku, String category, String supplier,
+                                  BigDecimal purchasePrice, BigDecimal salesPrice, BigDecimal vat,
                                   BigDecimal stockQuantity, BigDecimal reorderPoint) {
         static MaterialSummary from(Material material) {
             return new MaterialSummary(material.getId(), material.getName(), material.getSku(),
-                material.getCategory(), material.getPurchasePrice(), material.getSalesPrice(),
-                material.getStockQuantity(), material.getReorderPoint());
+                material.getCategory(), material.getSupplier(), material.getPurchasePrice(), material.getSalesPrice(),
+                material.getVat(), material.getStockQuantity(), material.getReorderPoint());
         }
     }
 }

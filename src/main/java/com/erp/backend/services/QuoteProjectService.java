@@ -43,6 +43,10 @@ public class QuoteProjectService {
         project.setRealizedCost(BigDecimal.ZERO);
         project.setProgressPercent(BigDecimal.ZERO);
         project.setDescription("Luotu tarjouksesta " + quote.getQuoteNumber());
-        return projectRepository.save(project);
+        project.setCode("TY-" + (2400 + projectRepository.findByTenantId(tenantId).size() + 1));
+        Project saved = projectRepository.save(project);
+        quote.setConvertedProjectId(saved.getId());
+        quoteRepository.save(quote);
+        return saved;
     }
 }
