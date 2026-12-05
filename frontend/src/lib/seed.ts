@@ -54,9 +54,9 @@ export function buildSeed(): DemoDb {
     nextId: 200,
     customers: [
       { id: 1, name: "Kallio & Co.", type: "COMPANY", status: "ACTIVE", email: "hello@kallio.example", phone: "09 4241 110", city: "Helsinki", address: "Agricolankatu 12, 00530 Helsinki", businessId: "2617416-4" },
-      { id: 2, name: "Pohjoinen Kulma Oy", type: "COMPANY", status: "ACTIVE", email: "huolto@pohjoinenkulma.example", phone: "040 552 1180", city: "Helsinki", address: "Pasilanraitio 5, 00240 Helsinki", businessId: "1948372-6" },
+      { id: 2, name: "Pohjoinen Kulma Oy", type: "COMPANY", status: "ACTIVE", email: "huolto@pohjoinenkulma.example", phone: "040 552 1180", city: "Helsinki", address: "Pasilanraitio 5, 00240 Helsinki", businessId: "1948372-7" },
       { id: 3, name: "Mira Salonen", type: "PRIVATE", status: "ACTIVE", email: "mira@example.com", phone: "050 551 5474", city: "Espoo", address: "Suvelantie 8, 02760 Espoo", businessId: null },
-      { id: 4, name: "Helsingin Kiinteistöt Oy", type: "COMPANY", status: "ACTIVE", email: "projects@helsinginkiinteistot.example", phone: "09 681 220", city: "Helsinki", address: "Punavuorenkatu 2, 00120 Helsinki", businessId: "0832145-1" },
+      { id: 4, name: "Helsingin Kiinteistöt Oy", type: "COMPANY", status: "ACTIVE", email: "projects@helsinginkiinteistot.example", phone: "09 681 220", city: "Helsinki", address: "Punavuorenkatu 2, 00120 Helsinki", businessId: "0832145-8" },
     ],
     projects: [
       { id: 1, code: "TY-2408", name: "Ilmalämpöpumpun asennus", clientName: "Kallio & Co.", customerId: 1, status: "ACTIVE", budget: heat.totalAmount, progressPercent: 72, siteAddress: "Kallio, Helsinki", description: "Ilma-vesilämpöpumpun asennus ja käyttöönotto.", startDate: addDays(today, -20), endDate: addDays(today, 14) },

@@ -189,9 +189,9 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         Customer kallio = customer(tenant, "Kallio & Co.", CustomerType.COMPANY, "Helsinki", "hello@kallio.example", "2617416-4", "Agricolankatu 12, 00530 Helsinki", "09 4241 110");
-        Customer corner = customer(tenant, "Pohjoinen Kulma Oy", CustomerType.COMPANY, "Helsinki", "huolto@pohjoinenkulma.example", "1948372-6", "Pasilanraitio 5, 00240 Helsinki", "040 552 1180");
+        Customer corner = customer(tenant, "Pohjoinen Kulma Oy", CustomerType.COMPANY, "Helsinki", "huolto@pohjoinenkulma.example", "1948372-7", "Pasilanraitio 5, 00240 Helsinki", "040 552 1180");
         Customer mira = customer(tenant, "Mira Salonen", CustomerType.PRIVATE, "Espoo", "mira@example.com", null, "Suvelantie 8, 02760 Espoo", "050 551 5474");
-        Customer properties = customer(tenant, "Helsingin Kiinteistöt Oy", CustomerType.COMPANY, "Helsinki", "projects@helsinginkiinteistot.example", "0832145-1", "Punavuorenkatu 2, 00120 Helsinki", "09 681 220");
+        Customer properties = customer(tenant, "Helsingin Kiinteistöt Oy", CustomerType.COMPANY, "Helsinki", "projects@helsinginkiinteistot.example", "0832145-8", "Punavuorenkatu 2, 00120 Helsinki", "09 681 220");
         customerRepository.saveAll(java.util.List.of(kallio, corner, mira, properties));
 
         Project heatPump = project(tenant, kallio, "TY-2408", "Ilmalämpöpumpun asennus", ProjectStatus.ACTIVE, new BigDecimal("17570.00"), new BigDecimal("72"), "Kallio, Helsinki");
