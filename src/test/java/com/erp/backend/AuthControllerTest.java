@@ -69,9 +69,18 @@ class AuthControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"login@test.local\",\"password\":\"secret123\"}"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.token").exists())
+            .andExpect(jsonPath("$.token").doesNotExist())
+            .andExpect(jsonPath("$.userId").exists())
             .andExpect(jsonPath("$.tenantId").exists())
             .andExpect(jsonPath("$.email").value("login@test.local"))
             .andExpect(jsonPath("$.role").value("ADMIN"));
+    }
+
+    @Test
+    void anonymousRegisterIsRejected() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"companyName\":\"Uusi\",\"tenantSubdomain\":\"uusi\",\"firstName\":\"A\",\"lastName\":\"B\",\"email\":\"new@example.com\",\"password\":\"secret123\"}"))
+            .andExpect(status().isUnauthorized());
     }
 }

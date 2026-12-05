@@ -2,15 +2,17 @@
 
 ## Portfolio Demo Deployment
 
-The portfolio demo should run as two public services:
+GitHub Pages serves the static Next.js export. If `/backend` does not answer, the app runs in demo mode: Nordic Service Oy is seeded in the browser and edits stay in localStorage. Sign in with `admin@demo.local` / `admin123`. The password is not written to localStorage.
+
+A hosted API is optional:
 
 1. Deploy the Spring Boot backend with the repository root Dockerfile on Render or Railway.
-2. Deploy `frontend/` to Vercel.
-3. Set `BACKEND_URL` in Vercel to the public backend URL, for example `https://kentta-api-demo.onrender.com`.
-4. Set `CORS_ALLOWED_ORIGINS` on the backend to the Vercel domain, for example `https://your-demo.vercel.app`.
-5. Open the Vercel URL and use `admin@demo.local` / `admin123`.
+2. Put a reverse proxy in front of the frontend so `/backend/*` forwards to the API `/api/*`. Static GitHub Pages cannot do that proxy. `BACKEND_URL` is no longer read by the static export.
+3. Set `CORS_ALLOWED_ORIGINS` on the backend to the frontend origin.
+4. In production set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `ADMIN_USERNAME` and `ADMIN_PASSWORD`. There are no default production passwords. The demo seed does not run with the `prod` profile.
+5. `POST /api/auth/register` requires an existing admin and creates a field worker, not another admin.
 
-The demo uses an in-memory H2 database and resets on backend restart. Do not store real customer data in the demo deployment.
+The demo API uses an in-memory H2 database and resets on backend restart. Do not store real customer data in it.
 
 Backend build:
 
