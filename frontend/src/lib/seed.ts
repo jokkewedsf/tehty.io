@@ -22,7 +22,7 @@ function quoteRow(id: number, quoteNumber: string, title: string, status: string
   };
 }
 
-const DEMO_VERSION = 1;
+const DEMO_VERSION = 2;
 
 function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusinessId" | "householdCredit" | "subtotal" | "vat" | "total"> & { subtotal?: number; vat?: number; total?: number }): Invoice {
   const subtotal = money(partial.labourNet + partial.materialNet);
