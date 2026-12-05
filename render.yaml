@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: kentta-api-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: SERVER_PORT
+        value: 8080

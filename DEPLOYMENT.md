@@ -1,5 +1,36 @@
 # ERP Backend - Production Deployment Guide
 
+## Portfolio Demo Deployment
+
+The portfolio demo should run as two public services:
+
+1. Deploy the Spring Boot backend with the repository root Dockerfile on Render or Railway.
+2. Deploy `frontend/` to Vercel.
+3. Set `BACKEND_URL` in Vercel to the public backend URL, for example `https://kentta-api-demo.onrender.com`.
+4. Set `CORS_ALLOWED_ORIGINS` on the backend to the Vercel domain, for example `https://your-demo.vercel.app`.
+5. Open the Vercel URL and use `admin@demo.local` / `admin123`.
+
+The demo uses an in-memory H2 database and resets on backend restart. Do not store real customer data in the demo deployment.
+
+Backend build:
+
+```bash
+docker build -t kentta-api .
+docker run --rm -p 8080:8080 kentta-api
+```
+
+Frontend build:
+
+```bash
+cd frontend
+npm install
+BACKEND_URL=http://127.0.0.1:8080 npm run build
+npm run dev
+```
+
+---
+
+
 ## Overview
 
 This guide describes how to deploy the ERP backend as a multi-tenant SaaS application with PostgreSQL for production use.
