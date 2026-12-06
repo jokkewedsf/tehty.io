@@ -89,6 +89,35 @@ export async function login(email: string, password: string): Promise<Session> {
   return session;
 }
 
+export async function publicRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const [pathname, search = ""] = path.split("?");
+  const query = new URLSearchParams(search);
+  if (!(await backendReachable())) {
+    try {
+      return demoRequest(method, pathname, body, query) as T;
+    } catch (error) {
+      if (error instanceof DemoError) throw new Error(error.message);
+      throw error;
+    }
+  }
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(`/backend${pathname}${search ? `?${search}` : ""}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let message = "Pyyntö epäonnistui";
+    try {
+      const payload = await response.json() as { message?: string };
+      if (payload.message) message = payload.message;
+    } catch { /* keep the fallback */ }
+    throw new Error(message);
+  }
+  return response.json() as Promise<T>;
+}
+
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const session = currentSession();
   if (!session) throw new Error("Kirjaudu sisään");

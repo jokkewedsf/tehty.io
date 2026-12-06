@@ -49,6 +49,17 @@ public class Quote {
 
     private Long convertedProjectId;
 
+    @Column(length = 64, unique = true)
+    private String shareToken;
+
+    @Column(length = 120)
+    private String responseName;
+
+    @Column(length = 1000)
+    private String responseComment;
+
+    private LocalDateTime respondedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private QuoteStatus status;

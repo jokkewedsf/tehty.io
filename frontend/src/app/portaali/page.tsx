@@ -1,0 +1,113 @@
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { publicRequest } from "@/lib/api";
+import { COMPANY, formatEuro, formatViite } from "@/lib/money";
+import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
+import { DEMO_IBAN, DEMO_IBAN_NOTE, invoiceSheet, quoteSheet } from "@/lib/payments";
+import type { Invoice, Quote } from "@/lib/types";
+import { labelStatus } from "@/lib/labels";
+
+type PortalPayload = {
+  quote: Quote;
+  customerAddress: string | null;
+  customerCity: string | null;
+  invoices: Invoice[];
+};
+
+function Portal() {
+  const [token, setToken] = useState("");
+  const [data, setData] = useState<PortalPayload | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState("");
+  const [comment, setComment] = useState("");
+
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("t") || "";
+    setToken(value);
+    if (!value) {
+      setError("Linkistä puuttuu tunniste.");
+      return;
+    }
+    publicRequest<PortalPayload>("GET", `/portal/${encodeURIComponent(value)}`)
+      .then(setData)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Tarjousta ei voitu avata"));
+  }, []);
+
+  const respond = async (decision: "ACCEPTED" | "REJECTED") => {
+    if (!name.trim()) {
+      setError("Nimi puuttuu");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await publicRequest<PortalPayload>("POST", `/portal/${encodeURIComponent(token)}/respond`, {
+        decision,
+        name,
+        comment,
+      });
+      setData(updated);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Vastausta ei voitu tallentaa");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!data && !error) return <main className="portal"><p>Ladataan tarjousta…</p></main>;
+  if (!data) return <main className="portal"><p className="form-error">{error}</p></main>;
+  const quote = data.quote;
+  const answered = quote.status === "ACCEPTED" || quote.status === "REJECTED";
+  return (
+    <main className="portal">
+      <header className="portal-brand">
+        <div className="brand-mark">K</div>
+        <div><strong>Kenttä</strong><span>{COMPANY.name}</span></div>
+      </header>
+      <section className="portal-card">
+        <p className="eyebrow">Tarjous {quote.quoteNumber}</p>
+        <h1>{quote.title}</h1>
+        <p>{quote.customerName}{data.customerAddress ? ` · ${data.customerAddress}` : data.customerCity ? ` · ${data.customerCity}` : ""}</p>
+        <p>Y-tunnus {COMPANY.businessId} · voimassa {quote.validityDate} · {quote.paymentTerms}</p>
+        <div className="kv"><span>Työ, veroton</span><b>{formatEuro(quote.labourAmount)}</b></div>
+        <div className="kv"><span>Materiaalit, veroton</span><b>{formatEuro(quote.materialAmount)}</b></div>
+        <div className="kv"><span>ALV 25,5 %</span><b>{formatEuro(quote.vat)}</b></div>
+        <div className="kv"><span>Yhteensä</span><b>{formatEuro(quote.totalAmount)}</b></div>
+        <p className="credit-note">{quoteSheet(quote).householdNote}</p>
+        <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(quote))}>Lataa tarjouksen PDF</button>
+        {answered ? (
+          <p className="portal-result">{quote.status === "ACCEPTED" ? "Tarjous on hyväksytty" : "Tarjous on hylätty"}{quote.responseName ? ` · ${quote.responseName}` : ""}{quote.responseComment ? ` · ${quote.responseComment}` : ""}</p>
+        ) : (
+          <form className="portal-form" onSubmit={(event) => { event.preventDefault(); void respond("ACCEPTED"); }}>
+            <label>Nimesi<input value={name} onChange={(event) => setName(event.target.value)} required placeholder="Etunimi Sukunimi" /></label>
+            <label>Kommentti<input value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Valinnainen" /></label>
+            {error && <p className="form-error">{error}</p>}
+            <div className="portal-actions">
+              <button className="primary-button" type="submit" disabled={saving}>Hyväksy</button>
+              <button className="ghost-button" type="button" disabled={saving} onClick={() => void respond("REJECTED")}>Hylkää</button>
+            </div>
+          </form>
+        )}
+      </section>
+      <section className="portal-card">
+        <h2>Laskut</h2>
+        {data.invoices.length === 0 && <p>Ei laskuja.</p>}
+        {data.invoices.map((invoice) => (
+          <article className="portal-invoice" key={invoice.id}>
+            <div><b>{invoice.number}</b><span>{invoice.projectName}</span></div>
+            <div><span className={`invoice-status ${invoice.status.toLowerCase()}`}>{labelStatus(invoice.status)}</span><b>{formatEuro(invoice.total)}</b></div>
+            <p>Eräpäivä {invoice.dueDate} · viite {formatViite(invoice.reference)} · {DEMO_IBAN}</p>
+            <p>{DEMO_IBAN_NOTE}</p>
+            <button className="ghost-button" type="button" onClick={() => void downloadInvoicePdf(invoiceSheet(invoice))}>Lataa laskun PDF</button>
+          </article>
+        ))}
+      </section>
+    </main>
+  );
+}
+
+export default function PortalPage() {
+  return <Suspense fallback={<main className="portal"><p>Ladataan tarjousta…</p></main>}><Portal /></Suspense>;
+}

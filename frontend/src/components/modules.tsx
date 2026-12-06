@@ -1,8 +1,11 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { request } from "@/lib/api";
+import { portalHref } from "@/lib/portal-link";
+import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
+import { DEMO_IBAN_NOTE, invoiceSheet, quoteSheet } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { COMPANY, VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
 import type { Customer, Invoice, JobMaterial, Material, Product, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
@@ -180,11 +183,25 @@ export function Quotes({ search }: { search: string }) {
   const rows = (query.data ?? []).filter((item) => `${item.quoteNumber} ${item.title} ${item.customerName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const [selected, setSelected] = useState<Quote | null>(null);
   const [creating, setCreating] = useState(false);
-  const save = useSave(async () => { await query.reload(); });
+  const [notice, setNotice] = useState("");
+  const reloadQuotes = query.reload;
+  const save = useSave(async () => { await reloadQuotes(); });
+  const approved = (query.data ?? []).filter((item) => item.respondedAt && item.status === "ACCEPTED");
+  useEffect(() => {
+    const refresh = () => void reloadQuotes();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [reloadQuotes]);
   return (
     <ModuleFrame title="Tarjoukset" kicker="Myynti" text="Laske työ ja materiaalit, hyväksy tarjous ja siirrä se työksi." action="Laske tarjous" onAction={() => setCreating(true)}>
       <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+      {approved.length > 0 && <p className="form-error">Asiakas hyväksyi: {approved.map((item) => item.quoteNumber).join(", ")}. Luo työ hyväksytystä tarjouksesta.</p>}
       {save.error && <p className="form-error">{save.error}</p>}
+      {notice && <p className="subheading">{notice}</p>}
       <div className="split">
         <section className="panel module-panel">
           <div className="module-list">
@@ -203,8 +220,26 @@ export function Quotes({ search }: { search: string }) {
               <h2>{selected.title}</h2>
               <p className="subheading">{selected.customerName} · voimassa {selected.validityDate} · {selected.paymentTerms}</p>
               <Breakdown labour={selected.labourAmount} material={selected.materialAmount} marginPercent={selected.marginPercent} vat={selected.vat} total={selected.totalAmount} customerType={selected.customerType} />
+              {selected.responseName && <p className="subheading">Allekirjoitus: {selected.responseName}{selected.respondedAt ? ` · ${selected.respondedAt.slice(0, 16).replace("T", " ")}` : ""}{selected.responseComment ? ` · ${selected.responseComment}` : ""}</p>}
               <div className="modal-actions">
-                {selected.status !== "ACCEPTED" && <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const updated = await request<Quote>("POST", `/quotes/${selected.id}/accept`); setSelected(updated); })}>Hyväksy</button>}
+                <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(selected))}>Lataa PDF</button>
+                <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {
+                  const updated = await request<Quote>("POST", `/quotes/${selected.id}/share`);
+                  setSelected(updated);
+                  const link = portalHref(updated.shareToken || "");
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    setNotice("Asiakaslinkki kopioitu");
+                  } catch {
+                    setNotice(link);
+                  }
+                })}>Kopioi asiakaslinkki</button>
+                <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {
+                  const updated = selected.shareToken ? selected : await request<Quote>("POST", `/quotes/${selected.id}/share`);
+                  setSelected(updated);
+                  window.open(portalHref(updated.shareToken || ""), "_blank", "noopener");
+                })}>Avaa asiakkaan näkymä</button>
+                {selected.status !== "ACCEPTED" && selected.status !== "REJECTED" && <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const updated = await request<Quote>("POST", `/quotes/${selected.id}/accept`); setSelected(updated); })}>Hyväksy</button>}
                 {selected.status === "ACCEPTED" && !selected.convertedProjectId && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const project = await request<Project>("POST", `/quotes/${selected.id}/convert-to-project`, { name: selected.title }); setSelected({ ...selected, convertedProjectId: project.id }); })}>Luo työ</button>}
                 {selected.convertedProjectId && <p className="subheading">Työ on luotu tästä tarjouksesta.</p>}
               </div>
@@ -460,10 +495,11 @@ export function Invoices({ search }: { search: string }) {
               <div className="kv"><span>Maksuehto</span><b>{selected.paymentTerms}</b></div>
               <div className="kv"><span>Viitenumero</span><b>{formatViite(selected.reference)}</b></div>
               <div className="kv"><span>Tilinumero</span><b>{COMPANY.iban}</b></div>
+              <p className="subheading">{DEMO_IBAN_NOTE}</p>
               <div className="kv"><span>Myyjä</span><b>{selected.sellerName}</b></div>
               <div className="kv"><span>Y-tunnus</span><b>{selected.sellerBusinessId}</b></div>
               <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
-              {selected.status !== "PAID" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}
+              <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => void downloadInvoicePdf(invoiceSheet(selected))}>Lataa PDF</button>{selected.status !== "PAID" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
               {save.error && <p className="form-error">{save.error}</p>}
             </>
           ) : <div className="empty-state">Valitse lasku.</div>}

@@ -36,6 +36,10 @@ export type Quote = {
   validityDate: string;
   paymentTerms: string;
   convertedProjectId: number | null;
+  shareToken: string | null;
+  responseName: string | null;
+  responseComment: string | null;
+  respondedAt: string | null;
 };
 
 export type Project = {
