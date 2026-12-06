@@ -1,6 +1,7 @@
 import { COMPANY, LABOR_RATE, PAYMENT_TERMS, addDays, householdCredit, money, quoteTotals, todayIso, viitenumero } from "./money";
+import { blankVisit, TECHNICIANS } from "./schedule";
 import { buildSeed } from "./seed";
-import type { Customer, DemoDb, Invoice, JobMaterial, Material, Product, Project, Quote, Task, Timesheet } from "./types";
+import type { ChecklistItem, Customer, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -233,20 +234,21 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     if (quote.convertedProjectId) {
       return must(db.projects.find((item) => item.id === quote.convertedProjectId), "Työtä ei löydy");
     }
-    const project: Project = {
-      id: nextId(db),
-      code: `TY-${2400 + db.projects.length + 1}`,
-      name: text(record.name, quote.title),
-      clientName: quote.customerName ?? "Asiakas",
-      customerId: quote.customerId,
-      status: "PLANNING",
-      budget: quote.totalAmount,
-      progressPercent: 0,
-      siteAddress: null,
-      description: `Luotu tarjouksesta ${quote.quoteNumber}`,
-      startDate: todayIso(),
-      endDate: addDays(todayIso(), 30),
-    };
+      const project: Project = {
+        ...blankVisit(),
+        id: nextId(db),
+        code: `TY-${2400 + db.projects.length + 1}`,
+        name: text(record.name, quote.title),
+        clientName: quote.customerName ?? "Asiakas",
+        customerId: quote.customerId,
+        status: "PLANNING",
+        budget: quote.totalAmount,
+        progressPercent: 0,
+        siteAddress: null,
+        description: `Luotu tarjouksesta ${quote.quoteNumber}`,
+        startDate: todayIso(),
+        endDate: addDays(todayIso(), 30),
+      };
     db.projects.unshift(project);
     quote.convertedProjectId = project.id;
     return project;
@@ -270,6 +272,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     if (method === "POST") {
       const customer = db.customers.find((item) => item.name === record.clientName);
       const project: Project = {
+        ...blankVisit(),
         id: nextId(db),
         code: `TY-${2400 + db.projects.length + 1}`,
         name: text(record.name, "Uusi työ"),
@@ -344,6 +347,33 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       grossProfit: money(laborRevenue - laborCost),
       remainingBudget: money(project.budget - laborCost),
     };
+  }
+
+  if (path === "/technicians" && method === "GET") return TECHNICIANS;
+
+  const schedule = path.match(/^\/projects\/(\d+)\/schedule$/);
+  if (schedule && method === "PUT") {
+    const project = must(db.projects.find((item) => item.id === Number(schedule[1])), "Työtä ei löydy");
+    project.technicianId = record.technicianId == null || record.technicianId === "" ? null : Number(record.technicianId);
+    project.scheduledStart = optional(record.scheduledStart);
+    project.scheduledEnd = optional(record.scheduledEnd);
+    if (typeof record.visitStatus === "string") project.visitStatus = record.visitStatus;
+    return project;
+  }
+
+  const sheet = path.match(/^\/projects\/(\d+)\/sheet$/);
+  if (sheet && method === "PUT") {
+    const project = must(db.projects.find((item) => item.id === Number(sheet[1])), "Työtä ei löydy");
+    if ("fieldNotes" in record) project.fieldNotes = optional(record.fieldNotes);
+    if (Array.isArray(record.checklist)) project.checklist = record.checklist as ChecklistItem[];
+    if (Array.isArray(record.photos)) project.photos = record.photos as JobPhoto[];
+    if ("signatureName" in record) project.signatureName = optional(record.signatureName);
+    if ("signatureData" in record) project.signatureData = typeof record.signatureData === "string" ? record.signatureData : null;
+    if ("signedAt" in record) project.signedAt = optional(record.signedAt);
+    if (typeof record.visitStatus === "string") project.visitStatus = record.visitStatus;
+    if (typeof record.status === "string") project.status = record.status;
+    if (record.progressPercent !== undefined) project.progressPercent = number(record.progressPercent);
+    return project;
   }
 
   const projectId = path.match(/^\/projects\/(\d+)$/);

@@ -54,6 +54,31 @@ public class Project {
     @Column(length = 500)
     private String siteAddress;
 
+    private Long technicianId;
+
+    private LocalDateTime scheduledStart;
+
+    private LocalDateTime scheduledEnd;
+
+    @Column(length = 20)
+    private String visitStatus;
+
+    @Column(length = 4000)
+    private String fieldNotes;
+
+    @Column(columnDefinition = "text")
+    private String checklistJson;
+
+    @Column(columnDefinition = "text")
+    private String photosJson;
+
+    @Column(columnDefinition = "text")
+    private String signatureData;
+
+    private String signatureName;
+
+    private LocalDateTime signedAt;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

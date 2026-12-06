@@ -41,6 +41,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Component
 @Profile("!prod")
@@ -101,6 +102,7 @@ public class DataInitializer implements CommandLineRunner {
         if (userRepository.findByEmail("admin@demo.local").isPresent()) {
             User admin = userRepository.findByEmail("admin@demo.local").orElseThrow();
             User fieldWorker = userRepository.findByEmail("field@demo.local").orElseThrow();
+            seedTechnicians(tenant);
             seedDemoRecords(tenant, admin, fieldWorker);
             return;
         }
@@ -122,6 +124,7 @@ public class DataInitializer implements CommandLineRunner {
         fieldWorker.setPassword(passwordEncoder.encode("field123"));
         fieldWorker.setRole(Role.FIELD_WORKER);
         userRepository.save(fieldWorker);
+        seedTechnicians(tenant);
 
         Talo80Category insulation = new Talo80Category();
         insulation.setTenant(tenant);
@@ -171,6 +174,31 @@ public class DataInitializer implements CommandLineRunner {
         seedDemoRecords(tenant, admin, fieldWorker);
     }
 
+    private void seedTechnicians(Tenant tenant) {
+        ensureField(tenant, "Aino", "Virtanen", "aino@demo.local");
+        ensureField(tenant, "Leo", "Nieminen", "leo@demo.local");
+        ensureField(tenant, "Sara", "Leppänen", "sara@demo.local");
+    }
+
+    private void ensureField(Tenant tenant, String first, String last, String email) {
+        if (userRepository.findByEmail(email).isPresent()) return;
+        User user = new User();
+        user.setTenant(tenant);
+        user.setFirstName(first);
+        user.setLastName(last);
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode("field123"));
+        user.setRole(Role.FIELD_WORKER);
+        userRepository.save(user);
+    }
+
+    private void schedule(Project project, Long technicianId, LocalDateTime start, LocalDateTime end, String visitStatus) {
+        project.setTechnicianId(technicianId);
+        project.setScheduledStart(start);
+        project.setScheduledEnd(end);
+        project.setVisitStatus(visitStatus);
+    }
+
     private WorkType workType(Tenant tenant, String name, String code, BigDecimal hourlyRate, BigDecimal costRate, boolean billable, String description) {
         WorkType workType = new WorkType();
         workType.setTenant(tenant);
@@ -194,10 +222,16 @@ public class DataInitializer implements CommandLineRunner {
         Customer properties = customer(tenant, "Helsingin Kiinteistöt Oy", CustomerType.COMPANY, "Helsinki", "projects@helsinginkiinteistot.example", "0832145-8", "Punavuorenkatu 2, 00120 Helsinki", "09 681 220");
         customerRepository.saveAll(java.util.List.of(kallio, corner, mira, properties));
 
-        Project heatPump = project(tenant, kallio, "TY-2408", "Ilmalämpöpumpun asennus", ProjectStatus.ACTIVE, new BigDecimal("17570.00"), new BigDecimal("72"), "Kallio, Helsinki");
-        Project electric = project(tenant, corner, "TY-2411", "Sähkötöiden vikakorjaus", ProjectStatus.PLANNING, new BigDecimal("4388.50"), new BigDecimal("34"), "Pasila, Helsinki");
-        Project terrace = project(tenant, mira, "TY-2397", "Terassin vesieristys", ProjectStatus.ACTIVE, new BigDecimal("2748.45"), new BigDecimal("58"), "Espoo, Suvela");
-        Project office = project(tenant, properties, "TY-2389", "Toimistokiinteistön huolto", ProjectStatus.COMPLETED, new BigDecimal("3249.50"), new BigDecimal("100"), "Punavuori, Helsinki");
+        Project heatPump = project(tenant, kallio, "TY-2408", "Ilmalämpöpumpun asennus", ProjectStatus.ACTIVE, new BigDecimal("17570.00"), new BigDecimal("72"), "Agricolankatu 12, 00530 Helsinki");
+        Project electric = project(tenant, corner, "TY-2411", "Sähkötöiden vikakorjaus", ProjectStatus.PLANNING, new BigDecimal("4388.50"), new BigDecimal("34"), "Pasilanraitio 5, 00240 Helsinki");
+        Project terrace = project(tenant, mira, "TY-2397", "Terassin vesieristys", ProjectStatus.ACTIVE, new BigDecimal("2748.45"), new BigDecimal("58"), "Suvelantie 8, 02760 Espoo");
+        Project office = project(tenant, properties, "TY-2389", "Toimistokiinteistön huolto", ProjectStatus.COMPLETED, new BigDecimal("3249.50"), new BigDecimal("100"), "Punavuorenkatu 2, 00120 Helsinki");
+        projectRepository.saveAll(java.util.List.of(heatPump, electric, terrace, office));
+        User aino = userRepository.findByEmail("aino@demo.local").orElseThrow();
+        User leo = userRepository.findByEmail("leo@demo.local").orElseThrow();
+        schedule(heatPump, fieldWorker.getId(), LocalDate.now().atTime(8, 0), LocalDate.now().atTime(11, 30), "SCHEDULED");
+        schedule(terrace, aino.getId(), LocalDate.now().atTime(13, 0), LocalDate.now().atTime(16, 0), "SCHEDULED");
+        schedule(office, leo.getId(), LocalDate.now().minusDays(1).atTime(8, 0), LocalDate.now().minusDays(1).atTime(11, 0), "DONE");
         projectRepository.saveAll(java.util.List.of(heatPump, electric, terrace, office));
 
         taskRepository.saveAll(java.util.List.of(

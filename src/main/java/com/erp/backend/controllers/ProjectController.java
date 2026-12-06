@@ -11,12 +11,16 @@ import com.erp.backend.repositories.ProjectRepository;
 import com.erp.backend.repositories.TenantRepository;
 import com.erp.backend.services.InvoiceService;
 import com.erp.backend.services.TimesheetService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -31,22 +35,25 @@ public class ProjectController {
     private final MaterialRepository materialRepository;
     private final JobMaterialRepository jobMaterialRepository;
     private final InvoiceService invoiceService;
+    private final ObjectMapper objectMapper;
 
     public ProjectController(ProjectRepository projectRepository, TenantRepository tenantRepository,
                              TimesheetService timesheetService, MaterialRepository materialRepository,
-                             JobMaterialRepository jobMaterialRepository, InvoiceService invoiceService) {
+                             JobMaterialRepository jobMaterialRepository, InvoiceService invoiceService,
+                             ObjectMapper objectMapper) {
         this.projectRepository = projectRepository;
         this.tenantRepository = tenantRepository;
         this.timesheetService = timesheetService;
         this.materialRepository = materialRepository;
         this.jobMaterialRepository = jobMaterialRepository;
         this.invoiceService = invoiceService;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping
     public ResponseEntity<List<ProjectSummary>> listProjects(@RequestHeader("X-Tenant-Id") Long tenantId) {
         return ResponseEntity.ok(projectRepository.findByTenantId(tenantId).stream()
-            .map(ProjectSummary::from)
+            .map(this::toSummary)
             .collect(Collectors.toList()));
     }
 
@@ -68,14 +75,14 @@ public class ProjectController {
         project.setBudget(request.budget() == null ? BigDecimal.ZERO : request.budget());
         project.setRealizedCost(BigDecimal.ZERO);
         project.setProgressPercent(BigDecimal.ZERO);
-        return ResponseEntity.ok(ProjectSummary.from(projectRepository.save(project)));
+        return ResponseEntity.ok(toSummary(projectRepository.save(project)));
     }
 
     @GetMapping("/{projectId}")
     public ResponseEntity<ProjectSummary> getProject(@RequestHeader("X-Tenant-Id") Long tenantId,
                                                      @PathVariable Long projectId) {
         return projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .map(project -> ResponseEntity.ok(ProjectSummary.from(project)))
+            .map(project -> ResponseEntity.ok(toSummary(project)))
             .orElse(ResponseEntity.notFound().build());
     }
 
@@ -92,7 +99,38 @@ public class ProjectController {
         if (request.description() != null) project.setDescription(request.description());
         if (request.budget() != null) project.setBudget(request.budget());
         if (request.progressPercent() != null) project.setProgressPercent(request.progressPercent());
-        return ResponseEntity.ok(ProjectSummary.from(projectRepository.save(project)));
+        return ResponseEntity.ok(toSummary(projectRepository.save(project)));
+    }
+
+    @PutMapping("/{projectId}/schedule")
+    public ResponseEntity<ProjectSummary> schedule(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                   @PathVariable Long projectId,
+                                                   @RequestBody ScheduleRequest request) {
+        Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
+        project.setTechnicianId(request.technicianId());
+        project.setScheduledStart(request.scheduledStart());
+        project.setScheduledEnd(request.scheduledEnd());
+        if (request.visitStatus() != null && !request.visitStatus().isBlank()) project.setVisitStatus(request.visitStatus());
+        return ResponseEntity.ok(toSummary(projectRepository.save(project)));
+    }
+
+    @PutMapping("/{projectId}/sheet")
+    public ResponseEntity<ProjectSummary> sheet(@RequestHeader("X-Tenant-Id") Long tenantId,
+                                                @PathVariable Long projectId,
+                                                @RequestBody SheetRequest request) {
+        Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
+        if (request.fieldNotes() != null) project.setFieldNotes(request.fieldNotes());
+        if (request.checklist() != null) project.setChecklistJson(writeJson(request.checklist()));
+        if (request.photos() != null) project.setPhotosJson(writeJson(request.photos()));
+        if (request.signatureName() != null) project.setSignatureName(request.signatureName());
+        if (request.signatureData() != null) project.setSignatureData(request.signatureData());
+        if (request.signedAt() != null && !request.signedAt().isBlank()) project.setSignedAt(parseStamp(request.signedAt()));
+        if (request.visitStatus() != null && !request.visitStatus().isBlank()) project.setVisitStatus(request.visitStatus());
+        if (request.status() != null && !request.status().isBlank()) project.setStatus(ProjectStatus.valueOf(request.status().toUpperCase()));
+        if (request.progressPercent() != null) project.setProgressPercent(request.progressPercent());
+        return ResponseEntity.ok(toSummary(projectRepository.save(project)));
     }
 
     @GetMapping("/{projectId}/materials")
@@ -151,16 +189,56 @@ public class ProjectController {
         }
     }
 
+    public record ScheduleRequest(Long technicianId, LocalDateTime scheduledStart, LocalDateTime scheduledEnd, String visitStatus) {}
+
+    public record SheetRequest(String fieldNotes, List<ChecklistItem> checklist, List<JobPhoto> photos,
+                               String signatureName, String signatureData, String signedAt,
+                               String visitStatus, String status, BigDecimal progressPercent) {}
+
+    public record ChecklistItem(String id, String label, boolean done) {}
+
+    public record JobPhoto(String id, String kind, String dataUrl, String createdAt) {}
+
     public record ProjectSummary(Long id, String code, String name, String clientName, Long customerId, String status,
                                  LocalDate startDate, LocalDate endDate,
-                                 BigDecimal budget, BigDecimal progressPercent, String siteAddress, String description) {
-        static ProjectSummary from(Project project) {
-            return new ProjectSummary(project.getId(), project.getCode(), project.getName(), project.getClientName(),
-                project.getCustomer() == null ? null : project.getCustomer().getId(),
-                project.getStatus() == null ? null : project.getStatus().name(), project.getStartDate(),
-                project.getEndDate(), project.getBudget(), project.getProgressPercent(),
-                project.getSiteAddress(), project.getDescription());
+                                 BigDecimal budget, BigDecimal progressPercent, String siteAddress, String description,
+                                 Long technicianId, LocalDateTime scheduledStart, LocalDateTime scheduledEnd,
+                                 String visitStatus, String fieldNotes, List<ChecklistItem> checklist, List<JobPhoto> photos,
+                                 String signatureName, String signatureData, LocalDateTime signedAt) {}
+
+    private ProjectSummary toSummary(Project project) {
+        return new ProjectSummary(project.getId(), project.getCode(), project.getName(), project.getClientName(),
+            project.getCustomer() == null ? null : project.getCustomer().getId(),
+            project.getStatus() == null ? null : project.getStatus().name(), project.getStartDate(),
+            project.getEndDate(), project.getBudget(), project.getProgressPercent(),
+            project.getSiteAddress(), project.getDescription(), project.getTechnicianId(),
+            project.getScheduledStart(), project.getScheduledEnd(), project.getVisitStatus(), project.getFieldNotes(),
+            readJson(project.getChecklistJson(), new TypeReference<List<ChecklistItem>>() {}),
+            readJson(project.getPhotosJson(), new TypeReference<List<JobPhoto>>() {}),
+            project.getSignatureName(), project.getSignatureData(), project.getSignedAt());
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException("Kenttäkirjaus ei kelpaa");
         }
+    }
+
+    private <T> List<T> readJson(String json, TypeReference<List<T>> type) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(json, type);
+        } catch (JsonProcessingException exception) {
+            return List.of();
+        }
+    }
+
+    private LocalDateTime parseStamp(String value) {
+        String stamp = value.endsWith("Z") ? value.substring(0, value.length() - 1) : value;
+        if (stamp.length() > 19) stamp = stamp.substring(0, 19);
+        return LocalDateTime.parse(stamp);
     }
 
     @GetMapping("/{projectId}/profitability")
