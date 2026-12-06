@@ -108,6 +108,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   if (method === "GET" && path === "/dashboard") {
     const open = db.projects.filter((project) => project.status !== "COMPLETED" && project.status !== "CANCELLED").length;
+    const invoiced = new Set(db.invoices.filter((invoice) => invoice.status !== "DRAFT").map((invoice) => invoice.projectId));
+    const unbilled = db.timesheets.filter((entry) => !invoiced.has(entry.projectId)).reduce((sum, entry) => sum + entry.totalHours, 0);
     return {
       customerCount: db.customers.length,
       projectCount: db.projects.length,
@@ -116,6 +118,10 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       quoteCount: db.quotes.length,
       companyName: COMPANY.name,
       businessId: COMPANY.businessId,
+      todayJobCount: db.projects.filter((project) => project.status === "ACTIVE").length,
+      unbilledHours: Math.round(unbilled * 10) / 10,
+      openQuoteCount: db.quotes.filter((quote) => quote.status === "DRAFT" || quote.status === "SENT").length,
+      overdueInvoiceCount: db.invoices.filter((invoice) => invoice.status === "OVERDUE" || (invoice.status === "SENT" && invoice.dueDate < todayIso())).length,
     };
   }
 

@@ -24,4 +24,7 @@ public interface TimesheetEntryRepository extends JpaRepository<TimesheetEntry, 
 
     @Query("SELECT t FROM TimesheetEntry t WHERE t.project.id = :projectId AND t.tenant.id = :tenantId ORDER BY t.workDate DESC")
     List<TimesheetEntry> findByProjectAndTenant(@Param("projectId") Long projectId, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT t FROM TimesheetEntry t WHERE t.tenant.id = :tenantId")
+    List<TimesheetEntry> findByTenantId(@Param("tenantId") Long tenantId);
 }
