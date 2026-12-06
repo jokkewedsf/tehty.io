@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { code128Modules } from "./code128.ts";
-import { DEMO_IBAN, ibanIsValid, invoiceSheet, quoteSheet, viitenumero, virtuaaliviivakoodi } from "./payments.ts";
+import { code128Modules } from "./code128";
+import { DEMO_IBAN, ibanIsValid, invoiceSheet, quoteSheet, viitenumero, virtuaaliviivakoodi } from "./payments";
 
 test("demo IBAN passes the checksum and is obviously not a real account", () => {
   assert.equal(ibanIsValid(DEMO_IBAN), true);

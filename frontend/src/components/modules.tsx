@@ -12,6 +12,8 @@ import type { Customer, Invoice, JobMaterial, Material, Product, Profitability, 
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 
+export { DispatchSchedule as Schedule } from "./schedule-view";
+
 function useSave(reload: () => Promise<void>) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -284,10 +286,13 @@ export function Quotes({ search }: { search: string }) {
   );
 }
 
-export function Jobs({ search }: { search: string }) {
+export function Jobs({ search, focusId = null }: { search: string; focusId?: number | null }) {
   const query = useData<Project[]>("/projects");
   const rows = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(focusId);
+  useEffect(() => {
+    if (focusId) setSelectedId(focusId);
+  }, [focusId]);
   const [creating, setCreating] = useState(false);
   const save = useSave(query.reload);
   const selected = rows.find((item) => item.id === selectedId) ?? query.data?.find((item) => item.id === selectedId) ?? null;
@@ -519,42 +524,6 @@ export function Invoices({ search }: { search: string }) {
             </>
           ) : <div className="empty-state">Valitse lasku.</div>}
         </aside>
-      </div>
-    </div>
-  );
-}
-
-export function Schedule({ search }: { search: string }) {
-  const query = useData<Project[]>("/projects");
-  const save = useSave(query.reload);
-  const columns = [
-    { id: "PLANNING", title: "Suunniteltu" },
-    { id: "LEAD", title: "Lähdössä" },
-    { id: "ACTIVE", title: "Työmaalla" },
-    { id: "COMPLETED", title: "Valmis" },
-  ];
-  const cards = (query.data ?? []).filter((project) => `${project.name} ${project.clientName}`.toLowerCase().includes(search.toLowerCase()));
-  return (
-    <div className="page-content resource-page">
-      <div className="module-heading"><div><p className="eyebrow">Aikataulu</p><h1>Päivän työt</h1><p className="subheading">Siirrä työ sarakkeesta toiseen. Tila tallentuu.</p></div></div>
-      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && cards.length === 0} onRetry={() => void query.reload()} />
-      {save.error && <p className="form-error">{save.error}</p>}
-      <div className="resource-board">
-        {columns.map((column) => (
-          <section className="resource-column" key={column.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
-            const id = Number(event.dataTransfer.getData("text/plain"));
-            void save.run(async () => { await request("PUT", `/projects/${id}`, { status: column.id }); });
-          }}>
-            <div className="resource-column-heading"><div><h2>{column.title}</h2></div><b>{cards.filter((card) => (card.status === "ON_HOLD" ? "PLANNING" : card.status) === column.id).length}</b></div>
-            {cards.filter((card) => (card.status === "ON_HOLD" ? "PLANNING" : card.status === "CANCELLED" ? "COMPLETED" : card.status) === column.id).map((card) => (
-              <article className="resource-card" key={card.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(card.id))}>
-                <h3>{card.name}</h3>
-                <p>{card.clientName}</p>
-                <div className="resource-card-meta"><span>{card.siteAddress || "Osoite puuttuu"}</span></div>
-              </article>
-            ))}
-          </section>
-        ))}
       </div>
     </div>
   );

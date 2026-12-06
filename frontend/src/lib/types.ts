@@ -42,6 +42,19 @@ export type Quote = {
   respondedAt: string | null;
 };
 
+export type ChecklistItem = {
+  id: string;
+  label: string;
+  done: boolean;
+};
+
+export type JobPhoto = {
+  id: string;
+  kind: "BEFORE" | "AFTER";
+  dataUrl: string;
+  createdAt: string;
+};
+
 export type Project = {
   id: number;
   code: string;
@@ -55,6 +68,16 @@ export type Project = {
   description: string | null;
   startDate: string;
   endDate: string;
+  technicianId: number | null;
+  scheduledStart: string | null;
+  scheduledEnd: string | null;
+  visitStatus: string | null;
+  fieldNotes: string | null;
+  checklist: ChecklistItem[];
+  photos: JobPhoto[];
+  signatureName: string | null;
+  signatureData: string | null;
+  signedAt: string | null;
 };
 
 export type Task = {

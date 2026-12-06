@@ -1,9 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, CalendarDays, CheckCircle2, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, Search, Settings, Sun, Users, X } from "lucide-react";
+import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, Search, Settings, Sun, Users, X } from "lucide-react";
 import { currentSession, login, logout, resetDemoData } from "@/lib/api";
 import type { Session } from "@/lib/types";
+import { MyDay } from "./field-sheet";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Reports, Schedule, Settings as SettingsView, Tasks } from "./modules";
 
 const NAV = [
@@ -12,6 +13,7 @@ const NAV = [
   { id: "Tarjoukset", icon: FileText },
   { id: "Työt", icon: FolderKanban },
   { id: "Aikataulu", icon: CalendarDays },
+  { id: "Oma päivä", icon: ClipboardList },
   { id: "Tehtävät", icon: CheckCircle2 },
   { id: "Tunnit", icon: Clock3 },
   { id: "Materiaalit", icon: Package },
@@ -28,6 +30,7 @@ export function KenttaApp() {
   const [dark, setDark] = useState(false);
   const [open, setOpen] = useState(false);
   const [demoVersion, setDemoVersion] = useState(0);
+  const [focusJob, setFocusJob] = useState<number | null>(null);
 
   useEffect(() => {
     setSession(currentSession());
@@ -88,8 +91,9 @@ export function KenttaApp() {
             {section === "Koti" && <Overview onOpen={setSection} userName={session.name} />}
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && <Quotes search={search} />}
-            {section === "Työt" && <Jobs search={search} />}
-            {section === "Aikataulu" && <Schedule search={search} />}
+            {section === "Työt" && <Jobs search={search} focusId={focusJob} />}
+            {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
+            {section === "Oma päivä" && <MyDay session={session} focusId={null} />}
             {section === "Tehtävät" && <Tasks search={search} />}
             {section === "Tunnit" && <Jobs search={search} />}
             {section === "Materiaalit" && <Materials search={search} />}
@@ -100,7 +104,7 @@ export function KenttaApp() {
         </section>
       </main>
       <nav className="tabbar" aria-label="Pikavalikko">
-        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Työt", icon: FolderKanban }, { id: "Tarjoukset", icon: FileText }, { id: "Laskut", icon: FileText }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
+        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Oma päivä", icon: ClipboardList }, { id: "Työt", icon: FolderKanban }, { id: "Laskut", icon: FileText }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
           <button className={section === id ? "active" : ""} type="button" key={id} onClick={() => id === "Lisää" ? setOpen(true) : setSection(id)}>
             <Icon size={18} strokeWidth={1.75} />{id}
           </button>

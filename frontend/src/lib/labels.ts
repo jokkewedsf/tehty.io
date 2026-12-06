@@ -25,6 +25,10 @@ export const statusLabel: Record<string, string> = {
   SUBMITTED: "Kirjattu",
   APPROVED: "Hyväksytty",
   REJECTED_TS: "Hylätty",
+  SCHEDULED: "Ajoitettu",
+  EN_ROUTE: "Matkalla",
+  ON_SITE: "Työmaalla",
+  DONE: "Valmis",
 };
 
 export function labelStatus(value: string | null | undefined): string {

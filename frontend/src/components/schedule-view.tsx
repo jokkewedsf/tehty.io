@@ -1,0 +1,272 @@
+"use client";
+
+import { useState, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { request } from "@/lib/api";
+import { labelStatus } from "@/lib/labels";
+import { todayIso } from "@/lib/money";
+import {
+  DAY_END_MIN,
+  DAY_START_MIN,
+  addDaysIso,
+  blockGeometry,
+  conflicts,
+  formatClock,
+  holidayName,
+  isoWeek,
+  isScheduled,
+  placeVisit,
+  resizeVisit,
+  stampDate,
+  stampMinutes,
+  timeSlots,
+  toApiStamp,
+  weekdayShort,
+  weekDates,
+  type Technician,
+} from "@/lib/schedule";
+import type { Customer, Project } from "@/lib/types";
+import { useData } from "@/lib/use-data";
+import { useSave } from "@/lib/use-save";
+import { StateMessage, StatusBadge } from "./ui";
+
+const COLUMNS = [
+  { id: "PLANNING", title: "Suunniteltu" },
+  { id: "LEAD", title: "Lähdössä" },
+  { id: "ACTIVE", title: "Työmaalla" },
+  { id: "COMPLETED", title: "Valmis" },
+];
+
+export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpenJob: (id: number) => void }) {
+  const projects = useData<Project[]>("/projects");
+  const technicians = useData<Technician[]>("/technicians");
+  const customers = useData<Customer[]>("/customers");
+  const save = useSave(projects.reload);
+  const [cursor, setCursor] = useState(todayIso());
+  const [mode, setMode] = useState<"week" | "day" | "board">("week");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [draftEnd, setDraftEnd] = useState<{ id: number; end: string } | null>(null);
+  const query = search.trim().toLowerCase();
+  const techs = technicians.data ?? [];
+  const jobs = (projects.data ?? []).filter((project) => `${project.name} ${project.clientName} ${project.code} ${project.siteAddress ?? ""}`.toLowerCase().includes(query));
+  const selected = jobs.find((project) => project.id === selectedId) ?? null;
+  const customer = customers.data?.find((item) => item.id === selected?.customerId) ?? null;
+  const address = selected?.siteAddress || customer?.address || "";
+  const clashes = jobs.filter((project) => conflicts(jobs, project).length > 0);
+  const week = weekDates(cursor);
+  const { week: weekNumber } = isoWeek(cursor);
+
+  const persist = (project: Project, placed: { technicianId: number; scheduledStart: string; scheduledEnd: string }) => {
+    void save.run(async () => {
+      await request("PUT", `/projects/${project.id}/schedule`, {
+        technicianId: placed.technicianId,
+        scheduledStart: toApiStamp(placed.scheduledStart),
+        scheduledEnd: toApiStamp(placed.scheduledEnd),
+        visitStatus: project.visitStatus && project.visitStatus !== "DONE" ? project.visitStatus : "SCHEDULED",
+      });
+    });
+  };
+
+  const dropOn = (technicianId: number, date: string, startMinutes: number, event: DragEvent) => {
+    event.preventDefault();
+    const id = Number(event.dataTransfer.getData("text/plain"));
+    const project = jobs.find((item) => item.id === id);
+    if (!project) return;
+    persist(project, placeVisit(project, { technicianId, date, startMinutes }));
+    setSelectedId(id);
+  };
+
+  const beginResize = (event: ReactPointerEvent<HTMLElement>, project: Project) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const lane = (event.currentTarget as HTMLElement).closest(".cal-lane");
+    if (!lane || !project.scheduledStart || !project.scheduledEnd || !project.technicianId) return;
+    const apply = (clientX: number) => {
+      const rect = lane.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      return resizeVisit(project.scheduledStart!, DAY_START_MIN + ratio * (DAY_END_MIN - DAY_START_MIN));
+    };
+    const move = (ev: globalThis.PointerEvent) => setDraftEnd({ id: project.id, end: apply(ev.clientX) });
+    const up = (ev: globalThis.PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      const end = apply(ev.clientX);
+      setDraftEnd(null);
+      persist(project, { technicianId: project.technicianId!, scheduledStart: project.scheduledStart!, scheduledEnd: end });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <div className="page-content calendar-page">
+      <div className="module-heading">
+        <div>
+          <p className="eyebrow">Aikataulu · viikko {weekNumber}</p>
+          <h1>{mode === "day" ? "Päivä" : "Viikkokalenteri"}</h1>
+          <p className="subheading">Vedä työ asentajalle. Ruudukko on 30 minuuttia, kello 7–18.</p>
+        </div>
+        <div className="cal-toolbar">
+          <div className="invoice-filters" role="tablist">
+            {([["week", "Viikko"], ["day", "Päivä"], ["board", "Taulu"]] as const).map(([id, label]) => (
+              <button className={mode === id ? "active" : ""} type="button" key={id} onClick={() => setMode(id)}>{label}</button>
+            ))}
+          </div>
+          <button className="icon-button" type="button" aria-label="Edellinen" onClick={() => setCursor((value) => addDaysIso(value, mode === "week" ? -7 : -1))}><ChevronLeft size={18} /></button>
+          <button className="ghost-button" type="button" onClick={() => setCursor(todayIso())}>Tänään</button>
+          <button className="icon-button" type="button" aria-label="Seuraava" onClick={() => setCursor((value) => addDaysIso(value, mode === "week" ? 7 : 1))}><ChevronRight size={18} /></button>
+        </div>
+      </div>
+      <StateMessage loading={projects.loading || technicians.loading} error={projects.error || technicians.error} empty={!projects.loading && jobs.length === 0} onRetry={() => void projects.reload()} />
+      {save.error && <p className="form-error">{save.error}</p>}
+      {clashes.length > 0 && mode !== "board" && (
+        <p className="conflict-banner">Päällekkäinen varaus: {clashes.map((project) => `${techName(techs, project.technicianId)} · ${project.name}`).join(", ")}</p>
+      )}
+      {mode === "board" ? (
+        <StatusBoard jobs={jobs} onMove={(id, status) => void save.run(async () => { await request("PUT", `/projects/${id}`, { status }); })} />
+      ) : (
+        <div className={selected ? "cal-layout with-panel" : "cal-layout"}>
+          <aside className="panel unscheduled">
+            <h2>Ajoittamattomat</h2>
+            {jobs.filter((project) => !isScheduled(project)).map((project) => (
+              <article className="resource-card" key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)}>
+                <h3>{project.name}</h3>
+                <p>{project.clientName}</p>
+                <div className="resource-card-meta">{project.siteAddress || "Osoite puuttuu"}</div>
+              </article>
+            ))}
+            {jobs.filter((project) => !isScheduled(project)).length === 0 && <p className="subheading">Kaikki työt on ajoitettu.</p>}
+          </aside>
+          <div className="cal-desktop">
+            {mode === "week" ? (
+              <div className="cal-week">
+                <div className="cal-week-head">
+                  <span />
+                  {week.map((date) => (
+                    <button className={date === cursor ? "day-head current" : "day-head"} type="button" key={date} onClick={() => { setCursor(date); setMode("day"); }}>
+                      <b>{weekdayShort(date)}</b>
+                      <span className="num">{date.slice(8)}</span>
+                      {holidayName(date) && <small>{holidayName(date)}</small>}
+                    </button>
+                  ))}
+                </div>
+                {techs.map((tech) => (
+                  <div className="cal-week-row" key={tech.id}>
+                    <div className="cal-tech"><i style={{ background: tech.color }} />{tech.name}</div>
+                    {week.map((date) => (
+                      <div className={holidayName(date) ? "cal-cell holiday" : "cal-cell"} key={date} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+                        const id = Number(event.dataTransfer.getData("text/plain"));
+                        const project = jobs.find((item) => item.id === id);
+                        const startMinutes = project?.scheduledStart ? stampMinutes(project.scheduledStart) : 8 * 60;
+                        dropOn(tech.id, date, startMinutes, event);
+                      }}>
+                        {jobs.filter((project) => project.technicianId === tech.id && project.scheduledStart && stampDate(project.scheduledStart) === date).map((project) => (
+                          <button className={clashes.some((item) => item.id === project.id) ? "cal-chip conflict" : "cal-chip"} type="button" key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)} style={{ borderColor: tech.color }}>
+                            <b>{formatClock(stampMinutes(project.scheduledStart!))}–{formatClock(stampMinutes(project.scheduledEnd!))}</b>
+                            <span>{project.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="day-scroll">
+                <div className="day-grid">
+                  <div className="day-times">
+                    <span />
+                    <div className="day-times-lane">
+                      {timeSlots().filter((minute) => minute % 60 === 0).map((minute) => (
+                        <b key={minute} style={{ left: `${((minute - DAY_START_MIN) / (DAY_END_MIN - DAY_START_MIN)) * 100}%` }}>{formatClock(minute)}</b>
+                      ))}
+                    </div>
+                  </div>
+                  {techs.map((tech) => (
+                    <div className="day-row" key={tech.id}>
+                      <div className="cal-tech"><i style={{ background: tech.color }} />{tech.name}</div>
+                      <div className="cal-lane">
+                        {timeSlots().map((minute) => (
+                          <button className="cal-slot" type="button" key={minute} aria-label={`${tech.name} ${formatClock(minute)}`} onDragOver={(event) => event.preventDefault()} onDrop={(event) => dropOn(tech.id, cursor, minute, event)} />
+                        ))}
+                        {jobs.filter((project) => project.technicianId === tech.id && project.scheduledStart && stampDate(project.scheduledStart) === cursor).map((project) => {
+                          const end = draftEnd?.id === project.id ? draftEnd.end : project.scheduledEnd!;
+                          const box = blockGeometry(project.scheduledStart!, end);
+                          return (
+                            <article className={clashes.some((item) => item.id === project.id) ? "cal-block conflict" : "cal-block"} key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)} style={{ left: `${box.left}%`, width: `${box.width}%`, borderColor: tech.color }}>
+                              <b>{formatClock(stampMinutes(project.scheduledStart!))}–{formatClock(stampMinutes(end))}</b>
+                              <span>{project.name}</span>
+                              <i className="cal-resize" onPointerDown={(event) => beginResize(event, project)} />
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {holidayName(cursor) && <p className="subheading">{holidayName(cursor)}</p>}
+              </div>
+            )}
+          </div>
+          <div className="agenda">
+            <p className="section-kicker">{weekdayShort(cursor)} {cursor}{holidayName(cursor) ? ` · ${holidayName(cursor)}` : ""}</p>
+            {techs.map((tech) => {
+              const dayJobs = jobs.filter((project) => project.technicianId === tech.id && project.scheduledStart && stampDate(project.scheduledStart) === cursor)
+                .sort((a, b) => (a.scheduledStart ?? "").localeCompare(b.scheduledStart ?? ""));
+              return (
+                <section className="panel" key={tech.id}>
+                  <h2><i className="tech-dot" style={{ background: tech.color }} />{tech.name}</h2>
+                  {dayJobs.length === 0 && <p className="subheading">Ei käyntejä.</p>}
+                  {dayJobs.map((project) => (
+                    <button className="agenda-row" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
+                      <b>{formatClock(stampMinutes(project.scheduledStart!))}</b>
+                      <span><strong>{project.name}</strong>{project.siteAddress}</span>
+                    </button>
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+          {selected && (
+            <aside className="panel quick-panel">
+              <p className="section-kicker">{selected.code}</p>
+              <h2>{selected.name}</h2>
+              <p>{selected.clientName}</p>
+              <StatusBadge status={selected.visitStatus || selected.status} />
+              <div className="kv"><span>Aika</span><b>{selected.scheduledStart ? `${stampDate(selected.scheduledStart)} ${formatClock(stampMinutes(selected.scheduledStart))}–${formatClock(stampMinutes(selected.scheduledEnd || selected.scheduledStart))}` : "Ajoittamatta"}</b></div>
+              <div className="kv"><span>Asentaja</span><b>{techName(techs, selected.technicianId)}</b></div>
+              <div className="kv"><span>Tila</span><b>{labelStatus(selected.status)}</b></div>
+              {address && <a className="ghost-button" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer"><MapPin size={16} /> {address}</a>}
+              {customer?.phone && <a className="ghost-button" href={`tel:${customer.phone.replace(/\s/g, "")}`}>Soita {customer.phone}</a>}
+              <button className="primary-button" type="button" onClick={() => onOpenJob(selected.id)}>Avaa työ</button>
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusBoard({ jobs, onMove }: { jobs: Project[]; onMove: (id: number, status: string) => void }) {
+  const columnOf = (status: string) => (status === "ON_HOLD" ? "PLANNING" : status === "CANCELLED" ? "COMPLETED" : status);
+  return (
+    <div className="resource-board">
+      {COLUMNS.map((column) => (
+        <section className="resource-column" key={column.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => onMove(Number(event.dataTransfer.getData("text/plain")), column.id)}>
+          <div className="resource-column-heading"><h2>{column.title}</h2><b>{jobs.filter((job) => columnOf(job.status) === column.id).length}</b></div>
+          {jobs.filter((job) => columnOf(job.status) === column.id).map((job) => (
+            <article className="resource-card" key={job.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(job.id))}>
+              <h3>{job.name}</h3>
+              <p>{job.clientName}</p>
+              <div className="resource-card-meta">{job.siteAddress || "Osoite puuttuu"}</div>
+            </article>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function techName(techs: Technician[], id: number | null) {
+  return techs.find((tech) => tech.id === id)?.name ?? "Ei asentajaa";
+}
