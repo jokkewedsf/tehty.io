@@ -9,7 +9,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function StateMessage({ loading, error, empty, onRetry }: { loading: boolean; error: string; empty?: boolean; onRetry: () => void }) {
-  if (loading) return <div className="empty-state">Ladataan…</div>;
+  if (loading) return <div className="skeleton-stack" aria-hidden="true"><i /><i /><i /></div>;
   if (error) {
     return (
       <div className="empty-state">

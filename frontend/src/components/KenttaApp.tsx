@@ -56,15 +56,15 @@ export function KenttaApp() {
       <main className="app-shell">
         <aside className={open ? "sidebar sidebar-open" : "sidebar"}>
           <div className="brand-row">
-            <div className="brand-mark">K</div>
-            <div><strong>Kenttä</strong><span>PALVELU</span></div>
+            <Logo />
+            <div><strong>Kenttä</strong><span>Nordic Service</span></div>
             <button className="icon-button mobile-close" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko"><X size={18} /></button>
           </div>
           <div className="workspace-switcher"><div className="workspace-avatar">N</div><div><small>Yritys</small><b>Nordic Service Oy</b></div></div>
           <nav className="nav-list" aria-label="Päävalikko">
             {NAV.map(({ id, icon: Icon }) => (
               <button className={section === id ? "nav-item active" : "nav-item"} type="button" key={id} onClick={() => { setSection(id); setOpen(false); }}>
-                <Icon size={18} /><span>{id}</span>
+                <Icon size={18} strokeWidth={1.75} /><span>{id}</span>
               </button>
             ))}
           </nav>
@@ -99,7 +99,24 @@ export function KenttaApp() {
           </div>
         </section>
       </main>
+      <nav className="tabbar" aria-label="Pikavalikko">
+        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Työt", icon: FolderKanban }, { id: "Tarjoukset", icon: FileText }, { id: "Laskut", icon: FileText }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
+          <button className={section === id ? "active" : ""} type="button" key={id} onClick={() => id === "Lisää" ? setOpen(true) : setSection(id)}>
+            <Icon size={18} strokeWidth={1.75} />{id}
+          </button>
+        ))}
+      </nav>
     </div>
+  );
+}
+
+function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="3" fill="#1f4d3a" />
+      <path d="M8.5 24V8h8a5.2 5.2 0 0 1 0 10.4H8.5" fill="none" stroke="#f4f1ea" strokeWidth="2.2" />
+      <path d="M15.5 16.2 23.5 24" stroke="#f4f1ea" strokeWidth="2.2" />
+    </svg>
   );
 }
 
@@ -123,7 +140,7 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
     <main className="app-shell login-shell">
       <div className="login-screen">
         <div className="login-card">
-          <div className="brand-mark">K</div>
+          <Logo />
           <h1>Kenttä</h1>
           <p>Nordic Service Oy · LVI, sähkö ja kodin huolto</p>
           <form className="login-form" onSubmit={(event) => void submit(event)}>

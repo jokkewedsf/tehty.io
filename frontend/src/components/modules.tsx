@@ -55,8 +55,15 @@ export function Overview({ onOpen, userName }: { onOpen: (section: string) => vo
   const projects = useData<Project[]>("/projects");
   const tasks = useData<Task[]>("/tasks");
   const invoices = useData<Invoice[]>("/invoices");
-  const openInvoices = (invoices.data ?? []).filter((invoice) => invoice.status !== "PAID");
-  const openSum = openInvoices.reduce((sum, invoice) => sum + invoice.total, 0);
+  const overdue = (invoices.data ?? []).filter((invoice) => invoice.status === "OVERDUE");
+  const overdueSum = overdue.reduce((sum, invoice) => sum + invoice.total, 0);
+  const counts = [
+    { label: "Suunnittelu", count: (projects.data ?? []).filter((item) => item.status === "PLANNING" || item.status === "LEAD").length },
+    { label: "Käynnissä", count: (projects.data ?? []).filter((item) => item.status === "ACTIVE").length },
+    { label: "Valmis", count: (projects.data ?? []).filter((item) => item.status === "COMPLETED").length },
+  ];
+  const maxBar = Math.max(1, ...counts.map((item) => item.count));
+  const statusBars = counts.map((item) => ({ ...item, share: Math.round((item.count / maxBar) * 100) }));
   return (
     <div className="page-content">
       <div className="welcome-row">
@@ -72,11 +79,19 @@ export function Overview({ onOpen, userName }: { onOpen: (section: string) => vo
       </div>
       <StateMessage loading={dashboard.loading} error={dashboard.error} onRetry={() => void dashboard.reload()} />
       <div className="jobber-summary">
-        <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><span>Avoimet työt</span><strong>{dashboard.data?.openProjectCount ?? "–"}</strong><small>{dashboard.data?.projectCount ?? 0} työtä yhteensä</small></button>
-        <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><span>Tarjoukset</span><strong>{dashboard.data?.quoteCount ?? "–"}</strong><small>{dashboard.data?.customerCount ?? 0} asiakasta</small></button>
-        <button className="summary-card" type="button" onClick={() => onOpen("Tehtävät")}><span>Tehtävät</span><strong>{dashboard.data?.taskCount ?? "–"}</strong><small>Omat ja tiimin työt</small></button>
-        <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><span>Avoimet laskut</span><strong>{formatEuro(openSum)}</strong><small>{openInvoices.length} laskua</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><span>Käynnissä tänään</span><strong>{dashboard.data?.todayJobCount ?? (projects.data ?? []).filter((item) => item.status === "ACTIVE").length}</strong><small>Aktiiviset työmaat</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Tunnit")}><span>Tunnit ilman laskua</span><strong>{dashboard.data?.unbilledHours ?? "–"} h</strong><small>Ei vielä laskutettu</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><span>Avoimet tarjoukset</span><strong>{dashboard.data?.openQuoteCount ?? "–"}</strong><small>Luonnos tai lähetetty</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><span>Erääntyneet</span><strong>{formatEuro(overdueSum)}</strong><small>{overdue.length} laskua</small></button>
       </div>
+      <section className="panel" style={{ marginBottom: 16 }}>
+        <p className="section-kicker">Työmaiden tila</p>
+        <h2>Jakautuma</h2>
+        <div className="chart" aria-label="Työt tiloittain">
+          {statusBars.map((bar) => <div key={bar.label} style={{ height: `${bar.share}%` }}><span>{bar.count}</span></div>)}
+        </div>
+        <div className="task-row">{statusBars.map((bar) => <span key={bar.label}>{bar.label}</span>)}</div>
+      </section>
       <div className="lower-grid">
         <section className="panel">
           <div className="panel-heading"><div><p className="section-kicker">Työmaalla</p><h2>Aktiiviset työt</h2></div></div>

@@ -35,7 +35,7 @@ function euro(value: number) {
 }
 
 function header(pdf: jsPDF, kicker: string, title: string) {
-  pdf.setFillColor(22, 131, 95);
+  pdf.setFillColor(31, 77, 58);
   pdf.rect(0, 0, 210, 28, "F");
   pdf.setTextColor(255, 255, 255);
   pdf.setFont("Kentta", "bold");

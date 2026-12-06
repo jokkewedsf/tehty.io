@@ -143,6 +143,10 @@ export type DashboardSummary = {
   quoteCount: number;
   companyName: string;
   businessId: string;
+  todayJobCount?: number;
+  unbilledHours?: number;
+  openQuoteCount?: number;
+  overdueInvoiceCount?: number;
 };
 
 export type Profitability = {
