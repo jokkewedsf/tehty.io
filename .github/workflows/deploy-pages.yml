@@ -32,6 +32,10 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Test payment helpers
+        working-directory: frontend
+        run: npm test
+
       - name: Build static portfolio demo
         working-directory: frontend
         env:

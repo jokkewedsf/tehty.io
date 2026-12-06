@@ -1,0 +1,157 @@
+import { householdCredit, money, viitenumero } from "./money";
+
+/** Obviously fake Finnish IBAN that still passes the ISO 13616 checksum. */
+export const DEMO_IBAN = "FI06 0000 0000 0000 00";
+export const DEMO_IBAN_NOTE = "Demotili, ei oikea pankkitili";
+
+export function ibanCompact(value: string): string {
+  return value.replace(/\s/g, "").toUpperCase();
+}
+
+export function ibanIsValid(value: string): boolean {
+  const compact = ibanCompact(value);
+  if (!/^FI\d{16}$/.test(compact)) return false;
+  const rearranged = compact.slice(4) + compact.slice(0, 4);
+  const digits = rearranged.replace(/[A-Z]/g, (char) => String(char.charCodeAt(0) - 55));
+  let remainder = 0;
+  for (const char of digits) remainder = (remainder * 10 + Number(char)) % 97;
+  return remainder === 1;
+}
+
+/**
+ * Pankkiviivakoodi version 4, 54 digits:
+ * version, IBAN without FI, euros, cents, 000, 20-digit reference, due date YYMMDD.
+ */
+export function virtuaaliviivakoodi(input: { iban: string; amount: number; reference: string; dueDate: string }): string {
+  const iban = ibanCompact(input.iban);
+  if (!ibanIsValid(iban)) throw new Error("IBAN ei kelpaa");
+  const centsTotal = Math.round(money(input.amount) * 100);
+  if (centsTotal < 0 || centsTotal > 99999999) throw new Error("Summa ei mahdu viivakoodiin");
+  const euros = String(Math.floor(centsTotal / 100)).padStart(6, "0");
+  const cents = String(centsTotal % 100).padStart(2, "0");
+  const reference = input.reference.replace(/\D/g, "");
+  if (reference.length < 2 || reference.length > 20) throw new Error("Viitenumero ei kelpaa viivakoodiin");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) throw new Error("Eräpäivä puuttuu");
+  const [year, month, day] = input.dueDate.split("-");
+  return [
+    "4",
+    iban.slice(2),
+    euros,
+    cents,
+    "000",
+    reference.padStart(20, "0"),
+    `${year.slice(2)}${month}${day}`,
+  ].join("");
+}
+
+export type MoneyRow = { label: string; amount: number };
+
+export type QuoteSheet = {
+  number: string;
+  title: string;
+  customerName: string;
+  customerType: string | null;
+  validityDate: string;
+  paymentTerms: string;
+  rows: MoneyRow[];
+  vat: number;
+  total: number;
+  householdNote: string;
+};
+
+export type InvoiceSheet = {
+  number: string;
+  customerName: string;
+  customerType: string | null;
+  projectName: string;
+  issueDate: string;
+  dueDate: string;
+  paymentTerms: string;
+  reference: string;
+  rows: MoneyRow[];
+  vat: number;
+  total: number;
+  householdNote: string;
+  barcode: string;
+};
+
+export function quoteSheet(input: {
+  quoteNumber: string;
+  title: string;
+  customerName: string | null;
+  customerType: string | null;
+  validityDate: string;
+  paymentTerms: string;
+  labourAmount: number;
+  materialAmount: number;
+  marginPercent: number;
+  vat: number;
+  totalAmount: number;
+}): QuoteSheet {
+  const margin = money((input.labourAmount + input.materialAmount) * (input.marginPercent / 100));
+  const rows: MoneyRow[] = [
+    { label: "Työ, veroton", amount: money(input.labourAmount) },
+    { label: "Materiaalit, veroton", amount: money(input.materialAmount) },
+  ];
+  if (margin > 0) rows.push({ label: `Kate ${input.marginPercent} %`, amount: margin });
+  const credit = householdCredit(input.labourAmount, input.customerType === "PRIVATE");
+  return {
+    number: input.quoteNumber,
+    title: input.title,
+    customerName: input.customerName || "Asiakas",
+    customerType: input.customerType,
+    validityDate: input.validityDate,
+    paymentTerms: input.paymentTerms,
+    rows,
+    vat: money(input.vat),
+    total: money(input.totalAmount),
+    householdNote: credit.applies
+      ? `Kotitalousvähennysarvio ${credit.estimate.toFixed(2)} €. 40 % työn osuudesta sis. alv (${credit.labourGross.toFixed(2)} €) on ${credit.raw.toFixed(2)} €, josta on vähennetty 150 €:n omavastuu. Katto 2 100 € / henkilö / vuosi (2026). Arvio tästä tarjouksesta, ei veropäätös.`
+      : "Kotitalousvähennys koskee vain yksityisasiakkaan työn osuutta.",
+  };
+}
+
+export function invoiceSheet(input: {
+  number: string;
+  customerName: string;
+  customerType: string | null;
+  projectName: string;
+  issueDate: string;
+  dueDate: string;
+  paymentTerms: string;
+  reference: string;
+  labourNet: number;
+  materialNet: number;
+  vat: number;
+  total: number;
+}): InvoiceSheet {
+  const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
+  const normalizedReference = input.reference.replace(/\D/g, "") || viitenumero(input.number);
+  return {
+    number: input.number,
+    customerName: input.customerName,
+    customerType: input.customerType,
+    projectName: input.projectName,
+    issueDate: input.issueDate,
+    dueDate: input.dueDate,
+    paymentTerms: input.paymentTerms,
+    reference: normalizedReference,
+    rows: [
+      { label: "Työ, veroton", amount: money(input.labourNet) },
+      { label: "Materiaalit, veroton", amount: money(input.materialNet) },
+    ],
+    vat: money(input.vat),
+    total: money(input.total),
+    householdNote: credit.applies
+      ? `Kotitalousvähennysarvio ${credit.estimate.toFixed(2)} € työn osuudesta (2026). Omavastuu 150 € vähennetään vain kerran vuodessa.`
+      : "Kotitalousvähennys ei koske tätä yritysasiakasta.",
+    barcode: virtuaaliviivakoodi({
+      iban: DEMO_IBAN,
+      amount: input.total,
+      reference: normalizedReference,
+      dueDate: input.dueDate,
+    }),
+  };
+}
+
+export { viitenumero };

@@ -14,4 +14,7 @@ public interface QuoteRepository extends JpaRepository<Quote, Long> {
 
     @Query("SELECT q FROM Quote q WHERE q.tenant.id = :tenantId ORDER BY q.createdAt DESC")
     List<Quote> findByTenantId(@Param("tenantId") Long tenantId);
+
+    @Query("SELECT q FROM Quote q WHERE q.shareToken = :token")
+    Optional<Quote> findByShareToken(@Param("token") String token);
 }

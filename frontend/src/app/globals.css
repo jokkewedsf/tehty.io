@@ -65,6 +65,22 @@ button { cursor:pointer; }
 .credit-note { margin-top:12px; line-height:1.45; }
 .inline-form { display:grid; gap:10px; margin-top:12px; }
 .panel h2 { font-family:Manrope, sans-serif; font-size:16px; margin:0 0 8px; }
+.portal { min-height:100vh; background:#f4f7f5; color:#1f2d2a; padding:24px 16px 48px; }
+.portal-brand, .portal-card { width:min(720px, 100%); margin:0 auto; }
+.portal-brand { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+.portal-brand strong, .portal-brand span { display:block; }
+.portal-brand span { color:#16835f; font-size:12px; }
+.portal-card { background:#fff; border:1px solid #e1e7e4; border-radius:12px; padding:20px; margin-bottom:14px; }
+.portal-card h1 { font-family:Manrope, sans-serif; font-size:28px; margin:0 0 8px; }
+.portal-form { display:grid; gap:10px; margin-top:16px; }
+.portal-form label { display:grid; gap:6px; font-size:12px; color:#5d6d69; }
+.portal-form input { height:42px; border:1px solid #d5dfdb; border-radius:8px; padding:0 12px; }
+.portal-actions { display:flex; gap:8px; }
+.portal-actions .primary-button, .portal-actions .ghost-button { min-height:44px; }
+.portal-result { margin-top:16px; padding:12px; background:#e7f3ec; border-radius:8px; }
+.portal-invoice { border-top:1px solid #e1e7e4; padding:12px 0; }
+.portal-invoice b, .portal-invoice span { display:block; }
+@media (max-width:700px) { .portal-actions { flex-direction:column; } .portal-card h1 { font-size:24px; } }
 @media (max-width:900px) { .split { grid-template-columns:1fr; } .demo-banner { align-items:flex-start; flex-direction:column; } }
 @media (max-width:1100px) { .invoice-layout { grid-template-columns:1fr; }.invoice-detail-panel { order:-1; } }
 @media (max-width:760px) { .invoice-summary { grid-template-columns:1fr 1fr; }.invoice-toolbar { align-items:flex-start; flex-direction:column; gap:8px; }.invoice-filters { width:100%; overflow-x:auto; }.invoice-filters button { white-space:nowrap; }.invoice-table-head { display:none; }.invoice-row { grid-template-columns:minmax(0,1fr) auto; min-height:82px; }.invoice-row > span { display:none; }.invoice-row strong { grid-column:2; grid-row:1; }.invoice-row > div:nth-child(2) { grid-column:1 / -1; grid-row:2; display:flex; justify-content:space-between; margin-top:7px; }.invoice-detail-actions { grid-template-columns:1fr; } }

@@ -1,7 +1,7 @@
 import { COMPANY, addDays, householdCredit, money, quoteTotals, todayIso, viitenumero } from "./money";
 import type { DemoDb, Invoice, Quote } from "./types";
 
-function quoteRow(id: number, quoteNumber: string, title: string, status: string, customerId: number, customerName: string, customerType: string, totals: ReturnType<typeof quoteTotals>, validityDate: string, convertedProjectId: number | null): Quote {
+function quoteRow(id: number, quoteNumber: string, title: string, status: string, customerId: number, customerName: string, customerType: string, totals: ReturnType<typeof quoteTotals>, validityDate: string, convertedProjectId: number | null, shareToken: string | null = null): Quote {
   return {
     id,
     quoteNumber,
@@ -19,10 +19,14 @@ function quoteRow(id: number, quoteNumber: string, title: string, status: string
     validityDate,
     paymentTerms: COMPANY.paymentTerms,
     convertedProjectId,
+    shareToken,
+    responseName: null,
+    responseComment: null,
+    respondedAt: null,
   };
 }
 
-const DEMO_VERSION = 2;
+const DEMO_VERSION = 4;
 
 function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusinessId" | "householdCredit" | "subtotal" | "vat" | "total"> & { subtotal?: number; vat?: number; total?: number }): Invoice {
   const subtotal = money(partial.labourNet + partial.materialNet);
@@ -65,7 +69,7 @@ export function buildSeed(): DemoDb {
       { id: 4, code: "TY-2389", name: "Toimistokiinteistön huolto", clientName: "Helsingin Kiinteistöt Oy", customerId: 4, status: "COMPLETED", budget: office.totalAmount, progressPercent: 100, siteAddress: "Punavuori, Helsinki", description: "Ilmanvaihdon kausihuolto.", startDate: addDays(today, -40), endDate: addDays(today, -2) },
     ],
     quotes: [
-      quoteRow(1, "TAR-2408", "Ilmalämpöpumpun asennus", "SENT", 1, "Kallio & Co.", "COMPANY", heat, addDays(today, 21), 1),
+      quoteRow(1, "TAR-2408", "Ilmalämpöpumpun asennus", "SENT", 1, "Kallio & Co.", "COMPANY", heat, addDays(today, 21), null, "demo-kallio"),
       quoteRow(2, "TAR-2411", "Sähkötöiden vikakorjaus", "DRAFT", 2, "Pohjoinen Kulma Oy", "COMPANY", electric, addDays(today, 14), null),
       quoteRow(3, "TAR-2397", "Terassin vesieristys", "ACCEPTED", 3, "Mira Salonen", "PRIVATE", terrace, addDays(today, 7), 3),
       quoteRow(4, "TAR-2389", "Toimistokiinteistön huolto", "ACCEPTED", 4, "Helsingin Kiinteistöt Oy", "COMPANY", office, addDays(today, -5), 4),

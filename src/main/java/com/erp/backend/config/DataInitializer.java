@@ -207,8 +207,10 @@ public class DataInitializer implements CommandLineRunner {
             task(tenant, office, properties, admin, "Hyväksy viikon tunnit", TaskPriority.NORMAL, TaskStatus.COMPLETED, LocalDate.now().plusDays(2))
         ));
 
+        com.erp.backend.entities.Quote kallioQuote = quote(tenant, kallio, "TAR-2408", "Ilmalämpöpumpun asennus", new BigDecimal("8200"), new BigDecimal("6460"), QuoteStatus.SENT, null);
+        kallioQuote.setShareToken("demo-kallio");
         quoteRepository.saveAll(java.util.List.of(
-            quote(tenant, kallio, "TAR-2408", "Ilmalämpöpumpun asennus", new BigDecimal("8200"), new BigDecimal("6460"), QuoteStatus.SENT, heatPump),
+            kallioQuote,
             quote(tenant, corner, "TAR-2411", "Sähkötöiden vikakorjaus", new BigDecimal("2400"), new BigDecimal("1100"), QuoteStatus.DRAFT, null),
             quote(tenant, mira, "TAR-2397", "Terassin vesieristys", new BigDecimal("1680"), new BigDecimal("510"), QuoteStatus.ACCEPTED, terrace),
             quote(tenant, properties, "TAR-2389", "Toimistokiinteistön huolto", new BigDecimal("2100"), new BigDecimal("490"), QuoteStatus.ACCEPTED, office)

@@ -14,7 +14,7 @@ export const COMPANY = {
   address: "Käenkuja 4, 00500 Helsinki",
   email: "toimisto@nordicservice.fi",
   phone: "010 324 2200",
-  iban: "FI21 1234 5600 0007 85",
+  iban: "FI06 0000 0000 0000 00",
   paymentTerms: PAYMENT_TERMS,
 };
 

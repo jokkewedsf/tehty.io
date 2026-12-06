@@ -85,6 +85,17 @@ function buildInvoice(db: DemoDb, project: Project, labourNet: number, materialN
   };
 }
 
+function portalView(db: DemoDb, token: string) {
+  const quote = must(db.quotes.find((item) => item.shareToken === token), "Asiakaslinkki ei ole voimassa");
+  const customer = db.customers.find((item) => item.id === quote.customerId);
+  return {
+    quote,
+    customerAddress: customer?.address ?? null,
+    customerCity: customer?.city ?? null,
+    invoices: db.invoices.filter((item) => item.customerId === quote.customerId).map(displayInvoice),
+  };
+}
+
 export function demoRequest(method: string, path: string, body?: unknown, query?: URLSearchParams): unknown {
   const db = read();
   const result = route(db, method.toUpperCase(), path.split("?")[0], body ?? {}, query ?? new URLSearchParams());
@@ -140,6 +151,30 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   if (path === "/quotes" && method === "GET") return db.quotes;
 
+  const portal = path.match(/^\/portal\/([^/]+)$/);
+  if (portal && method === "GET") return portalView(db, decodeURIComponent(portal[1]));
+  const portalReply = path.match(/^\/portal\/([^/]+)\/respond$/);
+  if (portalReply && method === "POST") {
+    const quote = must(db.quotes.find((item) => item.shareToken === decodeURIComponent(portalReply[1])), "Asiakaslinkki ei ole voimassa");
+    if (quote.respondedAt || quote.status === "ACCEPTED" || quote.status === "REJECTED") throw new DemoError("Tarjoukseen on jo vastattu", 409);
+    const decision = text(record.decision, "");
+    if (decision !== "ACCEPTED" && decision !== "REJECTED") throw new DemoError("Valitse hyväksyntä tai hylkäys");
+    if (!text(record.name, "")) throw new DemoError("Nimi puuttuu");
+    quote.status = decision;
+    quote.responseName = text(record.name, "");
+    quote.responseComment = optional(record.comment);
+    quote.respondedAt = new Date().toISOString();
+    return portalView(db, quote.shareToken || "");
+  }
+
+  const share = path.match(/^\/quotes\/(\d+)\/share$/);
+  if (share && method === "POST") {
+    const quote = must(db.quotes.find((item) => item.id === Number(share[1])), "Tarjousta ei löydy");
+    if (!quote.shareToken) quote.shareToken = `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    if (quote.status === "DRAFT") quote.status = "SENT";
+    return quote;
+  }
+
   if (path === "/quotes/calculate" && method === "POST") {
     const product = must(db.products.find((item) => item.code === query.get("productCode")), "Tuotetta ei löydy");
     const quantity = Number(query.get("quantity") || 1);
@@ -169,6 +204,10 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       validityDate: addDays(todayIso(), 30),
       paymentTerms: PAYMENT_TERMS,
       convertedProjectId: null,
+      shareToken: null,
+      responseName: null,
+      responseComment: null,
+      respondedAt: null,
     };
     db.quotes.unshift(quote);
     return quote;

@@ -6,9 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "tsx --test src/lib/payments.test.ts"
   },
   "dependencies": {
+    "jspdf": "^2.5.2",
     "lucide-react": "^0.468.0",
     "next": "15.5.29",
     "react": "^19.0.1",
@@ -23,6 +25,7 @@
     "eslint-config-next": "15.5.29",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
+    "tsx": "^4.20.6",
     "typescript": "^5.7.2"
   }
 }

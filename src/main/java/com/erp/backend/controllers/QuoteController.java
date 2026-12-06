@@ -1,25 +1,22 @@
 package com.erp.backend.controllers;
 
 import com.erp.backend.config.CurrentTenant;
-import com.erp.backend.config.TenantContext;
 import com.erp.backend.entities.Product;
 import com.erp.backend.entities.Quote;
 import com.erp.backend.entities.Project;
 import com.erp.backend.enums.QuoteStatus;
 import com.erp.backend.repositories.ProductRepository;
 import com.erp.backend.repositories.QuoteRepository;
+import com.erp.backend.services.PortalService;
 import com.erp.backend.services.QuoteCalculationService;
 import com.erp.backend.services.QuoteProjectService;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -32,17 +29,20 @@ public class QuoteController {
     private final QuoteProjectService quoteProjectService;
     private final CurrentTenant currentTenant;
     private final ProductRepository productRepository;
+    private final PortalService portalService;
 
     public QuoteController(QuoteCalculationService quoteCalculationService,
                           QuoteRepository quoteRepository,
                           QuoteProjectService quoteProjectService,
                           CurrentTenant currentTenant,
-                          ProductRepository productRepository) {
+                          ProductRepository productRepository,
+                          PortalService portalService) {
         this.quoteCalculationService = quoteCalculationService;
         this.quoteRepository = quoteRepository;
         this.quoteProjectService = quoteProjectService;
         this.currentTenant = currentTenant;
         this.productRepository = productRepository;
+        this.portalService = portalService;
     }
 
     @GetMapping("/products")
@@ -106,29 +106,10 @@ public class QuoteController {
         return ResponseEntity.ok(QuoteSummary.from(quoteRepository.save(quote)));
     }
 
-    @GetMapping("/quotes/{quoteId}/pdf")
+    @PostMapping("/quotes/{quoteId}/share")
     @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<byte[]> exportQuotePdf(@PathVariable Long quoteId) {
-        String tenantId = TenantContext.getCurrentTenantId();
-        if (tenantId == null || tenantId.isBlank()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-
-        Quote quote = quoteRepository.findByIdAndTenantId(quoteId, Long.valueOf(tenantId))
-            .orElseThrow(() -> new IllegalArgumentException("Quote not found for tenant: " + tenantId));
-
-        String pdfBody = "Quote: " + quote.getTitle() + "\n"
-            + "Status: " + quote.getStatus() + "\n"
-            + "Total: " + quote.getTotalAmount() + "\n"
-            + "Target margin: " + quote.getTargetMargin();
-
-        byte[] pdfBytes = pdfBody.getBytes(StandardCharsets.UTF_8);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_PDF);
-        headers.setContentDispositionFormData("attachment", "quote-" + quoteId + ".pdf");
-
-        return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+    public ResponseEntity<QuoteSummary> shareQuote(@RequestHeader("X-Tenant-Id") Long tenantId, @PathVariable Long quoteId) {
+        return ResponseEntity.ok(QuoteSummary.from(portalService.share(tenantId, quoteId)));
     }
 
     @PostMapping("/quotes/{quoteId}/convert-to-project")
@@ -168,7 +149,8 @@ public class QuoteController {
                                Long customerId, String customerName, String customerType,
                                BigDecimal labourAmount, BigDecimal materialAmount, BigDecimal subtotal,
                                BigDecimal vat, BigDecimal totalAmount, BigDecimal marginPercent,
-                               LocalDate validityDate, String paymentTerms, Long convertedProjectId) {
+                               LocalDate validityDate, String paymentTerms, Long convertedProjectId,
+                               String shareToken, String responseName, String responseComment, LocalDateTime respondedAt) {
         static QuoteSummary from(Quote quote) {
             return new QuoteSummary(quote.getId(), quote.getQuoteNumber(), quote.getTitle(),
                 quote.getStatus() == null ? null : quote.getStatus().name(),
@@ -179,7 +161,8 @@ public class QuoteController {
                 quote.getMaterialAmount() == null ? BigDecimal.ZERO : quote.getMaterialAmount(),
                 quote.getSubtotal(), quote.getVat(), quote.getTotalAmount(),
                 quote.getMarginPercent() == null ? BigDecimal.ZERO : quote.getMarginPercent(),
-                quote.getValidityDate(), quote.getPaymentTerms(), quote.getConvertedProjectId());
+                quote.getValidityDate(), quote.getPaymentTerms(), quote.getConvertedProjectId(),
+                quote.getShareToken(), quote.getResponseName(), quote.getResponseComment(), quote.getRespondedAt());
         }
     }
 }
