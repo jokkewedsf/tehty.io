@@ -96,6 +96,13 @@ public class DataInitializer implements CommandLineRunner {
             newTenant.setName(com.erp.backend.services.FinnishMoney.SELLER_NAME);
             newTenant.setSubdomain("demo");
             newTenant.setBusinessId(com.erp.backend.services.FinnishMoney.SELLER_BUSINESS_ID);
+            newTenant.setStreetAddress("Käenkuja 4");
+            newTenant.setPostalCode("00500");
+            newTenant.setCity("Helsinki");
+            newTenant.setEmail("toimisto@nordicservice.fi");
+            newTenant.setPhone("010 324 2200");
+            // Passes the IBAN checksum but is not a real account; the UI labels it as a demo account.
+            newTenant.setIban(com.erp.backend.services.FinnishMoney.DEMO_IBAN);
             return tenantRepository.save(newTenant);
         });
 
@@ -301,6 +308,10 @@ public class DataInitializer implements CommandLineRunner {
         invoice.setHouseholdCredit(customer.getType() == CustomerType.PRIVATE ? FinnishMoney.householdCredit(labour) : BigDecimal.ZERO.setScale(2));
         invoice.setSellerName(tenant.getName());
         invoice.setSellerBusinessId(tenant.getBusinessId());
+        invoice.setSellerAddress(tenant.postalAddress());
+        invoice.setSellerEmail(tenant.getEmail());
+        invoice.setSellerPhone(tenant.getPhone());
+        invoice.setSellerIban(tenant.getIban());
         return invoice;
     }
 

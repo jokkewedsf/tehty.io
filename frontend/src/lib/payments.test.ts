@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { code128Modules } from "./code128";
-import { DEMO_IBAN, ibanIsValid, invoiceSheet, quoteSheet, viitenumero, virtuaaliviivakoodi } from "./payments";
+import { DEMO_IBAN, DEMO_SELLER, ibanIsValid, invoiceSheet, quoteSheet, sellerFromInvoice, viitenumero, virtuaaliviivakoodi, type Seller } from "./payments";
+import { COMPANY } from "./money";
 
 test("demo IBAN passes the checksum and is obviously not a real account", () => {
   assert.equal(ibanIsValid(DEMO_IBAN), true);
@@ -68,6 +69,45 @@ test("invoice sheet barcode uses the payable total", () => {
   assert.equal(Math.round((sheet.rows[0].amount + sheet.rows[1].amount + sheet.vat) * 100) / 100, sheet.total);
   assert.equal(sheet.barcode.slice(17, 25), "00260940");
   assert.equal(sheet.reference, "10469");
+});
+
+const INVOICE = {
+  number: "L-1046",
+  customerName: "Mira Salonen",
+  customerType: "PRIVATE",
+  projectName: "Terassin vesieristys",
+  issueDate: "2026-12-01",
+  dueDate: "2026-12-15",
+  paymentTerms: "14 päivää netto",
+  reference: "10469",
+  labourNet: 1680,
+  materialNet: 399.2,
+  vat: 530.2,
+  total: 2609.4,
+};
+
+test("invoice barcode carries the seller's own IBAN", () => {
+  const seller: Seller = { ...DEMO_SELLER, name: "Virta Oy", iban: "FI21 1234 5600 0007 85" };
+  const sheet = invoiceSheet(INVOICE, seller);
+  assert.equal(sheet.seller.name, "Virta Oy");
+  assert.equal(sheet.barcode.slice(1, 17), "2112345600000785");
+});
+
+test("invoice without a valid seller IBAN has no barcode", () => {
+  assert.equal(invoiceSheet(INVOICE, { ...DEMO_SELLER, iban: null }).barcode, "");
+  assert.equal(invoiceSheet(INVOICE, { ...DEMO_SELLER, iban: "FI21 1234 5600 0007 86" }).barcode, "");
+});
+
+test("an issued invoice keeps its stored seller details", () => {
+  const stored = sellerFromInvoice({
+    sellerName: "Vanha Nimi Oy", sellerBusinessId: "0112038-9", sellerAddress: "Vanhatie 1, 00100 Helsinki",
+    sellerEmail: null, sellerPhone: null, sellerIban: "FI21 1234 5600 0007 85", sellerBic: null,
+  }, { ...COMPANY, name: "Uusi Nimi Oy" });
+  assert.equal(stored.name, "Vanha Nimi Oy");
+  assert.equal(stored.address, "Vanhatie 1, 00100 Helsinki");
+
+  const legacy = sellerFromInvoice({ sellerName: "Nordic Service Oy", sellerBusinessId: "2481563-4" }, COMPANY);
+  assert.equal(legacy.iban, COMPANY.iban);
 });
 
 function ibanCompact(value: string) {

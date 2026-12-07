@@ -5,10 +5,10 @@ import { ArrowUpRight, Plus } from "lucide-react";
 import { request } from "@/lib/api";
 import { portalHref } from "@/lib/portal-link";
 import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
-import { DEMO_IBAN_NOTE, invoiceSheet, quoteSheet } from "@/lib/payments";
+import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
-import { COMPANY, VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { Customer, Invoice, JobMaterial, Material, Product, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
+import type { Company, Customer, Invoice, JobMaterial, Material, Product, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 
@@ -42,7 +42,6 @@ function Breakdown({ labour, material, marginPercent, vat, total, customerType }
       {margin > 0 && <div className="kv"><span>Kate {marginPercent} %</span><b>{formatEuro(margin)}</b></div>}
       <div className="kv"><span>ALV {VAT_LABEL}</span><b>{formatEuro(vat)}</b></div>
       <div className="kv"><span>Yhteensä</span><b>{formatEuro(total)}</b></div>
-      <div className="kv"><span>Y-tunnus</span><b>{COMPANY.businessId}</b></div>
       <p className="subheading credit-note">
         {credit.applies
           ? `Kotitalousvähennysarvio ${formatEuro(credit.estimate)}. 40 % työn osuudesta sis. alv (${formatEuro(credit.labourGross)}) on ${formatEuro(credit.raw)}, josta on vähennetty 150 €:n omavastuu. Katto on 2 100 € / henkilö / vuosi (2026). Omavastuu vähennetään vain kerran vuodessa, joten tämä on arvio tästä tositteesta, ei veropäätös.`
@@ -70,7 +69,7 @@ export function Overview({ onOpen, userName }: { onOpen: (section: string) => vo
     <div className="page-content">
       <div className="welcome-row">
         <div>
-          <p className="eyebrow">{COMPANY.name} · Y-tunnus {COMPANY.businessId}</p>
+          <p className="eyebrow">{dashboard.data ? `${dashboard.data.companyName} · Y-tunnus ${dashboard.data.businessId}` : "\u00a0"}</p>
           <h1>Hei {userName.split(" ")[0]}</h1>
           <p className="subheading">Pyyntö, tarjous, työ ja lasku samassa ketjussa.</p>
         </div>
@@ -197,6 +196,7 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
 export function Quotes({ search }: { search: string }) {
   const query = useData<Quote[]>("/quotes");
   const products = useData<Product[]>("/products");
+  const company = useData<Company>("/company");
   const rows = (query.data ?? []).filter((item) => `${item.quoteNumber} ${item.title} ${item.customerName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const [selected, setSelected] = useState<Quote | null>(null);
   const [creating, setCreating] = useState(false);
@@ -239,7 +239,7 @@ export function Quotes({ search }: { search: string }) {
               <Breakdown labour={selected.labourAmount} material={selected.materialAmount} marginPercent={selected.marginPercent} vat={selected.vat} total={selected.totalAmount} customerType={selected.customerType} />
               {selected.responseName && <p className="subheading">Allekirjoitus: {selected.responseName}{selected.respondedAt ? ` · ${selected.respondedAt.slice(0, 16).replace("T", " ")}` : ""}{selected.responseComment ? ` · ${selected.responseComment}` : ""}</p>}
               <div className="modal-actions">
-                <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(selected))}>Lataa PDF</button>
+                <button className="ghost-button" type="button" disabled={!company.data} onClick={() => company.data && void downloadQuotePdf(quoteSheet(selected, sellerFromCompany(company.data)))}>Lataa PDF</button>
                 <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {
                   const updated = await request<Quote>("POST", `/quotes/${selected.id}/share`);
                   setSelected(updated);
@@ -479,11 +479,13 @@ export function Materials({ search }: { search: string }) {
 
 export function Invoices({ search }: { search: string }) {
   const query = useData<Invoice[]>("/invoices");
+  const company = useData<Company>("/company");
   const [filter, setFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const save = useSave(query.reload);
   const rows = (query.data ?? []).filter((invoice) => (filter === "ALL" || invoice.status === filter) && `${invoice.number} ${invoice.customerName} ${invoice.projectName}`.toLowerCase().includes(search.toLowerCase()));
   const selected = (query.data ?? []).find((invoice) => invoice.id === selectedId) ?? rows[0];
+  const seller = selected ? sellerFromInvoice(selected, company.data) : null;
   return (
     <div className="page-content invoice-page">
       <div className="module-heading"><div><p className="eyebrow">Laskutus</p><h1>Laskut</h1><p className="subheading">ALV 25,5 %, viitenumero ja eräpäivä. Maksu jää muistiin.</p></div></div>
@@ -514,12 +516,12 @@ export function Invoices({ search }: { search: string }) {
               <div className="kv"><span>Eräpäivä</span><b>{selected.dueDate}</b></div>
               <div className="kv"><span>Maksuehto</span><b>{selected.paymentTerms}</b></div>
               <div className="kv"><span>Viitenumero</span><b>{formatViite(selected.reference)}</b></div>
-              <div className="kv"><span>Tilinumero</span><b>{COMPANY.iban}</b></div>
-              <p className="subheading">{DEMO_IBAN_NOTE}</p>
+              <div className="kv"><span>Tilinumero</span><b>{seller?.iban ?? "Puuttuu"}</b></div>
+              {isDemoIban(seller?.iban) && <p className="subheading">{DEMO_IBAN_NOTE}</p>}
               <div className="kv"><span>Myyjä</span><b>{selected.sellerName}</b></div>
               <div className="kv"><span>Y-tunnus</span><b>{selected.sellerBusinessId}</b></div>
               <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
-              <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => void downloadInvoicePdf(invoiceSheet(selected))}>Lataa PDF</button>{selected.status !== "PAID" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
+              <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => seller && void downloadInvoicePdf(invoiceSheet(selected, seller))}>Lataa PDF</button>{selected.status !== "PAID" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
               {save.error && <p className="form-error">{save.error}</p>}
             </>
           ) : <div className="empty-state">Valitse lasku.</div>}
@@ -544,17 +546,81 @@ export function Reports() {
   );
 }
 
-export function Settings() {
+export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (company: Company) => void }) {
+  const company = useData<Company>("/company");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const data = company.data;
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const form = readForm(event);
+    const value = (name: string) => String(form.get(name) || "").trim();
+    const body = {
+      name: value("name"),
+      businessId: value("businessId"),
+      streetAddress: value("streetAddress"),
+      postalCode: value("postalCode"),
+      city: value("city"),
+      email: value("email"),
+      phone: value("phone"),
+      iban: value("iban"),
+      bic: value("bic"),
+      paymentTermDays: Number(value("paymentTermDays") || "14"),
+    };
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    void (async () => {
+      try {
+        const updated = await request<Company>("PUT", "/admin/company", body);
+        await company.reload();
+        setSaved(true);
+        onSaved?.(updated);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Tallennus epäonnistui");
+      } finally {
+        setSaving(false);
+      }
+    })();
+  };
+
   return (
-    <ModuleFrame title="Asetukset" kicker={COMPANY.name} text="Yrityksen laskutustiedot. Demossa ne ovat kiinteät." action="">
-      <section className="panel">
-        <div className="kv"><span>Yritys</span><b>{COMPANY.name}</b></div>
-        <div className="kv"><span>Y-tunnus</span><b>{COMPANY.businessId}</b></div>
-        <div className="kv"><span>Osoite</span><b>{COMPANY.address}</b></div>
-        <div className="kv"><span>Maksuehto</span><b>{COMPANY.paymentTerms}</b></div>
-        <div className="kv"><span>ALV</span><b>{VAT_LABEL}</b></div>
-        <div className="kv"><span>Tilinumero</span><b>{COMPANY.iban}</b></div>
-      </section>
+    <ModuleFrame title="Asetukset" kicker={data?.name ?? "Yritys"} text="Yrityksen tiedot näkyvät tarjouksissa ja laskuissa. Lähetetyt laskut pitävät tiedot, joilla ne laadittiin." action="">
+      <StateMessage loading={company.loading} error={company.error} onRetry={() => void company.reload()} />
+      {data && !canEdit && (
+        <section className="panel">
+          <div className="kv"><span>Yritys</span><b>{data.name}</b></div>
+          <div className="kv"><span>Y-tunnus</span><b>{data.businessId}</b></div>
+          <div className="kv"><span>Osoite</span><b>{data.address || "–"}</b></div>
+          <div className="kv"><span>Sähköposti</span><b>{data.email ?? "–"}</b></div>
+          <div className="kv"><span>Puhelin</span><b>{data.phone ?? "–"}</b></div>
+          <div className="kv"><span>Tilinumero</span><b>{data.iban ?? "–"}</b></div>
+          <div className="kv"><span>Maksuehto</span><b>{data.paymentTerms}</b></div>
+          <p className="subheading">Vain ylläpitäjä voi muuttaa yrityksen tietoja.</p>
+        </section>
+      )}
+      {data && canEdit && (
+        <form className="panel settings-form" key={JSON.stringify(data)} onSubmit={submit}>
+          {!data.iban && <p className="form-error">Lisää tilinumero. Ilman sitä laskuja ei voi luoda.</p>}
+          <div className="settings-grid">
+            <Field label="Yrityksen nimi"><input name="name" defaultValue={data.name} required /></Field>
+            <Field label="Y-tunnus"><input name="businessId" defaultValue={data.businessId} placeholder="1234567-8" required /></Field>
+            <Field label="Katuosoite"><input name="streetAddress" defaultValue={data.streetAddress ?? ""} autoComplete="street-address" /></Field>
+            <Field label="Postinumero"><input name="postalCode" defaultValue={data.postalCode ?? ""} inputMode="numeric" pattern="\d{5}" autoComplete="postal-code" /></Field>
+            <Field label="Postitoimipaikka"><input name="city" defaultValue={data.city ?? ""} autoComplete="address-level2" /></Field>
+            <Field label="Sähköposti laskuille"><input name="email" type="email" defaultValue={data.email ?? ""} /></Field>
+            <Field label="Puhelin"><input name="phone" type="tel" defaultValue={data.phone ?? ""} /></Field>
+            <Field label="Tilinumero (IBAN)"><input name="iban" defaultValue={data.iban ?? ""} placeholder="FI00 0000 0000 0000 00" /></Field>
+            <Field label="BIC"><input name="bic" defaultValue={data.bic ?? ""} placeholder="esim. NDEAFIHH" /></Field>
+            <Field label="Maksuehto, päivää"><input name="paymentTermDays" type="number" min={0} max={90} defaultValue={data.paymentTermDays} required /></Field>
+          </div>
+          {isDemoIban(data.iban) && <p className="subheading">{DEMO_IBAN_NOTE}</p>}
+          {error && <p className="form-error">{error}</p>}
+          {saved && <p className="form-success">Tiedot tallennettu.</p>}
+          <div className="modal-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</button></div>
+        </form>
+      )}
     </ModuleFrame>
   );
 }

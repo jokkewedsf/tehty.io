@@ -51,7 +51,9 @@ public class InvoiceController {
                                  LocalDate dueDate, String paymentTerms, Long customerId, String customerName,
                                  String customerType, Long projectId, String projectName, BigDecimal labourNet,
                                  BigDecimal materialNet, BigDecimal subtotal, BigDecimal vat, BigDecimal total,
-                                 BigDecimal householdCredit, String sellerName, String sellerBusinessId) {
+                                 BigDecimal householdCredit, String sellerName, String sellerBusinessId,
+                                 String sellerAddress, String sellerEmail, String sellerPhone, String sellerIban,
+                                 String sellerBic) {
         static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
@@ -62,7 +64,9 @@ public class InvoiceController {
                 invoice.getProject() == null ? null : invoice.getProject().getId(),
                 invoice.getProject() == null ? "" : invoice.getProject().getName(),
                 invoice.getLabourNet(), invoice.getMaterialNet(), invoice.getSubtotal(), invoice.getVat(),
-                invoice.getTotal(), invoice.getHouseholdCredit(), invoice.getSellerName(), invoice.getSellerBusinessId());
+                invoice.getTotal(), invoice.getHouseholdCredit(), invoice.getSellerName(), invoice.getSellerBusinessId(),
+                invoice.getSellerAddress(), invoice.getSellerEmail(), invoice.getSellerPhone(),
+                com.erp.backend.services.FinnishIban.format(invoice.getSellerIban()), invoice.getSellerBic());
         }
 
         private static String displayedStatus(Invoice invoice) {

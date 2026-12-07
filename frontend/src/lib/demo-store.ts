@@ -1,7 +1,8 @@
-import { COMPANY, LABOR_RATE, PAYMENT_TERMS, addDays, householdCredit, money, quoteTotals, todayIso, viitenumero } from "./money";
+import { COMPANY, LABOR_RATE, addDays, householdCredit, money, paymentTermsText, quoteTotals, todayIso, viitenumero } from "./money";
+import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
 import { buildSeed } from "./seed";
-import type { ChecklistItem, Customer, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
+import type { ChecklistItem, Company, Customer, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -54,7 +55,59 @@ function displayInvoice(invoice: Invoice): Invoice {
   return invoice;
 }
 
+function companyOf(db: DemoDb): Company {
+  return db.company ?? COMPANY;
+}
+
+const BUSINESS_ID_WEIGHTS = [7, 9, 10, 5, 8, 4, 2];
+
+function businessIdIsValid(value: string): boolean {
+  if (!/^\d{7}-\d$/.test(value)) return false;
+  const sum = BUSINESS_ID_WEIGHTS.reduce((total, weight, index) => total + weight * Number(value[index]), 0);
+  const remainder = sum % 11;
+  if (remainder === 1) return false;
+  return (remainder === 0 ? 0 : 11 - remainder) === Number(value[8]);
+}
+
+/** Same rules as the backend's CompanyService, so the demo behaves like the real app. */
+function updateCompany(db: DemoDb, record: Record<string, unknown>): Company {
+  const value = (key: string) => (typeof record[key] === "string" ? (record[key] as string).trim() : "");
+  const name = value("name");
+  if (!name) throw new DemoError("Yrityksen nimi puuttuu");
+  const businessId = value("businessId");
+  if (!businessIdIsValid(businessId)) throw new DemoError("Y-tunnus ei ole kelvollinen");
+  const postalCode = value("postalCode");
+  if (postalCode && !/^\d{5}$/.test(postalCode)) throw new DemoError("Postinumerossa on oltava 5 numeroa");
+  const iban = value("iban");
+  if (iban && !ibanIsValid(iban)) throw new DemoError("Tilinumero ei ole kelvollinen suomalainen IBAN");
+  const bic = value("bic").toUpperCase();
+  if (bic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic)) throw new DemoError("BIC-tunnus ei ole kelvollinen");
+  const days = Number(record.paymentTermDays ?? 14);
+  if (!Number.isInteger(days) || days < 0 || days > 90) throw new DemoError("Maksuehdon on oltava 0–90 päivää");
+  const streetAddress = value("streetAddress");
+  const city = value("city");
+  const place = [postalCode, city].filter(Boolean).join(" ");
+  const company: Company = {
+    name,
+    businessId,
+    streetAddress: streetAddress || null,
+    postalCode: postalCode || null,
+    city: city || null,
+    address: [streetAddress, place].filter(Boolean).join(", "),
+    email: value("email") || null,
+    phone: value("phone") || null,
+    iban: iban ? ibanCompact(iban).replace(/(.{4})(?!$)/g, "$1 ") : null,
+    bic: bic || null,
+    paymentTermDays: days,
+    paymentTerms: paymentTermsText(days),
+  };
+  db.company = company;
+  return company;
+}
+
 function buildInvoice(db: DemoDb, project: Project, labourNet: number, materialNet: number): Invoice {
+  const company = companyOf(db);
+  if (!company.iban) throw new DemoError("Lisää yrityksen tilinumero asetuksiin ennen laskutusta", 409);
   const customer = db.customers.find((item) => item.id === project.customerId) ?? null;
   const subtotal = money(labourNet + materialNet);
   const vat = money(subtotal * 0.255);
@@ -68,8 +121,8 @@ function buildInvoice(db: DemoDb, project: Project, labourNet: number, materialN
     reference: viitenumero(number.replace(/\D/g, "")),
     status: "SENT",
     issueDate: todayIso(),
-    dueDate: addDays(todayIso(), 14),
-    paymentTerms: PAYMENT_TERMS,
+    dueDate: addDays(todayIso(), company.paymentTermDays),
+    paymentTerms: company.paymentTerms,
     customerId: customer?.id ?? null,
     customerName: customer?.name ?? project.clientName,
     customerType: customer?.type ?? null,
@@ -81,8 +134,13 @@ function buildInvoice(db: DemoDb, project: Project, labourNet: number, materialN
     vat,
     total,
     householdCredit: credit.estimate,
-    sellerName: COMPANY.name,
-    sellerBusinessId: COMPANY.businessId,
+    sellerName: company.name,
+    sellerBusinessId: company.businessId,
+    sellerAddress: company.address,
+    sellerEmail: company.email,
+    sellerPhone: company.phone,
+    sellerIban: company.iban,
+    sellerBic: company.bic,
   };
 }
 
@@ -94,6 +152,7 @@ function portalView(db: DemoDb, token: string) {
     customerAddress: customer?.address ?? null,
     customerCity: customer?.city ?? null,
     invoices: db.invoices.filter((item) => item.customerId === quote.customerId).map(displayInvoice),
+    seller: companyOf(db),
   };
 }
 
@@ -117,8 +176,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       openProjectCount: open,
       taskCount: db.tasks.length,
       quoteCount: db.quotes.length,
-      companyName: COMPANY.name,
-      businessId: COMPANY.businessId,
+      companyName: companyOf(db).name,
+      businessId: companyOf(db).businessId,
       todayJobCount: db.projects.filter((project) => project.status === "ACTIVE").length,
       unbilledHours: Math.round(unbilled * 10) / 10,
       openQuoteCount: db.quotes.filter((quote) => quote.status === "DRAFT" || quote.status === "SENT").length,
@@ -127,7 +186,11 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   }
 
   if (method === "GET" && path === "/company") {
-    return COMPANY;
+    return companyOf(db);
+  }
+
+  if (method === "PUT" && path === "/admin/company") {
+    return updateCompany(db, record);
   }
 
   if (path === "/customers") {
@@ -209,7 +272,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       totalAmount: totals.totalAmount,
       marginPercent: totals.marginPercent,
       validityDate: addDays(todayIso(), 30),
-      paymentTerms: PAYMENT_TERMS,
+      paymentTerms: companyOf(db).paymentTerms,
       convertedProjectId: null,
       shareToken: null,
       responseName: null,

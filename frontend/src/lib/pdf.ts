@@ -1,7 +1,6 @@
 import { jsPDF } from "jspdf";
 import { code128Modules } from "./code128";
-import { COMPANY } from "./money";
-import { DEMO_IBAN, DEMO_IBAN_NOTE, type InvoiceSheet, type QuoteSheet } from "./payments";
+import { DEMO_IBAN_NOTE, isDemoIban, type InvoiceSheet, type QuoteSheet, type Seller } from "./payments";
 
 function assetPrefix() {
   if (typeof window === "undefined") return "";
@@ -34,7 +33,7 @@ function euro(value: number) {
   return `${value.toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 
-function header(pdf: jsPDF, kicker: string, title: string) {
+function header(pdf: jsPDF, seller: Seller, kicker: string, title: string) {
   pdf.setFillColor(31, 77, 58);
   pdf.rect(0, 0, 210, 28, "F");
   pdf.setTextColor(255, 255, 255);
@@ -43,7 +42,7 @@ function header(pdf: jsPDF, kicker: string, title: string) {
   pdf.text("Kenttä", 16, 12);
   pdf.setFont("Kentta", "normal");
   pdf.setFontSize(9);
-  pdf.text("Nordic Service Oy", 16, 18);
+  pdf.text(seller.name, 16, 18);
   pdf.text(kicker, 194, 12, { align: "right" });
   pdf.setFont("Kentta", "bold");
   pdf.setFontSize(13);
@@ -51,15 +50,15 @@ function header(pdf: jsPDF, kicker: string, title: string) {
   pdf.setTextColor(31, 45, 42);
 }
 
-function party(pdf: jsPDF, y: number) {
+function party(pdf: jsPDF, seller: Seller, y: number) {
   pdf.setFont("Kentta", "bold");
   pdf.setFontSize(11);
-  pdf.text(COMPANY.name, 16, y);
+  pdf.text(seller.name, 16, y);
   pdf.setFont("Kentta", "normal");
   pdf.setFontSize(9);
-  pdf.text(`${COMPANY.address}`, 16, y + 5);
-  pdf.text(`Y-tunnus ${COMPANY.businessId}`, 16, y + 10);
-  pdf.text(`${COMPANY.email} · ${COMPANY.phone}`, 16, y + 15);
+  const lines = [seller.address, `Y-tunnus ${seller.businessId}`, [seller.email, seller.phone].filter(Boolean).join(" · ")]
+    .filter((line) => line && line.trim().length > 0);
+  lines.forEach((line, index) => pdf.text(line, 16, y + 5 * (index + 1)));
 }
 
 function rows(pdf: jsPDF, y: number, lines: { label: string; amount: number }[], vat: number, total: number) {
@@ -100,8 +99,8 @@ function barcode(pdf: jsPDF, y: number, digits: string) {
 
 export async function downloadQuotePdf(sheet: QuoteSheet) {
   const pdf = await document();
-  header(pdf, "Tarjous", sheet.number);
-  party(pdf, 40);
+  header(pdf, sheet.seller, "Tarjous", sheet.number);
+  party(pdf, sheet.seller, 40);
   pdf.setFont("Kentta", "bold");
   pdf.setFontSize(12);
   pdf.text(sheet.customerName, 120, 40);
@@ -120,8 +119,8 @@ export async function downloadQuotePdf(sheet: QuoteSheet) {
 
 export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   const pdf = await document();
-  header(pdf, "Lasku", sheet.number);
-  party(pdf, 40);
+  header(pdf, sheet.seller, "Lasku", sheet.number);
+  party(pdf, sheet.seller, 40);
   pdf.setFont("Kentta", "bold");
   pdf.setFontSize(12);
   pdf.text(sheet.customerName, 120, 40);
@@ -134,10 +133,12 @@ export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   pdf.setFontSize(9);
   pdf.setFont("Kentta", "normal");
   pdf.text(`Viitenumero ${sheet.reference}`, 16, y + 2);
-  pdf.text(`IBAN ${DEMO_IBAN}`, 16, y + 8);
+  const account = [sheet.seller.iban ? `IBAN ${sheet.seller.iban}` : "Tilinumero puuttuu", sheet.seller.bic ? `BIC ${sheet.seller.bic}` : ""]
+    .filter(Boolean).join(" · ");
+  pdf.text(account, 16, y + 8);
   pdf.setFontSize(8);
-  pdf.text(DEMO_IBAN_NOTE, 16, y + 13);
-  barcode(pdf, y + 18, sheet.barcode);
+  if (isDemoIban(sheet.seller.iban)) pdf.text(DEMO_IBAN_NOTE, 16, y + 13);
+  if (sheet.barcode) barcode(pdf, y + 18, sheet.barcode);
   pdf.setFontSize(8);
   const note = pdf.splitTextToSize(sheet.householdNote, 178);
   pdf.text(note, 16, y + 46);
