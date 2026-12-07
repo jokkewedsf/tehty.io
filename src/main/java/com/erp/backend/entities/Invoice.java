@@ -11,7 +11,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "invoices")
+@Table(name = "invoices",
+       uniqueConstraints = @UniqueConstraint(name = "uk_invoice_tenant_number", columnNames = {"tenant_id", "number"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -20,7 +21,7 @@ public class Invoice {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String number;
 
     @Column(nullable = false)
