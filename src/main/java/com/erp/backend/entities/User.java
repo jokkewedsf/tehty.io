@@ -52,6 +52,11 @@ public class User implements UserDetails {
     @Setter
     private Tenant tenant;
 
+    @Column(nullable = false)
+    @Getter
+    @Setter
+    private boolean active = true;
+
     @Override
     public String getPassword() {
         return password;
@@ -84,6 +89,6 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return active;
     }
 }

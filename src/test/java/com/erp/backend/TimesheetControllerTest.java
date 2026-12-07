@@ -7,7 +7,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,7 +23,7 @@ class TimesheetControllerTest {
     @Test
     void shouldCreateTimesheetAndExposeProjectProfitability() throws Exception {
         mockMvc.perform(post("/api/timesheets")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .with(csrf())
                 .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -33,7 +32,7 @@ class TimesheetControllerTest {
             .andExpect(jsonPath("$.totalHours").value(3.5));
 
         mockMvc.perform(get("/api/projects/1/profitability")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.projectId").value(1))

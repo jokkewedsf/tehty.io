@@ -8,7 +8,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,20 +23,20 @@ class ScheduleFlowTest {
     @Test
     void shouldListTechniciansAndPersistASchedule() throws Exception {
         mockMvc.perform(get("/api/technicians")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(4));
 
         mockMvc.perform(get("/api/projects/1")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.technicianId").value(2))
             .andExpect(jsonPath("$.visitStatus").value("SCHEDULED"));
 
         mockMvc.perform(put("/api/projects/2/schedule")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .with(csrf())
                 .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -47,7 +46,7 @@ class ScheduleFlowTest {
             .andExpect(jsonPath("$.scheduledEnd").value("2026-12-08T11:30:00"));
 
         mockMvc.perform(put("/api/projects/2/sheet")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .with(csrf())
                 .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
