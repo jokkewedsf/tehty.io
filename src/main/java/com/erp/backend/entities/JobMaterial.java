@@ -26,6 +26,15 @@ public class JobMaterial {
     @JoinColumn(name = "material_id", nullable = false)
     private Material material;
 
+    /** The project budget line this material is booked to; null until someone books it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "budget_line_id")
+    private ProjectBudgetLine budgetLine;
+
+    /** Purchase price per unit when the material was used, without VAT. */
+    @Column(precision = 19, scale = 2)
+    private BigDecimal unitCost;
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal quantity;
 

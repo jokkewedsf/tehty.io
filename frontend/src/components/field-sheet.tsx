@@ -5,10 +5,11 @@ import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react"
 import { request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
 import { defaultChecklist, elapsedHours, type JobPhoto, type Technician } from "@/lib/schedule";
-import type { ChecklistItem, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, ChecklistItem, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { useSave } from "@/lib/use-save";
 import { StateMessage, StatusBadge } from "./ui";
+import { BudgetLineSelect, readBudgetLine } from "./cost-panel";
 
 const TIMER_KEY = "kentta-timer";
 const FLOW = [
@@ -92,6 +93,12 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
   const catalog = useData<Material[]>("/materials");
   const timesheets = useData<Timesheet[]>(`/timesheets/project/${projectId}`);
   const workTypes = useData<WorkType[]>("/worktypes");
+  const budgetLines = useData<BudgetLineOption[]>(`/projects/${projectId}/budget-lines`);
+  const labourLines = (budgetLines.data ?? []).filter((line) => line.costType === "LABOUR");
+  const otherLines = (budgetLines.data ?? []).filter((line) => line.costType !== "LABOUR");
+  // Hours from the timer go to the first labour line unless the worker picks another.
+  const [labourLine, setLabourLine] = useState<number | null | undefined>(undefined);
+  const hoursLine = labourLine === undefined ? (labourLines[0]?.id ?? null) : labourLine;
   const save = useSave(async () => {
     await Promise.all([projectQuery.reload(), materials.reload(), timesheets.reload()]);
     onChanged();
@@ -159,6 +166,7 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
       endTime: logged.endTime,
       breakMinutes: 0,
       description: "Työmaakirjaus",
+      budgetLineId: hoursLine,
     });
   });
 
@@ -192,6 +200,7 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
             endTime: logged.endTime,
             breakMinutes: 0,
             description: "Työmaakirjaus",
+            budgetLineId: hoursLine,
           });
         }
       }
@@ -238,23 +247,32 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
           <section className="panel">
             <h2>Työaika</h2>
             <p className="timer-readout">{running ? formatElapsed(now - new Date(timer!.startedAt).getTime()) : "00:00"}</p>
+            {labourLines.length > 0 && (
+              <label className="sheet-field">Kirjaa riville
+                <select value={hoursLine ?? ""} onChange={(event) => setLabourLine(event.target.value ? Number(event.target.value) : null)}>
+                  <option value="">Ei kohdistettu</option>
+                  {labourLines.map((line) => <option key={line.id} value={line.id}>{line.code} {line.name}</option>)}
+                </select>
+              </label>
+            )}
             {running ? <button className="tap" type="button" onClick={() => void stopTimer()}><Square size={18} /> Lopeta ja kirjaa tunnit</button> : <button className="tap" type="button" onClick={startTimer}><Timer size={18} /> Aloita kello</button>}
-            {(timesheets.data ?? []).map((entry) => <div className="kv" key={entry.id}><span>{entry.workDate} · {entry.description || "Tunnit"}</span><b>{entry.totalHours} h</b></div>)}
+            {(timesheets.data ?? []).map((entry) => <div className="kv" key={entry.id}><span>{entry.workDate} · {entry.description || "Tunnit"}{entry.budgetLineCode ? ` · ${entry.budgetLineCode}` : ""}</span><b>{entry.totalHours} h</b></div>)}
           </section>
           <section className="panel">
             <h2>Materiaalit</h2>
-            {(materials.data ?? []).map((line) => <div className="kv" key={line.id}><span>{line.name} × {line.quantity}</span><b>{formatEuro(line.quantity * line.unitPrice)}</b></div>)}
+            {(materials.data ?? []).map((line) => <div className="kv" key={line.id}><span>{line.name} × {line.quantity}{line.budgetLineCode ? ` · ${line.budgetLineCode}` : ""}</span><b>{formatEuro(line.quantity * line.unitPrice)}</b></div>)}
             <form className="inline-form" onSubmit={(event) => {
               event.preventDefault();
               const form = event.currentTarget;
               const data = new FormData(form);
               void save.run(async () => {
-                await request("POST", `/projects/${projectId}/materials`, { materialId: Number(data.get("materialId")), quantity: Number(data.get("quantity") || 1) });
+                await request("POST", `/projects/${projectId}/materials`, { materialId: Number(data.get("materialId")), quantity: Number(data.get("quantity") || 1), budgetLineId: readBudgetLine(data) });
                 form.reset();
               });
             }}>
               <label>Tuote<select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label>Määrä<input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></label>
+              {otherLines.length > 0 && <label>Budjettirivi<BudgetLineSelect lines={otherLines} defaultValue={otherLines[0].id} /></label>}
               <button className="tap" type="submit">Lisää työlle</button>
             </form>
           </section>

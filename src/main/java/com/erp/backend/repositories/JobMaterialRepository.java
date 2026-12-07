@@ -10,4 +10,10 @@ import java.util.List;
 public interface JobMaterialRepository extends JpaRepository<JobMaterial, Long> {
     @Query("SELECT j FROM JobMaterial j WHERE j.project.id = :projectId AND j.tenant.id = :tenantId")
     List<JobMaterial> findByProjectAndTenant(@Param("projectId") Long projectId, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT m FROM JobMaterial m WHERE m.id = :id AND m.tenant.id = :tenantId")
+    java.util.Optional<JobMaterial> findByIdAndTenantId(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT COUNT(m) FROM JobMaterial m WHERE m.budgetLine.id = :lineId")
+    long countByBudgetLine(@Param("lineId") Long lineId);
 }

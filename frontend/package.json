@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test src/lib/payments.test.ts src/lib/schedule.test.ts"
+    "test": "tsx --test src/lib/payments.test.ts src/lib/schedule.test.ts src/lib/budget.test.ts"
   },
   "dependencies": {
     "jspdf": "^2.5.2",

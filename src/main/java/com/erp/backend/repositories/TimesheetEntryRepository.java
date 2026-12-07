@@ -27,4 +27,7 @@ public interface TimesheetEntryRepository extends JpaRepository<TimesheetEntry, 
 
     @Query("SELECT t FROM TimesheetEntry t WHERE t.tenant.id = :tenantId")
     List<TimesheetEntry> findByTenantId(@Param("tenantId") Long tenantId);
+
+    @Query("SELECT COUNT(t) FROM TimesheetEntry t WHERE t.budgetLine.id = :lineId")
+    long countByBudgetLine(@Param("lineId") Long lineId);
 }

@@ -96,11 +96,11 @@ export function KenttaApp() {
             {section === "Koti" && <Overview onOpen={setSection} userName={session.name} />}
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && <Quotes search={search} />}
-            {section === "Työt" && <Jobs search={search} focusId={focusJob} />}
+            {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={session.role === "ADMIN"} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} />}
             {section === "Tehtävät" && <Tasks search={search} />}
-            {section === "Tunnit" && <Jobs search={search} />}
+            {section === "Tunnit" && <Jobs search={search} isAdmin={session.role === "ADMIN"} />}
             {section === "Materiaalit" && <Materials search={search} />}
             {section === "Laskut" && <Invoices search={search} />}
             {section === "Raportit" && <Reports />}

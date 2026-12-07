@@ -2,7 +2,7 @@ import { COMPANY, LABOR_RATE, addDays, householdCredit, money, paymentTermsText,
 import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
 import { buildSeed } from "./seed";
-import type { ChecklistItem, Company, Customer, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
+import type { BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -53,6 +53,83 @@ function displayInvoice(invoice: Invoice): Invoice {
   if (invoice.status === "PAID" || invoice.status === "DRAFT") return invoice;
   if (invoice.dueDate < todayIso()) return { ...invoice, status: "OVERDUE" };
   return invoice;
+}
+
+const COST_TYPES: CostType[] = ["LABOUR", "MATERIAL", "SUBCONTRACT", "EQUIPMENT", "OTHER"];
+
+function budgetLinesOf(db: DemoDb, projectId: number): BudgetLine[] {
+  return (db.budgetLines ?? []).filter((line) => line.projectId === projectId)
+    .sort((a, b) => a.code.localeCompare(b.code) || a.id - b.id);
+}
+
+/** Same rules as the backend's ProjectBudgetService. */
+function lineOrNull(db: DemoDb, projectId: number, value: unknown): BudgetLine | null {
+  if (value === null || value === undefined || value === "") return null;
+  const line = (db.budgetLines ?? []).find((item) => item.id === Number(value));
+  if (!line) throw new DemoError("Budjettiriviä ei löydy tältä työltä");
+  if (line.projectId !== projectId) throw new DemoError("Budjettirivi kuuluu toiseen työhön");
+  return line;
+}
+
+function applyBudgetLine(line: BudgetLine, record: Record<string, unknown>) {
+  const code = typeof record.code === "string" ? record.code.trim() : "";
+  const name = typeof record.name === "string" ? record.name.trim() : "";
+  const costType = record.costType as CostType;
+  const amount = Number(record.budgetAmount);
+  if (!code) throw new DemoError("Koodi puuttuu");
+  if (code.length > 20) throw new DemoError("Koodi saa olla enintään 20 merkkiä");
+  if (!name) throw new DemoError("Nimi puuttuu");
+  if (!COST_TYPES.includes(costType)) throw new DemoError("Valitse kustannuslaji");
+  if (!Number.isFinite(amount) || amount < 0) throw new DemoError("Budjetin on oltava 0 € tai enemmän");
+  const hours = record.budgetHours === null || record.budgetHours === undefined || record.budgetHours === "" ? null : Number(record.budgetHours);
+  if (hours !== null && hours < 0) throw new DemoError("Tuntibudjetti ei voi olla negatiivinen");
+  line.code = code;
+  line.name = name;
+  line.costType = costType;
+  line.budgetAmount = money(amount);
+  line.budgetHours = costType === "LABOUR" ? hours : null;
+}
+
+export function costReport(db: DemoDb, projectId: number): CostReport {
+  const lines = budgetLinesOf(db, projectId);
+  const actual = new Map<number | null, { cost: number; hours: number }>();
+  const bucket = (id: number | null | undefined) => {
+    const key = id ?? null;
+    if (!actual.has(key)) actual.set(key, { cost: 0, hours: 0 });
+    return actual.get(key)!;
+  };
+  for (const entry of db.timesheets.filter((item) => item.projectId === projectId)) {
+    const rate = db.workTypes.find((type) => type.id === entry.workTypeId)?.costRate ?? 0;
+    const target = bucket(entry.budgetLineId);
+    target.hours += entry.totalHours;
+    target.cost += entry.totalHours * rate;
+  }
+  for (const line of db.jobMaterials.filter((item) => item.projectId === projectId)) {
+    const unitCost = line.unitCost ?? db.materials.find((item) => item.id === line.materialId)?.purchasePrice ?? 0;
+    bucket(line.budgetLineId).cost += line.quantity * unitCost;
+  }
+  const percent = (used: number, budget: number) => (budget === 0 ? null : Math.round((used * 100) / budget));
+  const rows = lines.map((line) => {
+    const used = bucket(line.id);
+    return {
+      id: line.id, code: line.code, name: line.name, costType: line.costType,
+      budget: money(line.budgetAmount), budgetHours: line.budgetHours,
+      actual: money(used.cost), actualHours: money(used.hours),
+      remaining: money(line.budgetAmount - used.cost), usedPercent: percent(used.cost, line.budgetAmount),
+    };
+  });
+  const unbooked = bucket(null);
+  const budgetTotal = lines.reduce((sum, line) => sum + line.budgetAmount, 0);
+  const actualTotal = rows.reduce((sum, row) => sum + row.actual, 0) + unbooked.cost;
+  const invoicedNet = db.invoices.filter((invoice) => invoice.projectId === projectId && invoice.status !== "DRAFT")
+    .reduce((sum, invoice) => sum + invoice.subtotal, 0);
+  return {
+    projectId, lines: rows,
+    unbookedActual: money(unbooked.cost), unbookedHours: money(unbooked.hours),
+    budgetTotal: money(budgetTotal), actualTotal: money(actualTotal), remainingTotal: money(budgetTotal - actualTotal),
+    usedPercent: percent(actualTotal, budgetTotal),
+    invoicedNet: money(invoicedNet), marginToDate: money(invoicedNet - actualTotal),
+  };
 }
 
 function companyOf(db: DemoDb): Company {
@@ -354,6 +431,54 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     }
   }
 
+  const budgetList = path.match(/^\/projects\/(\d+)\/budget-lines$/);
+  if (budgetList) {
+    const projectId = Number(budgetList[1]);
+    must(db.projects.find((item) => item.id === projectId), "Työtä ei löydy");
+    if (method === "GET") return budgetLinesOf(db, projectId).map(({ id, code, name, costType }) => ({ id, code, name, costType }));
+    if (method === "POST") {
+      const line: BudgetLine = { id: nextId(db), projectId, code: "", name: "", costType: "OTHER", budgetAmount: 0, budgetHours: null };
+      applyBudgetLine(line, record);
+      db.budgetLines = [...(db.budgetLines ?? []), line];
+      return line;
+    }
+  }
+
+  const budgetLine = path.match(/^\/projects\/(\d+)\/budget-lines\/(\d+)$/);
+  if (budgetLine) {
+    const line = lineOrNull(db, Number(budgetLine[1]), budgetLine[2]);
+    if (!line) throw new DemoError("Budjettiriviä ei löydy tältä työltä");
+    if (method === "PUT") {
+      applyBudgetLine(line, record);
+      return line;
+    }
+    if (method === "DELETE") {
+      const used = db.timesheets.some((item) => item.budgetLineId === line.id) || db.jobMaterials.some((item) => item.budgetLineId === line.id);
+      if (used) throw new DemoError("Riville on kirjattu kustannuksia. Siirrä ne ensin toiselle riville.", 409);
+      db.budgetLines = (db.budgetLines ?? []).filter((item) => item.id !== line.id);
+      return undefined;
+    }
+  }
+
+  const report = path.match(/^\/projects\/(\d+)\/cost-report$/);
+  if (report && method === "GET") {
+    const projectId = Number(report[1]);
+    must(db.projects.find((item) => item.id === projectId), "Työtä ei löydy");
+    return costReport(db, projectId);
+  }
+
+  const rebook = path.match(/^\/projects\/(\d+)\/(timesheets|materials)\/(\d+)\/budget-line$/);
+  if (rebook && method === "PUT") {
+    const projectId = Number(rebook[1]);
+    const line = lineOrNull(db, projectId, record.budgetLineId);
+    const list: { id: number; projectId: number; budgetLineId?: number | null; budgetLineCode?: string | null }[] =
+      rebook[2] === "timesheets" ? db.timesheets : db.jobMaterials;
+    const target = must(list.find((item) => item.id === Number(rebook[3]) && item.projectId === projectId), "Kirjausta ei löydy");
+    target.budgetLineId = line?.id ?? null;
+    target.budgetLineCode = line?.code ?? null;
+    return undefined;
+  }
+
   const projectMaterials = path.match(/^\/projects\/(\d+)\/materials$/);
   if (projectMaterials) {
     const projectId = Number(projectMaterials[1]);
@@ -361,6 +486,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     if (method === "GET") return db.jobMaterials.filter((item) => item.projectId === projectId);
     if (method === "POST") {
       const material = must(db.materials.find((item) => item.id === Number(record.materialId)), "Materiaalia ei löydy");
+      const budget = lineOrNull(db, projectId, record.budgetLineId);
       const line: JobMaterial = {
         id: nextId(db),
         projectId,
@@ -369,6 +495,9 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
         sku: material.sku,
         quantity: number(record.quantity) || 1,
         unitPrice: material.salesPrice,
+        unitCost: material.purchasePrice,
+        budgetLineId: budget?.id ?? null,
+        budgetLineCode: budget?.code ?? null,
       };
       db.jobMaterials.unshift(line);
       material.stockQuantity = money(material.stockQuantity - line.quantity);
@@ -557,6 +686,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     const breakMinutes = number(record.breakMinutes);
     const total = hoursBetween(start, end, breakMinutes);
     if (total <= 0) throw new DemoError("Lopetusajan pitää olla aloituksen jälkeen");
+    const budget = lineOrNull(db, Number(record.projectId), record.budgetLineId);
     const entry: Timesheet = {
       id: nextId(db),
       projectId: Number(record.projectId),
@@ -568,6 +698,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       totalHours: total,
       status: "SUBMITTED",
       description: optional(record.description),
+      budgetLineId: budget?.id ?? null,
+      budgetLineCode: budget?.code ?? null,
     };
     db.timesheets.unshift(entry);
     return entry;

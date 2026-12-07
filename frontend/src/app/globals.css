@@ -247,3 +247,26 @@ td span { color: var(--muted); font-size: 12px; }
   .day-page { padding-bottom: 24px; }
   .visit-actions, .status-flow, .photo-actions { grid-template-columns: 1fr; }
 }
+
+/* Cost tracking */
+.cost-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.cost-summary div { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.cost-summary span { color: var(--muted); font-size: 12px; }
+.cost-summary b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.cost-table td { font-variant-numeric: tabular-nums; vertical-align: middle; }
+.cost-table td span { display: block; color: var(--muted); font-size: 12px; }
+.cost-table .row-actions { white-space: nowrap; text-align: right; }
+.cost-table .row-actions .ghost-button { padding: 4px 8px; font-size: 12px; }
+.cost-table tr.unbooked td { color: var(--muted); font-style: italic; }
+.cost-panel .over, .cost-table td.over { color: var(--bad); }
+.cost-used { display: inline-flex; align-items: center; gap: 8px; min-width: 120px; }
+.cost-used .track { width: 72px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.cost-used .track i { display: block; height: 100%; background: var(--accent); }
+.cost-used .track i.near { background: var(--warn); }
+.cost-used .track i.over { background: var(--bad); }
+.cost-used em { font-style: normal; font-size: 12px; color: var(--muted); }
+.booked-row { align-items: center; gap: 8px; }
+.booked-row span { flex: 1; }
+.rebook-select { height: 30px; max-width: 180px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 12px; }
+.sheet-field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.sheet-field select { height: 44px; border: 1px solid var(--line); border-radius: 4px; padding: 0 10px; background: var(--surface); }
