@@ -144,6 +144,8 @@ function PurchaseDetail({ invoice, projects, saving, error, onRun, onEdit }: {
       budgetLineId: line ? Number(line) : null,
       amount: Number(form.get("amount") || 0),
       description: String(form.get("description") || ""),
+      billable: form.get("billable") === "on",
+      markupPercent: Number(form.get("markupPercent") || 0),
     };
     void onRun(async () => { await request("POST", `/purchase-invoices/${invoice.id}/allocations`, body); });
   };
@@ -165,10 +167,28 @@ function PurchaseDetail({ invoice, projects, saving, error, onRun, onEdit }: {
       {invoice.allocations.length === 0 && <p className="subheading">Ei vielä kohdistettu töille.</p>}
       {invoice.allocations.map((allocation) => (
         <div className="kv booked-row" key={allocation.id}>
-          <span>{allocation.projectCode} {allocation.projectName}{allocation.budgetLineCode ? ` · ${allocation.budgetLineCode} ${allocation.budgetLineName}` : " · ei budjettiriviä"}{allocation.description ? ` · ${allocation.description}` : ""}</span>
+          <span>
+            {allocation.projectCode} {allocation.projectName}{allocation.budgetLineCode ? ` · ${allocation.budgetLineCode} ${allocation.budgetLineName}` : " · ei budjettiriviä"}{allocation.description ? ` · ${allocation.description}` : ""}
+            <em className="billing-note">
+              {allocation.billedOnInvoice
+                ? `Laskutettu asiakkaalta ${allocation.billedOnInvoice}`
+                : allocation.billable ? `Laskutetaan asiakkaalta${allocation.markupPercent ? ` +${allocation.markupPercent} %` : ""}` : "Ei laskuteta asiakkaalta"}
+              {!allocation.billedOnInvoice && (
+                <button type="button" className="link-button" disabled={saving}
+                  onClick={() => void onRun(async () => {
+                    await request("PATCH", `/purchase-invoices/${invoice.id}/allocations/${allocation.id}`, {
+                      billable: !allocation.billable,
+                      markupPercent: allocation.markupPercent ?? 0,
+                    });
+                  })}>{allocation.billable ? "Älä laskuta" : "Laskuta asiakkaalta"}</button>
+              )}
+            </em>
+          </span>
           <b>{formatEuro(allocation.amount)}</b>
+{!allocation.billedOnInvoice && (
           <button className="ghost-button small-button" type="button" disabled={saving} aria-label="Poista kohdistus"
             onClick={() => void onRun(async () => { await request("DELETE", `/purchase-invoices/${invoice.id}/allocations/${allocation.id}`); })}>Poista</button>
+          )}
         </div>
       ))}
       <div className="kv"><span>Kohdistamatta</span><b>{formatEuro(invoice.unallocatedAmount)}</b></div>
@@ -188,6 +208,8 @@ function PurchaseDetail({ invoice, projects, saving, error, onRun, onEdit }: {
           </Field>
           <Field label="Summa €, alv 0"><input name="amount" type="number" min="0.01" step="0.01" max={invoice.unallocatedAmount} defaultValue={invoice.unallocatedAmount} required /></Field>
           <Field label="Selite"><input name="description" placeholder="Valinnainen" /></Field>
+          <label className="check-label"><input type="checkbox" name="billable" /> Laskutetaan asiakkaalta</label>
+          <Field label="Kate laskutettaessa %"><input name="markupPercent" type="number" min="0" max="500" step="0.5" defaultValue="0" /></Field>
           <button className="primary-button" type="submit" disabled={saving || !project}>Kohdista</button>
         </form>
       )}

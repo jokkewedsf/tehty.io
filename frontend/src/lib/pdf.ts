@@ -65,10 +65,13 @@ function rows(pdf: jsPDF, y: number, lines: { label: string; amount: number }[],
   pdf.setDrawColor(225, 231, 228);
   lines.forEach((line) => {
     pdf.setFont("Kentta", "normal");
-    pdf.text(line.label, 16, y);
+    // Long descriptions wrap within the text column so they never run into the amount.
+    const label: string[] = pdf.splitTextToSize(line.label, 140);
+    pdf.text(label, 16, y);
     pdf.text(euro(line.amount), 194, y, { align: "right" });
-    pdf.line(16, y + 2, 194, y + 2);
-    y += 8;
+    const height = (label.length - 1) * 4.5;
+    pdf.line(16, y + height + 2, 194, y + height + 2);
+    y += 8 + height;
   });
   pdf.text("ALV 25,5 %", 16, y);
   pdf.text(euro(vat), 194, y, { align: "right" });

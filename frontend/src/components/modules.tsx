@@ -5,7 +5,7 @@ import { ArrowUpRight, Plus } from "lucide-react";
 import { request } from "@/lib/api";
 import { portalHref } from "@/lib/portal-link";
 import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
-import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
+import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
 import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
@@ -14,6 +14,7 @@ import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
 import { QuoteEditor } from "./quote-editor";
+import { BillingPanel } from "./billing-panel";
 import { WorkTypesPanel } from "./work-types-panel";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
@@ -352,8 +353,8 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
         <div className="kv"><span>Toteutuneet tunnit</span><b>{(timesheets.data ?? []).reduce((sum, entry) => sum + entry.totalHours, 0)} h</b></div>
         {isAdmin && <div className="kv"><span>Työmyynti</span><b>{formatEuro(profit.data?.laborRevenue)}</b></div>}
         {save.error && <p className="form-error">{save.error}</p>}
-        {isAdmin && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/projects/${project.id}/invoices`); })}>Luo lasku työstä</button>}
       </section>
+      {isAdmin && <BillingPanel projectId={project.id} version={costVersion} onChanged={() => { void save.run(async () => undefined); }} />}
       {isAdmin && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
       <div className="split">
         <section className="panel">
@@ -548,7 +549,19 @@ export function Invoices({ search }: { search: string }) {
               {isDemoIban(seller?.iban) && <p className="subheading">{DEMO_IBAN_NOTE}</p>}
               <div className="kv"><span>Myyjä</span><b>{selected.sellerName}</b></div>
               <div className="kv"><span>Y-tunnus</span><b>{selected.sellerBusinessId}</b></div>
-              <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
+              {selected.lines && selected.lines.length > 0 ? (
+                <div className="invoice-lines">
+                  {selected.lines.map((line, index) => {
+                    const row = lineRow(line);
+                    return <div className="kv" key={index}><span>{row.label}</span><b>{formatEuro(row.amount)}</b></div>;
+                  })}
+                  <div className="kv"><span>ALV {VAT_LABEL}</span><b>{formatEuro(selected.vat)}</b></div>
+                  <div className="kv"><span>Yhteensä</span><b>{formatEuro(selected.total)}</b></div>
+                  {selected.householdCredit > 0 && <p className="subheading credit-note">Kotitalousvähennysarvio {formatEuro(selected.householdCredit)} työn osuudesta ({formatEuro(selected.labourNet)} veroton).</p>}
+                </div>
+              ) : (
+                <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
+              )}
               <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => seller && void downloadInvoicePdf(invoiceSheet(selected, seller))}>Lataa PDF</button>{selected.status !== "PAID" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
               {save.error && <p className="form-error">{save.error}</p>}
             </>

@@ -1,5 +1,5 @@
 import { COMPANY, householdCredit, money, viitenumero } from "./money";
-import type { Company, Invoice } from "./types";
+import type { Company, Invoice, InvoiceLine } from "./types";
 
 /** Obviously fake Finnish IBAN that still passes the ISO 13616 checksum. */
 export const DEMO_IBAN = "FI06 0000 0000 0000 00";
@@ -93,6 +93,15 @@ export function virtuaaliviivakoodi(input: { iban: string; amount: number; refer
 
 export type MoneyRow = { label: string; amount: number };
 
+/** An invoice line as one printed row: "Työ: Asennustyö · 4 h × 58,50 €". */
+export function lineRow(line: InvoiceLine): MoneyRow {
+  const quantity = Number(line.quantity);
+  const detail = quantity === 1 && (line.unit === "erä" || !line.unit)
+    ? ""
+    : ` · ${quantity.toLocaleString("fi-FI")} ${line.unit ?? ""} × ${Number(line.unitPrice).toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  return { label: `${line.description}${detail}`, amount: money(Number(line.amount)) };
+}
+
 export type QuoteSheet = {
   seller: Seller;
   number: string;
@@ -175,6 +184,7 @@ export function invoiceSheet(input: {
   materialNet: number;
   vat: number;
   total: number;
+  lines?: InvoiceLine[];
 }, seller: Seller = DEMO_SELLER): InvoiceSheet {
   const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
   const normalizedReference = input.reference.replace(/\D/g, "") || viitenumero(input.number);
@@ -188,10 +198,12 @@ export function invoiceSheet(input: {
     dueDate: input.dueDate,
     paymentTerms: input.paymentTerms,
     reference: normalizedReference,
-    rows: [
-      { label: "Työ, veroton", amount: money(input.labourNet) },
-      { label: "Materiaalit, veroton", amount: money(input.materialNet) },
-    ],
+    rows: input.lines && input.lines.length > 0
+      ? input.lines.map(lineRow)
+      : [
+        { label: "Työ, veroton", amount: money(input.labourNet) },
+        { label: "Materiaalit, veroton", amount: money(input.materialNet) },
+      ],
     vat: money(input.vat),
     total: money(input.total),
     householdNote: credit.applies

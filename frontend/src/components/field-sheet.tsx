@@ -5,7 +5,7 @@ import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react"
 import { request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
 import { defaultChecklist, elapsedHours, type JobPhoto, type Technician } from "@/lib/schedule";
-import type { BudgetLineOption, ChecklistItem, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, ChecklistItem, ExtraWork, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { useSave } from "@/lib/use-save";
 import { StateMessage, StatusBadge } from "./ui";
@@ -94,6 +94,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
   const timesheets = useData<Timesheet[]>(`/timesheets/project/${projectId}`);
   const workTypes = useData<WorkType[]>("/worktypes");
   const budgetLines = useData<BudgetLineOption[]>(`/projects/${projectId}/budget-lines`);
+  const extraWorks = useData<ExtraWork[]>(`/projects/${projectId}/extra-works`);
   const labourLines = (budgetLines.data ?? []).filter((line) => line.costType === "LABOUR");
   const otherLines = (budgetLines.data ?? []).filter((line) => line.costType !== "LABOUR");
   // Hours from the timer go to the first labour line unless the worker picks another.
@@ -282,6 +283,27 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               <label>Määrä<input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></label>
               {otherLines.length > 0 && <label>Budjettirivi<BudgetLineSelect lines={otherLines} defaultValue={otherLines[0].id} /></label>}
               <button className="tap" type="submit">Lisää työlle</button>
+            </form>
+          </section>
+          <section className="panel">
+            <h2>Lisätyöt</h2>
+            <p className="subheading">Kirjaa työ, jota ei ollut sovittu. Toimisto hinnoittelee sen ja pyytää asiakkaan hyväksynnän.</p>
+            {(extraWorks.data ?? []).map((work) => (
+              <div className="kv" key={work.id}><span>{work.title}{work.description ? ` · ${work.description}` : ""}</span><b>{work.status === "APPROVED" ? "Hyväksytty" : work.status === "REJECTED" ? "Hylätty" : "Odottaa"}</b></div>
+            ))}
+            <form className="inline-form" onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              void save.run(async () => {
+                await request("POST", `/projects/${projectId}/extra-works`, { title: data.get("title"), description: data.get("description") });
+                form.reset();
+                await extraWorks.reload();
+              });
+            }}>
+              <label>Mitä tehtiin<input name="title" required placeholder="esim. Lattiakaivon vaihto" /></label>
+              <label>Lisätiedot<input name="description" placeholder="Miksi, kenen pyynnöstä" /></label>
+              <button className="tap" type="submit">Kirjaa lisätyö</button>
             </form>
           </section>
           <section className="panel">
