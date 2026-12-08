@@ -2,7 +2,7 @@ import { COMPANY, LABOR_RATE, addDays, householdCredit, money, paymentTermsText,
 import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
 import { buildSeed } from "./seed";
-import type { BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
+import type { BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -90,6 +90,87 @@ function applyBudgetLine(line: BudgetLine, record: Record<string, unknown>) {
   line.budgetHours = costType === "LABOUR" ? hours : null;
 }
 
+/** Fills in the derived fields of a stored purchase invoice, as the backend's summary does. */
+function purchaseView(db: DemoDb, invoice: PurchaseInvoice): PurchaseInvoice {
+  const allocations: PurchaseAllocation[] = invoice.allocations.map((allocation) => {
+    const project = db.projects.find((item) => item.id === allocation.projectId);
+    const line = (db.budgetLines ?? []).find((item) => item.id === allocation.budgetLineId);
+    return {
+      ...allocation,
+      projectCode: project?.code ?? "",
+      projectName: project?.name ?? "",
+      budgetLineCode: line?.code ?? null,
+      budgetLineName: line?.name ?? null,
+    };
+  });
+  const allocated = money(allocations.reduce((sum, item) => sum + item.amount, 0));
+  const unallocated = money(invoice.netAmount - allocated);
+  return {
+    ...invoice,
+    total: money(invoice.netAmount + invoice.vatAmount),
+    allocations,
+    allocatedAmount: allocated,
+    unallocatedAmount: unallocated,
+    status: allocated === 0 ? "OPEN" : unallocated === 0 ? "ALLOCATED" : "PARTIAL",
+  };
+}
+
+function demoBusinessIdIsValid(value: string): boolean {
+  return businessIdIsValid(value);
+}
+
+/** Same rules as the backend's PurchaseInvoiceService. */
+function applyPurchase(db: DemoDb, invoice: PurchaseInvoice, record: Record<string, unknown>) {
+  const value = (key: string) => (typeof record[key] === "string" ? (record[key] as string).trim() : "");
+  const supplier = value("supplierName");
+  if (!supplier) throw new DemoError("Toimittaja puuttuu");
+  const businessId = value("supplierBusinessId");
+  if (businessId && !demoBusinessIdIsValid(businessId)) throw new DemoError("Toimittajan Y-tunnus ei ole kelvollinen");
+  const number = value("invoiceNumber");
+  if (!number) throw new DemoError("Laskun numero puuttuu");
+  const invoiceDate = value("invoiceDate");
+  if (!invoiceDate) throw new DemoError("Laskun päivä puuttuu");
+  const dueDate = value("dueDate") || null;
+  if (dueDate && dueDate < invoiceDate) throw new DemoError("Eräpäivä ei voi olla ennen laskun päivää");
+  const net = Number(record.netAmount);
+  if (!Number.isFinite(net) || net <= 0) throw new DemoError("Veroton summa on oltava yli 0 €");
+  const vat = record.vatAmount === undefined || record.vatAmount === null || record.vatAmount === "" ? 0 : Number(record.vatAmount);
+  if (!Number.isFinite(vat) || vat < 0) throw new DemoError("ALV ei voi olla negatiivinen");
+  const reverseCharge = record.reverseCharge === true;
+  if (reverseCharge && vat !== 0) throw new DemoError("Käännetyn verovelvollisuuden laskulla ei ole arvonlisäveroa");
+  const key = businessId || supplier.toLowerCase();
+  const duplicate = (db.purchaseInvoices ?? []).find((item) => item.id !== invoice.id && item.invoiceNumber === number
+    && (item.supplierBusinessId || item.supplierName.trim().toLowerCase()) === key);
+  if (duplicate) throw new DemoError(`Toimittajan lasku ${number} on jo kirjattu`, 409);
+  Object.assign(invoice, {
+    supplierName: supplier,
+    supplierBusinessId: businessId || null,
+    invoiceNumber: number,
+    invoiceDate,
+    dueDate,
+    netAmount: money(net),
+    vatAmount: money(vat),
+    reverseCharge,
+    description: value("description") || null,
+  });
+}
+
+function purchaseLines(db: DemoDb, projectId: number): ProjectPurchase[] {
+  return (db.purchaseInvoices ?? []).flatMap((invoice) => invoice.allocations
+    .filter((allocation) => allocation.projectId === projectId)
+    .map((allocation) => ({
+      id: allocation.id,
+      purchaseInvoiceId: invoice.id,
+      supplierName: invoice.supplierName,
+      invoiceNumber: invoice.invoiceNumber,
+      invoiceDate: invoice.invoiceDate,
+      budgetLineCode: (db.budgetLines ?? []).find((line) => line.id === allocation.budgetLineId)?.code ?? null,
+      amount: allocation.amount,
+      description: allocation.description,
+    })))
+    .sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
+}
+
 export function costReport(db: DemoDb, projectId: number): CostReport {
   const lines = budgetLinesOf(db, projectId);
   const actual = new Map<number | null, { cost: number; hours: number }>();
@@ -107,6 +188,11 @@ export function costReport(db: DemoDb, projectId: number): CostReport {
   for (const line of db.jobMaterials.filter((item) => item.projectId === projectId)) {
     const unitCost = line.unitCost ?? db.materials.find((item) => item.id === line.materialId)?.purchasePrice ?? 0;
     bucket(line.budgetLineId).cost += line.quantity * unitCost;
+  }
+  for (const invoice of db.purchaseInvoices ?? []) {
+    for (const allocation of invoice.allocations.filter((item) => item.projectId === projectId)) {
+      bucket(allocation.budgetLineId).cost += allocation.amount;
+    }
   }
   const percent = (used: number, budget: number) => (budget === 0 ? null : Math.round((used * 100) / budget));
   const rows = lines.map((line) => {
@@ -453,7 +539,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       return line;
     }
     if (method === "DELETE") {
-      const used = db.timesheets.some((item) => item.budgetLineId === line.id) || db.jobMaterials.some((item) => item.budgetLineId === line.id);
+      const used = db.timesheets.some((item) => item.budgetLineId === line.id) || db.jobMaterials.some((item) => item.budgetLineId === line.id)
+        || (db.purchaseInvoices ?? []).some((invoice) => invoice.allocations.some((item) => item.budgetLineId === line.id));
       if (used) throw new DemoError("Riville on kirjattu kustannuksia. Siirrä ne ensin toiselle riville.", 409);
       db.budgetLines = (db.budgetLines ?? []).filter((item) => item.id !== line.id);
       return undefined;
@@ -465,6 +552,72 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     const projectId = Number(report[1]);
     must(db.projects.find((item) => item.id === projectId), "Työtä ei löydy");
     return costReport(db, projectId);
+  }
+
+  const projectPurchases = path.match(/^\/projects\/(\d+)\/purchases$/);
+  if (projectPurchases && method === "GET") {
+    const projectId = Number(projectPurchases[1]);
+    must(db.projects.find((item) => item.id === projectId), "Työtä ei löydy");
+    return purchaseLines(db, projectId);
+  }
+
+  if (path === "/purchase-invoices") {
+    if (method === "GET") {
+      return [...(db.purchaseInvoices ?? [])]
+        .sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate) || b.id - a.id)
+        .map((invoice) => purchaseView(db, invoice));
+    }
+    if (method === "POST") {
+      const invoice = { id: nextId(db), allocations: [] } as unknown as PurchaseInvoice;
+      applyPurchase(db, invoice, record);
+      db.purchaseInvoices = [...(db.purchaseInvoices ?? []), invoice];
+      return purchaseView(db, invoice);
+    }
+  }
+
+  const purchase = path.match(/^\/purchase-invoices\/(\d+)(?:\/allocations(?:\/(\d+))?)?$/);
+  if (purchase) {
+    const invoice = must((db.purchaseInvoices ?? []).find((item) => item.id === Number(purchase[1])), "Ostolaskua ei löydy");
+    const onAllocations = path.includes("/allocations");
+    if (!onAllocations && method === "GET") return purchaseView(db, invoice);
+    if (!onAllocations && method === "PUT") {
+      const before = { ...invoice };
+      applyPurchase(db, invoice, record);
+      const allocated = invoice.allocations.reduce((sum, item) => sum + item.amount, 0);
+      if (allocated > invoice.netAmount) {
+        Object.assign(invoice, before);
+        throw new DemoError(`Laskulle on kohdistettu ${allocated.toFixed(2).replace(".", ",")} €. Poista kohdistuksia ennen kuin pienennät summaa.`);
+      }
+      return purchaseView(db, invoice);
+    }
+    if (!onAllocations && method === "DELETE") {
+      db.purchaseInvoices = (db.purchaseInvoices ?? []).filter((item) => item.id !== invoice.id);
+      return undefined;
+    }
+    if (onAllocations && !purchase[2] && method === "POST") {
+      const projectId = Number(record.projectId);
+      if (!record.projectId) throw new DemoError("Valitse työ");
+      must(db.projects.find((item) => item.id === projectId), "Työtä ei löydy");
+      const line = lineOrNull(db, projectId, record.budgetLineId);
+      const amount = Number(record.amount);
+      if (!Number.isFinite(amount) || amount <= 0) throw new DemoError("Kohdistettavan summan on oltava yli 0 €");
+      const remaining = money(invoice.netAmount - invoice.allocations.reduce((sum, item) => sum + item.amount, 0));
+      if (money(amount) > remaining) {
+        throw new DemoError(`Kohdistus ylittää laskun summan. Kohdistamatta on ${remaining.toFixed(2).replace(".", ",")} €.`);
+      }
+      invoice.allocations.push({
+        id: nextId(db), projectId, budgetLineId: line?.id ?? null, amount: money(amount),
+        description: typeof record.description === "string" && record.description.trim() ? record.description.trim() : null,
+        projectCode: "", projectName: "", budgetLineCode: null, budgetLineName: null,
+      });
+      return purchaseView(db, invoice);
+    }
+    if (onAllocations && purchase[2] && method === "DELETE") {
+      const before = invoice.allocations.length;
+      invoice.allocations = invoice.allocations.filter((item) => item.id !== Number(purchase[2]));
+      if (invoice.allocations.length === before) throw new DemoError("Kohdistusta ei löydy");
+      return purchaseView(db, invoice);
+    }
   }
 
   const rebook = path.match(/^\/projects\/(\d+)\/(timesheets|materials)\/(\d+)\/budget-line$/);

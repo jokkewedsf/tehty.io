@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import { Plus } from "lucide-react";
 import { request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
-import type { BudgetLineOption, CostReport, CostReportLine, CostType } from "@/lib/types";
+import type { BudgetLineOption, CostReport, CostReportLine, CostType, ProjectPurchase } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage } from "./ui";
 
@@ -19,6 +19,7 @@ export const COST_TYPE_LABEL: Record<CostType, string> = {
 /** The project's cost budget by Talo80 code against booked hours and materials. Admins only. */
 export function CostPanel({ projectId, version, onChanged }: { projectId: number; version: number; onChanged: () => void }) {
   const report = useData<CostReport>(`/projects/${projectId}/cost-report?v=${version}`);
+  const purchases = useData<ProjectPurchase[]>(`/projects/${projectId}/purchases?v=${version}`);
   const [editing, setEditing] = useState<CostReportLine | "new" | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -113,7 +114,18 @@ export function CostPanel({ projectId, version, onChanged }: { projectId: number
               </table>
             </div>
           )}
-          <p className="subheading">Työ hinnoitellaan työlajin kustannushinnalla ja materiaalit ostohinnalla käyttöhetkellä. Summat ilman arvonlisäveroa.</p>
+          {(purchases.data ?? []).length > 0 && (
+            <div className="cost-purchases">
+              <h3 className="purchase-subhead">Ostolaskuista kohdistettu</h3>
+              {(purchases.data ?? []).map((purchase) => (
+                <div className="kv" key={purchase.id}>
+                  <span>{purchase.invoiceDate} · {purchase.supplierName} {purchase.invoiceNumber}{purchase.budgetLineCode ? ` · ${purchase.budgetLineCode}` : " · kohdistamatta riville"}{purchase.description ? ` · ${purchase.description}` : ""}</span>
+                  <b>{formatEuro(purchase.amount)}</b>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="subheading">Työ hinnoitellaan työlajin kustannushinnalla, materiaalit ostohinnalla käyttöhetkellä ja ostolaskut verottomana. Summat ilman arvonlisäveroa.</p>
         </>
       )}
       {error && !editing && <p className="form-error">{error}</p>}

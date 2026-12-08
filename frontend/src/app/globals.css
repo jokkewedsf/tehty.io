@@ -270,3 +270,11 @@ td span { color: var(--muted); font-size: 12px; }
 .rebook-select { height: 30px; max-width: 180px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 12px; }
 .sheet-field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
 .sheet-field select { height: 44px; border: 1px solid var(--line); border-radius: 4px; padding: 0 10px; background: var(--surface); }
+
+/* Purchase invoices */
+.purchase-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--warn-soft); color: var(--warn); }
+.purchase-status.partial { background: var(--warn-soft); color: var(--warn); }
+.purchase-status.allocated { background: var(--accent-soft); color: var(--accent); }
+.purchase-subhead { margin: 16px 0 4px; font-size: 14px; }
+.small-button { padding: 4px 8px; font-size: 12px; }
+.cost-purchases { margin-top: 12px; }

@@ -1,11 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
+import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
 import { currentSession, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
+import { PurchasesView } from "./purchases-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Reports, Schedule, Settings as SettingsView, Tasks } from "./modules";
 
 const NAV = [
@@ -45,7 +46,12 @@ export function KenttaApp() {
 
   const company = session.company ?? "Nordic Service Oy";
   const canManageUsers = session.mode === "api" && session.role === "ADMIN";
-  const nav = canManageUsers ? [...NAV, { id: "Käyttäjät", icon: UserCog }] : NAV;
+  const isAdmin = session.role === "ADMIN";
+  // Purchase invoices go right after sales invoices in the menu.
+  const withPurchases = isAdmin
+    ? NAV.flatMap((item) => item.id === "Laskut" ? [item, { id: "Ostolaskut", icon: ReceiptText }] : [item])
+    : NAV;
+  const nav = canManageUsers ? [...withPurchases, { id: "Käyttäjät", icon: UserCog }] : withPurchases;
 
   const refreshDemo = () => {
     resetDemoData();
@@ -103,6 +109,7 @@ export function KenttaApp() {
             {section === "Tunnit" && <Jobs search={search} isAdmin={session.role === "ADMIN"} />}
             {section === "Materiaalit" && <Materials search={search} />}
             {section === "Laskut" && <Invoices search={search} />}
+            {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && <Reports />}
             {section === "Asetukset" && <SettingsView canEdit={session.role === "ADMIN"} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}

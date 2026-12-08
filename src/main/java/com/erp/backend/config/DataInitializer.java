@@ -50,6 +50,9 @@ public class DataInitializer implements CommandLineRunner {
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.repositories.ProjectBudgetLineRepository budgetLineRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.repositories.PurchaseInvoiceRepository purchaseInvoiceRepository;
+
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
@@ -295,8 +298,21 @@ public class DataInitializer implements CommandLineRunner {
     private com.erp.backend.entities.ProjectBudgetLine seedBudget(Tenant tenant, Project project) {
         com.erp.backend.entities.ProjectBudgetLine labour = budgetLine(tenant, project, "1610", "Vedeneristystyö",
             com.erp.backend.enums.CostType.LABOUR, "900.00", "20");
-        budgetLineRepository.save(budgetLine(tenant, project, "1620", "Vedeneristysmateriaalit",
-            com.erp.backend.enums.CostType.MATERIAL, "400.00", null));
+        com.erp.backend.entities.ProjectBudgetLine materials = budgetLineRepository.save(budgetLine(tenant, project, "1620",
+            "Vedeneristysmateriaalit", com.erp.backend.enums.CostType.MATERIAL, "400.00", null));
+        // One supplier invoice already booked to the job, one still waiting to be split.
+        com.erp.backend.entities.PurchaseInvoice primer = purchaseInvoice(tenant, "Rakennustarvike Oy", "RT-88412",
+            "142.40", "36.31", false, 6, "Pohjuste ja saumanauha");
+        com.erp.backend.entities.PurchaseAllocation booked = new com.erp.backend.entities.PurchaseAllocation();
+        booked.setTenant(tenant);
+        booked.setPurchaseInvoice(primer);
+        booked.setProject(project);
+        booked.setBudgetLine(materials);
+        booked.setAmount(new BigDecimal("142.40"));
+        primer.getAllocations().add(booked);
+        purchaseInvoiceRepository.save(primer);
+        purchaseInvoiceRepository.save(purchaseInvoice(tenant, "Pinnoitus Laine Oy", "PL-2026-118",
+            "480.00", "0.00", true, 2, "Terassin pinnoitus, aliurakka"));
         budgetLineRepository.save(budgetLine(tenant, project, "1690", "Työmaan yleiskulut",
             com.erp.backend.enums.CostType.OTHER, "120.00", null));
         return budgetLineRepository.save(labour);
@@ -314,6 +330,23 @@ public class DataInitializer implements CommandLineRunner {
         line.setBudgetHours(hours == null ? null : new BigDecimal(hours));
         line.setCreatedAt(java.time.LocalDateTime.now());
         return line;
+    }
+
+    private com.erp.backend.entities.PurchaseInvoice purchaseInvoice(Tenant tenant, String supplier, String number, String net,
+                                                                     String vat, boolean reverseCharge, int daysAgo, String description) {
+        com.erp.backend.entities.PurchaseInvoice invoice = new com.erp.backend.entities.PurchaseInvoice();
+        invoice.setTenant(tenant);
+        invoice.setSupplierName(supplier);
+        invoice.setSupplierKey(supplier.toLowerCase(java.util.Locale.ROOT));
+        invoice.setInvoiceNumber(number);
+        invoice.setInvoiceDate(LocalDate.now().minusDays(daysAgo));
+        invoice.setDueDate(LocalDate.now().minusDays(daysAgo).plusDays(14));
+        invoice.setNetAmount(new BigDecimal(net));
+        invoice.setVatAmount(new BigDecimal(vat));
+        invoice.setReverseCharge(reverseCharge);
+        invoice.setDescription(description);
+        invoice.setCreatedAt(java.time.LocalDateTime.now());
+        return invoice;
     }
 
     private Invoice seedInvoice(Tenant tenant, Project project, Customer customer, BigDecimal labour, BigDecimal material, InvoiceStatus status, String number) {

@@ -11,6 +11,8 @@ import com.erp.backend.repositories.InvoiceRepository;
 import com.erp.backend.repositories.JobMaterialRepository;
 import com.erp.backend.repositories.ProjectBudgetLineRepository;
 import com.erp.backend.repositories.ProjectRepository;
+import com.erp.backend.repositories.PurchaseAllocationRepository;
+import com.erp.backend.entities.PurchaseAllocation;
 import com.erp.backend.repositories.TimesheetEntryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,17 +39,20 @@ public class ProjectBudgetService {
     private final TimesheetEntryRepository timesheetRepository;
     private final JobMaterialRepository jobMaterialRepository;
     private final InvoiceRepository invoiceRepository;
+    private final PurchaseAllocationRepository purchaseRepository;
 
     public ProjectBudgetService(ProjectBudgetLineRepository lineRepository,
                                 ProjectRepository projectRepository,
                                 TimesheetEntryRepository timesheetRepository,
                                 JobMaterialRepository jobMaterialRepository,
-                                InvoiceRepository invoiceRepository) {
+                                InvoiceRepository invoiceRepository,
+                                PurchaseAllocationRepository purchaseRepository) {
         this.lineRepository = lineRepository;
         this.projectRepository = projectRepository;
         this.timesheetRepository = timesheetRepository;
         this.jobMaterialRepository = jobMaterialRepository;
         this.invoiceRepository = invoiceRepository;
+        this.purchaseRepository = purchaseRepository;
     }
 
     @Transactional(readOnly = true)
@@ -77,7 +82,8 @@ public class ProjectBudgetService {
     @Transactional
     public void delete(Long tenantId, Long projectId, Long lineId) {
         ProjectBudgetLine line = requireLine(tenantId, projectId, lineId);
-        if (timesheetRepository.countByBudgetLine(lineId) > 0 || jobMaterialRepository.countByBudgetLine(lineId) > 0) {
+        if (timesheetRepository.countByBudgetLine(lineId) > 0 || jobMaterialRepository.countByBudgetLine(lineId) > 0
+            || purchaseRepository.countByBudgetLine(lineId) > 0) {
             throw new IllegalStateException("Riville on kirjattu kustannuksia. Siirrä ne ensin toiselle riville.");
         }
         lineRepository.delete(line);
@@ -108,6 +114,20 @@ public class ProjectBudgetService {
         return requireLine(tenantId, projectId, lineId);
     }
 
+    /** Supplier invoice amounts booked to the project, newest first. */
+    @Transactional(readOnly = true)
+    public List<PurchaseLine> purchases(Long tenantId, Long projectId) {
+        requireProject(tenantId, projectId);
+        return purchaseRepository.findByProject(projectId, tenantId).stream()
+            .map(allocation -> new PurchaseLine(allocation.getId(), allocation.getPurchaseInvoice().getId(),
+                allocation.getPurchaseInvoice().getSupplierName(), allocation.getPurchaseInvoice().getInvoiceNumber(),
+                allocation.getPurchaseInvoice().getInvoiceDate(),
+                allocation.getBudgetLine() == null ? null : allocation.getBudgetLine().getCode(),
+                allocation.getAmount(), allocation.getDescription()))
+            .sorted(java.util.Comparator.comparing(PurchaseLine::invoiceDate).reversed())
+            .toList();
+    }
+
     @Transactional(readOnly = true)
     public CostReport report(Long tenantId, Long projectId) {
         requireProject(tenantId, projectId);
@@ -128,6 +148,11 @@ public class ProjectBudgetService {
             BigDecimal unitCost = material.getUnitCost() != null ? material.getUnitCost()
                 : orZero(material.getMaterial().getPurchasePrice());
             target.material = target.material.add(orZero(material.getQuantity()).multiply(unitCost));
+        }
+
+        for (PurchaseAllocation purchase : purchaseRepository.findByProject(projectId, tenantId)) {
+            Actual target = purchase.getBudgetLine() == null ? unbooked : actuals.get(purchase.getBudgetLine().getId());
+            target.purchases = target.purchases.add(purchase.getAmount());
         }
 
         List<LineReport> rows = new ArrayList<>();
@@ -201,10 +226,15 @@ public class ProjectBudgetService {
         BigDecimal hours = BigDecimal.ZERO;
         BigDecimal labour = BigDecimal.ZERO;
         BigDecimal material = BigDecimal.ZERO;
+        BigDecimal purchases = BigDecimal.ZERO;
 
         BigDecimal total() {
-            return labour.add(material);
+            return labour.add(material).add(purchases);
         }
+    }
+
+    public record PurchaseLine(Long id, Long purchaseInvoiceId, String supplierName, String invoiceNumber,
+                               java.time.LocalDate invoiceDate, String budgetLineCode, BigDecimal amount, String description) {
     }
 
     public record LineRequest(String code, String name, CostType costType, BigDecimal budgetAmount, BigDecimal budgetHours) {

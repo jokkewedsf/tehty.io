@@ -164,6 +164,49 @@ export type CostReportLine = {
   usedPercent: number | null;
 };
 
+export type PurchaseAllocation = {
+  id: number;
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  budgetLineId: number | null;
+  budgetLineCode: string | null;
+  budgetLineName: string | null;
+  amount: number;
+  description: string | null;
+};
+
+/** A supplier's invoice (ostolasku). Amounts are euros; netAmount and allocations are without VAT. */
+export type PurchaseInvoice = {
+  id: number;
+  supplierName: string;
+  supplierBusinessId: string | null;
+  invoiceNumber: string;
+  invoiceDate: string;
+  dueDate: string | null;
+  netAmount: number;
+  vatAmount: number;
+  total: number;
+  reverseCharge: boolean;
+  description: string | null;
+  allocatedAmount: number;
+  unallocatedAmount: number;
+  status: "OPEN" | "PARTIAL" | "ALLOCATED";
+  allocations: PurchaseAllocation[];
+};
+
+/** A purchase invoice amount booked to one project, as its cost panel lists it. */
+export type ProjectPurchase = {
+  id: number;
+  purchaseInvoiceId: number;
+  supplierName: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  budgetLineCode: string | null;
+  amount: number;
+  description: string | null;
+};
+
 export type CostReport = {
   projectId: number;
   lines: CostReportLine[];
@@ -265,6 +308,7 @@ export type DemoDb = {
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
   budgetLines?: BudgetLine[];
+  purchaseInvoices?: PurchaseInvoice[];
   /** Company details edited in demo mode; the seed company when absent. */
   company?: Company;
 };

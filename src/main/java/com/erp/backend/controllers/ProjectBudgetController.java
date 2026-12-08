@@ -58,6 +58,12 @@ public class ProjectBudgetController {
         return budgetService.report(tenantId(), projectId);
     }
 
+    @GetMapping("/purchases")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<ProjectBudgetService.PurchaseLine> purchases(@PathVariable Long projectId) {
+        return budgetService.purchases(tenantId(), projectId);
+    }
+
     @PutMapping("/timesheets/{entryId}/budget-line")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> bookTimesheet(@PathVariable Long projectId, @PathVariable Long entryId,

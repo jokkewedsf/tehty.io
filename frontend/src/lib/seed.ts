@@ -1,6 +1,6 @@
 import { COMPANY, addDays, householdCredit, money, quoteTotals, todayIso, viitenumero } from "./money";
 import { addDaysIso, blankVisit, formatStamp } from "./schedule";
-import type { DemoDb, Invoice, Project, Quote } from "./types";
+import type { DemoDb, Invoice, Project, PurchaseInvoice, Quote } from "./types";
 
 function quoteRow(id: number, quoteNumber: string, title: string, status: string, customerId: number, customerName: string, customerType: string, totals: ReturnType<typeof quoteTotals>, validityDate: string, convertedProjectId: number | null, shareToken: string | null = null): Quote {
   return {
@@ -27,7 +27,7 @@ function quoteRow(id: number, quoteNumber: string, title: string, status: string
   };
 }
 
-const DEMO_VERSION = 7;
+const DEMO_VERSION = 8;
 
 function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusinessId" | "householdCredit" | "subtotal" | "vat" | "total"> & { subtotal?: number; vat?: number; total?: number }): Invoice {
   const subtotal = money(partial.labourNet + partial.materialNet);
@@ -66,6 +66,17 @@ function project(id: number, code: string, name: string, clientName: string, cus
     scheduledStart,
     scheduledEnd,
     visitStatus,
+  };
+}
+
+/** A stored demo purchase invoice; the store fills in the derived fields when it is read. */
+function purchase(id: number, supplierName: string, invoiceNumber: string, invoiceDate: string, netAmount: number, vatAmount: number,
+                  reverseCharge: boolean, description: string, allocations: { id: number; projectId: number; budgetLineId: number | null; amount: number }[]): PurchaseInvoice {
+  return {
+    id, supplierName, supplierBusinessId: null, invoiceNumber, invoiceDate, dueDate: addDays(invoiceDate, 14),
+    netAmount, vatAmount, total: money(netAmount + vatAmount), reverseCharge, description,
+    allocatedAmount: 0, unallocatedAmount: 0, status: "OPEN",
+    allocations: allocations.map((item) => ({ ...item, description: null, projectCode: "", projectName: "", budgetLineCode: null, budgetLineName: null })),
   };
 }
 
@@ -131,6 +142,11 @@ export function buildSeed(): DemoDb {
       { id: 101, projectId: 3, code: "1610", name: "Vedeneristystyö", costType: "LABOUR", budgetAmount: 900, budgetHours: 20 },
       { id: 102, projectId: 3, code: "1620", name: "Vedeneristysmateriaalit", costType: "MATERIAL", budgetAmount: 400, budgetHours: null },
       { id: 103, projectId: 3, code: "1690", name: "Työmaan yleiskulut", costType: "OTHER", budgetAmount: 120, budgetHours: null },
+    ],
+    purchaseInvoices: [
+      purchase(111, "Rakennustarvike Oy", "RT-88412", addDays(today, -6), 142.4, 36.31, false, "Pohjuste ja saumanauha",
+        [{ id: 112, projectId: 3, budgetLineId: 102, amount: 142.4 }]),
+      purchase(113, "Pinnoitus Laine Oy", "PL-2026-118", addDays(today, -2), 480, 0, true, "Terassin pinnoitus, aliurakka", []),
     ],
     invoices: [
       invoice({ id: 1, number: "L-1048", status: "SENT", issueDate: addDays(today, -3), dueDate: addDays(today, 11), paymentTerms: COMPANY.paymentTerms, customerId: 1, customerName: "Kallio & Co.", customerType: "COMPANY", projectId: 1, projectName: "Ilmalämpöpumpun asennus", labourNet: 4200, materialNet: 1860 }),
