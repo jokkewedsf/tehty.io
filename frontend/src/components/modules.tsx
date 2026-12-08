@@ -8,10 +8,12 @@ import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Product, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
+import { QuoteEditor } from "./quote-editor";
+import { WorkTypesPanel } from "./work-types-panel";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
 
@@ -196,7 +198,6 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
 
 export function Quotes({ search }: { search: string }) {
   const query = useData<Quote[]>("/quotes");
-  const products = useData<Product[]>("/products");
   const company = useData<Company>("/company");
   const rows = (query.data ?? []).filter((item) => `${item.quoteNumber} ${item.title} ${item.customerName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const [selected, setSelected] = useState<Quote | null>(null);
@@ -266,22 +267,7 @@ export function Quotes({ search }: { search: string }) {
         </aside>
       </div>
       {creating && (
-        <Editor title="Laske tarjous" kicker="Uusi tarjous" onClose={() => setCreating(false)} saving={save.saving} error={save.error} submitLabel="Laske tarjous" onSubmit={(event) => {
-          const form = readForm(event);
-          const params = new URLSearchParams({ clientName: String(form.get("clientName") || ""), projectDescription: String(form.get("description") || ""), productCode: String(form.get("productCode") || "A-100"), quantity: String(form.get("quantity") || "1"), laborHours: String(form.get("laborHours") || "0"), targetMarginPercent: String(form.get("margin") || "0") });
-          void save.run(async () => {
-            const created = await request<Quote>("POST", `/quotes/calculate?${params.toString()}`);
-            setCreating(false);
-            setSelected(created);
-          });
-        }}>
-          <Field label="Asiakas"><input name="clientName" required placeholder="Kallio & Co." /></Field>
-          <Field label="Työn kuvaus"><input name="description" required placeholder="Ilmalämpöpumpun asennus" /></Field>
-          <Field label="Tuote"><select name="productCode">{(products.data ?? []).map((product) => <option key={product.code} value={product.code}>{product.name}</option>)}</select></Field>
-          <Field label="Määrä"><input name="quantity" type="number" min="1" defaultValue="1" required /></Field>
-          <Field label="Työtunnit"><input name="laborHours" type="number" min="0" step="0.5" defaultValue="4" required /></Field>
-          <Field label="Kate %"><input name="margin" type="number" min="0" defaultValue="20" required /></Field>
-        </Editor>
+        <QuoteEditor onClose={() => setCreating(false)} onCreated={(created) => { setCreating(false); setSelected(created); void query.reload(); }} />
       )}
     </ModuleFrame>
   );
@@ -483,7 +469,7 @@ export function Materials({ search }: { search: string }) {
         <Editor title={draft ? "Muokkaa materiaalia" : "Uusi materiaali"} kicker="Varasto" onClose={() => setEditing(null)} saving={save.saving} error={save.error} submitLabel="Tallenna" onSubmit={(event) => {
           const form = readForm(event);
           void save.run(async () => {
-            const body = { name: form.get("name"), sku: form.get("sku"), category: form.get("category"), salesPrice: Number(form.get("salesPrice") || 0), purchasePrice: Number(form.get("salesPrice") || 0) * 0.65, stockQuantity: Number(form.get("stockQuantity") || 0), reorderPoint: Number(form.get("reorderPoint") || 0), vat: 25.5 };
+            const body = { name: form.get("name"), sku: form.get("sku"), category: form.get("category"), salesPrice: Number(form.get("salesPrice") || 0), purchasePrice: Number(form.get("purchasePrice") || 0), stockQuantity: Number(form.get("stockQuantity") || 0), reorderPoint: Number(form.get("reorderPoint") || 0), vat: 25.5 };
             await request(draft ? "PUT" : "POST", draft ? `/materials/${draft.id}` : "/materials", body);
             setEditing(null);
           });
@@ -491,6 +477,7 @@ export function Materials({ search }: { search: string }) {
           <Field label="Nimi"><input name="name" required defaultValue={draft?.name ?? ""} /></Field>
           <Field label="Tuotekoodi"><input name="sku" required defaultValue={draft?.sku ?? ""} /></Field>
           <Field label="Kategoria"><input name="category" defaultValue={draft?.category ?? ""} /></Field>
+          <Field label="Ostohinta veroton €"><input name="purchasePrice" type="number" min="0" step="0.01" required defaultValue={draft?.purchasePrice ?? ""} /></Field>
           <Field label="Myyntihinta veroton €"><input name="salesPrice" type="number" min="0" step="0.01" required defaultValue={draft?.salesPrice ?? ""} /></Field>
           <Field label="Varasto"><input name="stockQuantity" type="number" min="0" step="0.1" defaultValue={draft?.stockQuantity ?? 0} /></Field>
           <Field label="Hälytysraja"><input name="reorderPoint" type="number" min="0" step="0.1" defaultValue={draft?.reorderPoint ?? 0} /></Field>
@@ -644,6 +631,7 @@ export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (co
           <div className="modal-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</button></div>
         </form>
       )}
+      {data && <WorkTypesPanel canEdit={canEdit} />}
     </ModuleFrame>
   );
 }

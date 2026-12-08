@@ -1,12 +1,9 @@
 package com.erp.backend.controllers;
 
 import com.erp.backend.config.CompanyId;
-import com.erp.backend.config.CurrentTenant;
-import com.erp.backend.entities.Product;
 import com.erp.backend.entities.Quote;
 import com.erp.backend.entities.Project;
 import com.erp.backend.enums.QuoteStatus;
-import com.erp.backend.repositories.ProductRepository;
 import com.erp.backend.repositories.QuoteRepository;
 import com.erp.backend.services.PortalService;
 import com.erp.backend.services.QuoteCalculationService;
@@ -28,30 +25,16 @@ public class QuoteController {
     private final QuoteCalculationService quoteCalculationService;
     private final QuoteRepository quoteRepository;
     private final QuoteProjectService quoteProjectService;
-    private final CurrentTenant currentTenant;
-    private final ProductRepository productRepository;
     private final PortalService portalService;
 
     public QuoteController(QuoteCalculationService quoteCalculationService,
                           QuoteRepository quoteRepository,
                           QuoteProjectService quoteProjectService,
-                          CurrentTenant currentTenant,
-                          ProductRepository productRepository,
                           PortalService portalService) {
         this.quoteCalculationService = quoteCalculationService;
         this.quoteRepository = quoteRepository;
         this.quoteProjectService = quoteProjectService;
-        this.currentTenant = currentTenant;
-        this.productRepository = productRepository;
         this.portalService = portalService;
-    }
-
-    @GetMapping("/products")
-    @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<List<ProductOption>> listProducts(@CompanyId Long tenantId) {
-        return ResponseEntity.ok(productRepository.findByTenantId(tenantId).stream()
-            .map(ProductOption::from)
-            .collect(Collectors.toList()));
     }
 
     @GetMapping("/quotes")
@@ -63,24 +46,10 @@ public class QuoteController {
     }
 
     @PostMapping("/quotes/calculate")
-    @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<QuoteSummary> calculateQuote(@RequestParam(required = false) Long tenantId,
-                                               @RequestParam String clientName,
-                                               @RequestParam String projectDescription,
-                                               @RequestParam String productCode,
-                                               @RequestParam int quantity,
-                                               @RequestParam int laborHours,
-                                               @RequestParam(defaultValue = "20") BigDecimal targetMarginPercent) {
-        Long resolvedTenant = currentTenant.requireId(tenantId == null ? null : String.valueOf(tenantId));
-        return ResponseEntity.ok(QuoteSummary.from(quoteCalculationService.createQuote(
-            resolvedTenant,
-            clientName,
-            projectDescription,
-            productCode,
-            quantity,
-            laborHours,
-            targetMarginPercent
-        )));
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<QuoteSummary> calculateQuote(@CompanyId Long tenantId,
+                                                       @RequestBody QuoteCalculationService.QuoteRequest request) {
+        return ResponseEntity.ok(QuoteSummary.from(quoteCalculationService.createQuote(tenantId, request)));
     }
 
     @PostMapping("/quotes/{quoteId}/accept")
@@ -124,12 +93,6 @@ public class QuoteController {
             request == null ? null : request.name()
         );
         return ResponseEntity.ok(ProjectSummary.from(project));
-    }
-
-    public record ProductOption(String code, String name, BigDecimal unitPrice) {
-        static ProductOption from(Product product) {
-            return new ProductOption(product.getCode(), product.getName(), product.getUnitPrice());
-        }
     }
 
     public record ConvertQuoteRequest(String name) { }

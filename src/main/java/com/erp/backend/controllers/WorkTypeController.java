@@ -30,6 +30,7 @@ public class WorkTypeController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<WorkTypeSummary> createWorkType(@CompanyId Long tenantId,
                                                          @RequestBody CreateWorkTypeRequest request) {
         WorkType workType = workTypeService.createWorkType(
@@ -42,6 +43,14 @@ public class WorkTypeController {
             request.description()
         );
         return ResponseEntity.ok(WorkTypeSummary.from(workType));
+    }
+
+    @PutMapping("/{workTypeId}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public WorkTypeSummary updateWorkType(@CompanyId Long tenantId, @PathVariable Long workTypeId,
+                                          @RequestBody CreateWorkTypeRequest request) {
+        return WorkTypeSummary.from(workTypeService.updateWorkType(tenantId, workTypeId, request.name(),
+            request.hourlyRate(), request.costRate(), request.billable(), request.description()));
     }
 
     public record CreateWorkTypeRequest(String name,

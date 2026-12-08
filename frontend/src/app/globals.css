@@ -278,3 +278,16 @@ td span { color: var(--muted); font-size: 12px; }
 .purchase-subhead { margin: 16px 0 4px; font-size: 14px; }
 .small-button { padding: 4px 8px; font-size: 12px; }
 .cost-purchases { margin-top: 12px; }
+
+/* Quote editor */
+.quote-lines { display: grid; gap: 6px; margin-top: 8px; }
+.quote-lines-label { color: var(--muted); font-size: 12px; }
+.quote-line { display: grid; grid-template-columns: 1fr 80px 36px; gap: 6px; align-items: center; }
+.quote-line select, .quote-line input { height: 40px; border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; background: var(--surface); }
+.quote-preview { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* Work types */
+.work-type-rows { display: grid; gap: 6px; margin-top: 8px; }
+.work-type-row { display: grid; grid-template-columns: minmax(140px, 2fr) 1fr 1fr auto; gap: 8px; align-items: center; }
+.work-type-row input { height: 36px; border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; background: var(--surface); min-width: 0; }
+.work-type-head span { color: var(--muted); font-size: 12px; }

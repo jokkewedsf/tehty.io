@@ -36,16 +36,19 @@ public class AccountService {
     private final UserRepository userRepository;
     private final UserInviteRepository inviteRepository;
     private final PasswordEncoder passwordEncoder;
+    private final WorkTypeService workTypeService;
     private final Clock clock;
 
     public AccountService(TenantRepository tenantRepository,
                           UserRepository userRepository,
                           UserInviteRepository inviteRepository,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder,
+                          WorkTypeService workTypeService) {
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
         this.inviteRepository = inviteRepository;
         this.passwordEncoder = passwordEncoder;
+        this.workTypeService = workTypeService;
         this.clock = Clock.systemUTC();
     }
 
@@ -68,6 +71,7 @@ public class AccountService {
         tenant.setBusinessId(businessId.trim());
         tenant.setSubdomain(uniqueSubdomain(companyName));
         tenantRepository.save(tenant);
+        workTypeService.createDefaults(tenant.getId());
 
         return userRepository.save(newUser(tenant, required(request.firstName(), "Etunimi puuttuu"),
             required(request.lastName(), "Sukunimi puuttuu"), email, request.password(), Role.ADMIN));

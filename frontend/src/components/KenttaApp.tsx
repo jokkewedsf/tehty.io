@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
-import { currentSession, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
+import { currentSession, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
@@ -139,6 +139,11 @@ function Logo() {
 
 function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
+  // Demo credentials are shown only when there is no server (the portfolio demo).
+  const [demo, setDemo] = useState<boolean | null>(null);
+  useEffect(() => {
+    void isDemoMode().then(setDemo);
+  }, []);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -177,14 +182,14 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
           {mode === "login" ? (
             <>
               <p>Työmaat, tunnit, kustannukset ja laskut yhdessä.</p>
-              <form className="login-form" onSubmit={(event) => void submit(event)}>
-                <label>Sähköposti<input name="email" type="email" autoComplete="username" defaultValue="admin@demo.local" required /></label>
-                <label>Salasana<input name="password" type="password" autoComplete="current-password" defaultValue="admin123" required /></label>
+              <form className="login-form" key={String(demo)} onSubmit={(event) => void submit(event)}>
+                <label>Sähköposti<input name="email" type="email" autoComplete="username" defaultValue={demo ? "admin@demo.local" : ""} required /></label>
+                <label>Salasana<input name="password" type="password" autoComplete="current-password" defaultValue={demo ? "admin123" : ""} required /></label>
                 {error && <p className="form-error">{error}</p>}
                 <button className="primary-button" type="submit" disabled={loading}>{loading ? "Kirjaudutaan…" : "Kirjaudu sisään"}</button>
               </form>
-              <small className="demo-note">Demo: admin@demo.local / admin123</small>
-              <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>
+              {demo && <small className="demo-note">Demo: admin@demo.local / admin123. Tiedot tallentuvat vain selaimeesi.</small>}
+              {demo === false && <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>}
             </>
           ) : (
             <>

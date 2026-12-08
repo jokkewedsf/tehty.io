@@ -24,7 +24,7 @@ class WorkTypeControllerTest {
         mockMvc.perform(post("/api/worktypes")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Asennustyö\",\"hourlyRate\":\"58.50\",\"billable\":true}"))
+                .content("{\"name\":\"Asennustyö\",\"hourlyRate\":\"58.50\",\"costRate\":\"36.00\",\"billable\":true}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Asennustyö"));
 

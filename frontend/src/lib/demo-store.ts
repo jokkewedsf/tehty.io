@@ -319,14 +319,14 @@ function portalView(db: DemoDb, token: string) {
   };
 }
 
-export function demoRequest(method: string, path: string, body?: unknown, query?: URLSearchParams): unknown {
+export function demoRequest(method: string, path: string, body?: unknown): unknown {
   const db = read();
-  const result = route(db, method.toUpperCase(), path.split("?")[0], body ?? {}, query ?? new URLSearchParams());
+  const result = route(db, method.toUpperCase(), path.split("?")[0], body ?? {});
   write(db);
   return result;
 }
 
-function route(db: DemoDb, method: string, path: string, body: unknown, query: URLSearchParams): unknown {
+function route(db: DemoDb, method: string, path: string, body: unknown): unknown {
   const record = (body ?? {}) as Record<string, unknown>;
 
   if (method === "GET" && path === "/dashboard") {
@@ -409,21 +409,48 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   }
 
   if (path === "/quotes/calculate" && method === "POST") {
-    const product = must(db.products.find((item) => item.code === query.get("productCode")), "Tuotetta ei löydy");
-    const quantity = Number(query.get("quantity") || 1);
-    const hours = Number(query.get("laborHours") || 0);
-    const margin = Number(query.get("targetMarginPercent") || 0);
-    const totals = quoteTotals(hours * LABOR_RATE, product.unitPrice * quantity, margin);
-    const clientName = text(query.get("clientName"), "Asiakas");
-    let customer = db.customers.find((item) => item.name.toLowerCase() === clientName.toLowerCase());
-    if (!customer) {
-      customer = { id: nextId(db), name: clientName, type: "COMPANY", status: "ACTIVE", email: null, phone: null, city: null, address: null, businessId: null };
-      db.customers.unshift(customer);
+    // Same rules as the backend's QuoteCalculationService.
+    const title = text(record.title, "");
+    if (!title) throw new DemoError("Kirjoita työn kuvaus");
+    const hours = Number(record.laborHours ?? 0);
+    if (!Number.isFinite(hours) || hours < 0) throw new DemoError("Työtunnit eivät voi olla negatiiviset");
+    let labour = 0;
+    if (hours > 0) {
+      const workType = record.workTypeId
+        ? must(db.workTypes.find((item) => item.id === Number(record.workTypeId)), "Työlajia ei löydy")
+        : must(db.workTypes[0], "Lisää työlaji asetuksiin ennen tarjousta");
+      labour = hours * workType.hourlyRate;
     }
+    const lines = Array.isArray(record.lines) ? (record.lines as { materialId?: unknown; quantity?: unknown }[]) : [];
+    let material = 0;
+    for (const line of lines) {
+      if (!line.materialId) continue;
+      const item = must(db.materials.find((entry) => entry.id === Number(line.materialId)), "Materiaalia ei löydy");
+      const quantity = line.quantity === undefined || line.quantity === null ? 1 : Number(line.quantity);
+      if (!(quantity > 0)) throw new DemoError("Materiaalin määrän on oltava yli 0");
+      material += quantity * item.salesPrice;
+    }
+    if (labour === 0 && material === 0) throw new DemoError("Lisää tarjoukseen työtunteja tai materiaaleja");
+    const margin = Number(record.marginPercent ?? 0);
+    if (margin < 0) throw new DemoError("Kate ei voi olla negatiivinen");
+    const totals = quoteTotals(labour, material, margin);
+    let customer = record.customerId ? db.customers.find((item) => item.id === Number(record.customerId)) : undefined;
+    if (record.customerId && !customer) throw new DemoError("Asiakasta ei löydy");
+    if (!customer) {
+      const clientName = text(record.clientName, "");
+      if (!clientName) throw new DemoError("Valitse tai kirjoita asiakas");
+      customer = db.customers.find((item) => item.name.toLowerCase() === clientName.toLowerCase());
+      if (!customer) {
+        customer = { id: nextId(db), name: clientName, type: "COMPANY", status: "ACTIVE", email: null, phone: null, city: null, address: null, businessId: null };
+        db.customers.unshift(customer);
+      }
+    }
+    const used = db.quotes.map((item) => Number(item.quoteNumber.replace(/^TAR-/, "").replace(/\D/g, "")) || 0)
+      .filter((value) => value < 1e9);
     const quote: Quote = {
       id: nextId(db),
-      quoteNumber: `TAR-${todayIso().slice(0, 4)}-${db.quotes.length + 1}`,
-      title: text(query.get("projectDescription"), "Työ"),
+      quoteNumber: `TAR-${Math.max(1000, ...used) + 1}`,
+      title,
       status: "DRAFT",
       customerId: customer.id,
       customerName: customer.name,
@@ -859,6 +886,22 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   }
 
   if (path === "/worktypes" && method === "GET") return db.workTypes;
+  const workTypeEdit = path.match(/^\/worktypes(?:\/(\d+))?$/);
+  if (workTypeEdit && (method === "POST" || method === "PUT")) {
+    const name = text(record.name, "");
+    const hourlyRate = Number(record.hourlyRate);
+    const costRate = Number(record.costRate);
+    if (!name) throw new DemoError("Työlajin nimi puuttuu");
+    if (!(hourlyRate >= 0)) throw new DemoError("Myyntihinta puuttuu tai on negatiivinen");
+    if (!(costRate >= 0)) throw new DemoError("Kustannushinta puuttuu tai on negatiivinen");
+    if (method === "POST") {
+      const created = { id: nextId(db), name, hourlyRate, costRate };
+      db.workTypes.push(created);
+      return created;
+    }
+    const existing = must(db.workTypes.find((item) => item.id === Number(workTypeEdit[1])), "Työlajia ei löydy");
+    return Object.assign(existing, { name, hourlyRate, costRate });
+  }
   if (path === "/products" && method === "GET") return db.products satisfies Product[];
 
   throw new DemoError("Toimintoa ei löydy", 404);

@@ -26,7 +26,8 @@ class ScheduleFlowTest {
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 )
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(4));
+            .andExpect(jsonPath("$.length()").value(5))
+            .andExpect(jsonPath("$[4].role").value("ADMIN"));
 
         mockMvc.perform(get("/api/projects/1")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))

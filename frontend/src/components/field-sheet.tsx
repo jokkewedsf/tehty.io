@@ -103,6 +103,12 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
     await Promise.all([projectQuery.reload(), materials.reload(), timesheets.reload()]);
     onChanged();
   });
+  /** The timer logs hours as the company's first work type. */
+  const timerWorkType = () => {
+    const first = workTypes.data?.[0];
+    if (!first) throw new Error("Lisää ensin työlaji asetuksiin, niin tunnit voi kirjata.");
+    return first.id;
+  };
   const project = projectQuery.data;
   const customer = customers.data?.find((item) => item.id === project?.customerId) ?? null;
   const address = project?.siteAddress || customer?.address || "";
@@ -154,13 +160,14 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
   const stopTimer = () => save.run(async () => {
     const current = readTimer();
     if (!current || current.projectId !== projectId) return;
+    const workTypeId = timerWorkType();
     const logged = elapsedHours(current.startedAt, new Date().toISOString());
     sessionStorage.removeItem(TIMER_KEY);
     setTimer(null);
     await request("POST", "/timesheets", {
       projectId,
       userId: technicianId,
-      workTypeId: workTypes.data?.[0]?.id ?? 1,
+      workTypeId,
       workDate: logged.workDate,
       startTime: logged.startTime,
       endTime: logged.endTime,
@@ -188,13 +195,14 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
       if (running) {
         const current = readTimer();
         if (current) {
+          const workTypeId = timerWorkType();
           const logged = elapsedHours(current.startedAt, new Date().toISOString());
           sessionStorage.removeItem(TIMER_KEY);
           setTimer(null);
           await request("POST", "/timesheets", {
             projectId,
             userId: technicianId,
-            workTypeId: workTypes.data?.[0]?.id ?? 1,
+            workTypeId,
             workDate: logged.workDate,
             startTime: logged.startTime,
             endTime: logged.endTime,

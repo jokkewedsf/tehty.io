@@ -32,7 +32,8 @@ class QuoteProjectConversionTest {
 
     @Test
     void acceptedQuoteShouldConvertToProjectWithQuoteTotalAsBudget() throws Exception {
-        Quote quote = quoteCalculationService.createQuote(1L, "Conversion Client", "Kitchen renovation", "A-100", 2, 8, null);
+        Quote quote = quoteCalculationService.createQuote(1L, new QuoteCalculationService.QuoteRequest(
+            null, "Conversion Client", "Kitchen renovation", null, new java.math.BigDecimal("8"), java.util.List.of(), null));
         quote.setStatus(QuoteStatus.ACCEPTED);
         quoteRepository.save(quote);
 
@@ -43,6 +44,6 @@ class QuoteProjectConversionTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Kitchen renovation project"))
             .andExpect(jsonPath("$.clientName").value("Conversion Client"))
-            .andExpect(jsonPath("$.budget").value(634.78));
+            .andExpect(jsonPath("$.budget").value(quote.getTotalAmount().doubleValue()));
     }
 }

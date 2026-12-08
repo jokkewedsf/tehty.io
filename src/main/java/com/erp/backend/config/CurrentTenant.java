@@ -17,14 +17,4 @@ public class CurrentTenant {
         }
         return user;
     }
-
-    public Long requireId(String requestedTenantId) {
-        User user = requireUser();
-        Long actual = user.getTenant().getId();
-        if (requestedTenantId != null && !requestedTenantId.isBlank()
-            && !requestedTenantId.trim().equals(String.valueOf(actual))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tenant ei vastaa kirjautunutta käyttäjää");
-        }
-        return actual;
-    }
 }

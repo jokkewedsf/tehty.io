@@ -1,14 +1,16 @@
 package com.erp.backend.services;
 
 import com.erp.backend.entities.Customer;
-import com.erp.backend.entities.Product;
+import com.erp.backend.entities.Material;
+import com.erp.backend.entities.WorkType;
 import com.erp.backend.entities.Quote;
 import com.erp.backend.entities.Tenant;
 import com.erp.backend.enums.CustomerStatus;
 import com.erp.backend.enums.CustomerType;
 import com.erp.backend.enums.QuoteStatus;
 import com.erp.backend.repositories.CustomerRepository;
-import com.erp.backend.repositories.ProductRepository;
+import com.erp.backend.repositories.MaterialRepository;
+import com.erp.backend.repositories.WorkTypeRepository;
 import com.erp.backend.repositories.QuoteRepository;
 import com.erp.backend.repositories.TenantRepository;
 import org.springframework.stereotype.Service;
@@ -19,59 +21,79 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 @Service
 public class QuoteCalculationService {
 
     private final TenantRepository tenantRepository;
-    private final ProductRepository productRepository;
+    private final MaterialRepository materialRepository;
+    private final WorkTypeRepository workTypeRepository;
     private final QuoteRepository quoteRepository;
     private final CustomerRepository customerRepository;
 
     public QuoteCalculationService(TenantRepository tenantRepository,
-                                  ProductRepository productRepository,
+                                  MaterialRepository materialRepository,
+                                  WorkTypeRepository workTypeRepository,
                                   QuoteRepository quoteRepository,
                                   CustomerRepository customerRepository) {
         this.tenantRepository = tenantRepository;
-        this.productRepository = productRepository;
+        this.materialRepository = materialRepository;
+        this.workTypeRepository = workTypeRepository;
         this.quoteRepository = quoteRepository;
         this.customerRepository = customerRepository;
     }
 
+    /**
+     * Prices a quote: labour is hours × the work type's hourly rate, materials are quantity × sales
+     * price from the company's own catalogue, then the margin is added and VAT on top.
+     */
     @Transactional
-    public Quote createQuote(Long tenantId,
-                            String clientName,
-                            String projectDescription,
-                            String productCode,
-                            int quantity,
-                            int laborHours,
-                            BigDecimal targetMarginPercent) {
+    public Quote createQuote(Long tenantId, QuoteRequest request) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
+        String title = request.title() == null || request.title().isBlank() ? null : request.title().trim();
+        if (title == null) throw new IllegalArgumentException("Kirjoita työn kuvaus");
 
-        Product product = productRepository.findByTenantIdAndCode(tenantId, productCode)
-            .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productCode));
+        BigDecimal hours = request.laborHours() == null ? BigDecimal.ZERO : request.laborHours();
+        if (hours.signum() < 0) throw new IllegalArgumentException("Työtunnit eivät voi olla negatiiviset");
+        BigDecimal laborTotal = BigDecimal.ZERO;
+        if (hours.signum() > 0) {
+            WorkType workType = request.workTypeId() != null
+                ? workTypeRepository.findByIdAndTenantId(request.workTypeId(), tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException("Työlajia ei löydy"))
+                : workTypeRepository.findByTenantId(tenantId).stream().findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Lisää työlaji asetuksiin ennen tarjousta"));
+            laborTotal = FinnishMoney.money(hours.multiply(workType.getHourlyRate()));
+        }
 
-        BigDecimal unitPrice = product.getUnitPrice();
-        BigDecimal materialTotal = FinnishMoney.money(unitPrice.multiply(BigDecimal.valueOf(quantity)));
-        BigDecimal laborRate = new BigDecimal("58.50");
-        BigDecimal laborTotal = FinnishMoney.money(laborRate.multiply(BigDecimal.valueOf(laborHours)));
+        BigDecimal materialTotal = BigDecimal.ZERO;
+        for (MaterialLine line : request.lines() == null ? List.<MaterialLine>of() : request.lines()) {
+            if (line.materialId() == null) continue;
+            Material material = materialRepository.findByIdAndTenantId(line.materialId(), tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Materiaalia ei löydy"));
+            BigDecimal quantity = line.quantity() == null ? BigDecimal.ONE : line.quantity();
+            if (quantity.signum() <= 0) throw new IllegalArgumentException("Materiaalin määrän on oltava yli 0");
+            materialTotal = materialTotal.add(quantity.multiply(material.getSalesPrice()));
+        }
+        materialTotal = FinnishMoney.money(materialTotal);
+        if (laborTotal.signum() == 0 && materialTotal.signum() == 0) {
+            throw new IllegalArgumentException("Lisää tarjoukseen työtunteja tai materiaaleja");
+        }
+
         BigDecimal subtotal = FinnishMoney.money(materialTotal.add(laborTotal));
-        BigDecimal marginPercent = targetMarginPercent == null ? BigDecimal.ZERO : targetMarginPercent;
+        BigDecimal marginPercent = request.marginPercent() == null ? BigDecimal.ZERO : request.marginPercent();
+        if (marginPercent.signum() < 0) throw new IllegalArgumentException("Kate ei voi olla negatiivinen");
         BigDecimal marginAmount = FinnishMoney.money(subtotal.multiply(marginPercent).divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP));
         BigDecimal net = FinnishMoney.money(subtotal.add(marginAmount));
         BigDecimal vat = FinnishMoney.money(net.multiply(FinnishMoney.VAT_RATE));
         BigDecimal totalAmount = FinnishMoney.money(net.add(vat));
 
-        String normalizedClient = clientName == null || clientName.isBlank() ? "Asiakas" : clientName.trim();
-        String projectTitle = projectDescription == null || projectDescription.isBlank() ? "Työ" : projectDescription.trim();
-        Customer customer = findOrCreateCustomer(tenant, normalizedClient);
-
         Quote quote = new Quote();
         quote.setTenant(tenant);
-        quote.setCustomer(customer);
-        quote.setQuoteNumber("Q-" + System.currentTimeMillis());
-        quote.setTitle(projectTitle);
+        quote.setCustomer(customerFor(tenant, request));
+        quote.setQuoteNumber(nextQuoteNumber(tenantId));
+        quote.setTitle(title);
         quote.setSubtotal(subtotal);
         quote.setVat(vat);
         quote.setTotalAmount(totalAmount);
@@ -85,8 +107,37 @@ public class QuoteCalculationService {
         quote.setDeliveryTerms("Toimitus sovitun aikataulun mukaan");
         quote.setCreatedAt(LocalDateTime.now(ZoneId.systemDefault()));
         quote.setUpdatedAt(LocalDateTime.now(ZoneId.systemDefault()));
-
         return quoteRepository.save(quote);
+    }
+
+    /** TAR-1001, TAR-1002… per company, continuing from the highest number already used. */
+    private String nextQuoteNumber(Long tenantId) {
+        long next = quoteRepository.findByTenantId(tenantId).stream()
+            .map(Quote::getQuoteNumber)
+            .filter(number -> number != null && number.startsWith("TAR-"))
+            .map(number -> number.substring(4).replaceAll("\\D", ""))
+            .filter(digits -> !digits.isEmpty() && digits.length() < 10)
+            .mapToLong(Long::parseLong)
+            .max()
+            .orElse(1000L) + 1;
+        return "TAR-" + next;
+    }
+
+    private Customer customerFor(Tenant tenant, QuoteRequest request) {
+        if (request.customerId() != null) {
+            return customerRepository.findByIdAndTenantId(request.customerId(), tenant.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Asiakasta ei löydy"));
+        }
+        String name = request.clientName() == null ? "" : request.clientName().trim();
+        if (name.isEmpty()) throw new IllegalArgumentException("Valitse tai kirjoita asiakas");
+        return findOrCreateCustomer(tenant, name);
+    }
+
+    public record MaterialLine(Long materialId, BigDecimal quantity) {
+    }
+
+    public record QuoteRequest(Long customerId, String clientName, String title, Long workTypeId, BigDecimal laborHours,
+                               List<MaterialLine> lines, BigDecimal marginPercent) {
     }
 
     private Customer findOrCreateCustomer(Tenant tenant, String clientName) {
