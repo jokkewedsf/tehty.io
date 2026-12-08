@@ -4,3 +4,6 @@ target/
 frontend/node_modules/
 frontend/.next/
 *.zip
+frontend/out/
+frontend/tsconfig.tsbuildinfo
+src/main/resources/static/

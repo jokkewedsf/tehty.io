@@ -4,6 +4,13 @@ import type { Session } from "./types";
 
 const SESSION_KEY = "kentta-session";
 
+/**
+ * Where the API answers. "/backend" when a proxy forwards to the API (local development);
+ * "/api" when the backend serves this site itself (the Render deployment builds with
+ * NEXT_PUBLIC_API_BASE=/api).
+ */
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/backend";
+
 let memorySession: Session | null = null;
 
 type AuthResponse = {
@@ -67,7 +74,7 @@ export function resetDemoData() {
 
 async function backendReachable(): Promise<boolean> {
   try {
-    const response = await fetch("/backend/auth/health", { cache: "no-store" });
+    const response = await fetch(`${API_BASE}/auth/health`, { cache: "no-store" });
     const type = response.headers.get("content-type") ?? "";
     return response.ok && type.includes("json");
   } catch {
@@ -77,7 +84,7 @@ async function backendReachable(): Promise<boolean> {
 
 export async function login(email: string, password: string): Promise<Session> {
   if (await backendReachable()) {
-    const response = await fetch("/backend/auth/login", {
+    const response = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
@@ -127,7 +134,7 @@ async function errorMessage(response: Response, fallback: string) {
 
 async function authPost(path: string, body: unknown, fallback: string): Promise<Session> {
   if (!(await backendReachable())) throw new Error("Palvelimeen ei saada yhteyttä. Demo-tilassa uusia tilejä ei voi luoda.");
-  const response = await fetch(`/backend${path}`, {
+  const response = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -152,7 +159,7 @@ export function signUp(form: SignUpForm): Promise<Session> {
 export type InviteDetails = { email: string; firstName: string; lastName: string; company: string; role: string };
 
 export async function fetchInvite(token: string): Promise<InviteDetails> {
-  const response = await fetch(`/backend/auth/invites/${encodeURIComponent(token)}`, { cache: "no-store" });
+  const response = await fetch(`${API_BASE}/auth/invites/${encodeURIComponent(token)}`, { cache: "no-store" });
   if (!response.ok) throw new Error(await errorMessage(response, "Kutsu ei ole voimassa"));
   return response.json() as Promise<InviteDetails>;
 }
@@ -174,7 +181,7 @@ export async function publicRequest<T>(method: string, path: string, body?: unkn
   }
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const response = await fetch(`/backend${pathname}${search ? `?${search}` : ""}`, {
+  const response = await fetch(`${API_BASE}${pathname}${search ? `?${search}` : ""}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -215,7 +222,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
   let response: Response;
   try {
-    response = await fetch(`/backend${pathname}${search ? `?${search}` : ""}`, {
+    response = await fetch(`${API_BASE}${pathname}${search ? `?${search}` : ""}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
