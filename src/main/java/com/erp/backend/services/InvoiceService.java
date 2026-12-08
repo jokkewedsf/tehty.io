@@ -101,6 +101,12 @@ public class InvoiceService {
     }
 
     public Invoice build(Tenant tenant, Project project, Customer customer, BigDecimal labourNet, BigDecimal materialNet, InvoiceStatus status) {
+        if (tenant.getIban() == null || tenant.getIban().isBlank()) {
+            throw new IllegalStateException("Lisää yrityksen tilinumero asetuksiin ennen laskutusta");
+        }
+        if (tenant.getBusinessId() == null || tenant.getBusinessId().isBlank()) {
+            throw new IllegalStateException("Lisää yrityksen Y-tunnus asetuksiin ennen laskutusta");
+        }
         BigDecimal labour = FinnishMoney.money(labourNet);
         BigDecimal material = FinnishMoney.money(materialNet);
         BigDecimal subtotal = FinnishMoney.money(labour.add(material));
@@ -124,16 +130,21 @@ public class InvoiceService {
         invoice.setReferenceNumber(FinnishMoney.referenceNumber(String.valueOf(sequence)));
         invoice.setStatus(status);
         invoice.setIssueDate(LocalDate.now());
-        invoice.setDueDate(LocalDate.now().plusDays(14));
-        invoice.setPaymentTerms(FinnishMoney.PAYMENT_TERMS);
+        invoice.setDueDate(LocalDate.now().plusDays(tenant.getPaymentTermDays()));
+        invoice.setPaymentTerms(CompanyService.paymentTerms(tenant.getPaymentTermDays()));
         invoice.setLabourNet(labour);
         invoice.setMaterialNet(material);
         invoice.setSubtotal(subtotal);
         invoice.setVat(vat);
         invoice.setTotal(total);
         invoice.setHouseholdCredit(household ? FinnishMoney.householdCredit(labour) : FinnishMoney.money(BigDecimal.ZERO));
-        invoice.setSellerName(tenant.getName() == null ? FinnishMoney.SELLER_NAME : tenant.getName());
-        invoice.setSellerBusinessId(tenant.getBusinessId() == null ? FinnishMoney.SELLER_BUSINESS_ID : tenant.getBusinessId());
+        invoice.setSellerName(tenant.getName());
+        invoice.setSellerBusinessId(tenant.getBusinessId());
+        invoice.setSellerAddress(tenant.postalAddress());
+        invoice.setSellerEmail(tenant.getEmail());
+        invoice.setSellerPhone(tenant.getPhone());
+        invoice.setSellerIban(tenant.getIban());
+        invoice.setSellerBic(tenant.getBic());
         return invoice;
     }
 }

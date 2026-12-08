@@ -63,6 +63,23 @@ public class Invoice {
     @Column(nullable = false)
     private String sellerBusinessId;
 
+    // The seller's details as they were when the invoice was issued. A later change to the
+    // company's settings must not change an invoice that was already sent.
+    @Column(length = 400)
+    private String sellerAddress;
+
+    @Column(length = 200)
+    private String sellerEmail;
+
+    @Column(length = 50)
+    private String sellerPhone;
+
+    @Column(length = 34)
+    private String sellerIban;
+
+    @Column(length = 11)
+    private String sellerBic;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id")
     private Customer customer;

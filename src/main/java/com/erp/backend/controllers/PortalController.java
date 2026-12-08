@@ -33,12 +33,13 @@ public class PortalController {
     }
 
     public record PortalPayload(QuoteController.QuoteSummary quote, String customerAddress, String customerCity,
-                                List<InvoiceController.InvoiceSummary> invoices) {
+                                List<InvoiceController.InvoiceSummary> invoices, CompanyController.CompanyResponse seller) {
         static PortalPayload from(Quote quote, List<com.erp.backend.entities.Invoice> invoices) {
             String address = quote.getCustomer() == null ? null : quote.getCustomer().getAddress();
             String city = quote.getCustomer() == null ? null : quote.getCustomer().getCity();
             return new PortalPayload(QuoteController.QuoteSummary.from(quote), address, city,
-                invoices.stream().map(InvoiceController.InvoiceSummary::from).toList());
+                invoices.stream().map(InvoiceController.InvoiceSummary::from).toList(),
+                CompanyController.CompanyResponse.from(quote.getTenant()));
         }
     }
 }

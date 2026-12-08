@@ -159,6 +159,27 @@ export type Invoice = {
   householdCredit: number;
   sellerName: string;
   sellerBusinessId: string;
+  sellerAddress?: string | null;
+  sellerEmail?: string | null;
+  sellerPhone?: string | null;
+  sellerIban?: string | null;
+  sellerBic?: string | null;
+};
+
+/** The company's own details, as shown on its quotes and invoices. */
+export type Company = {
+  name: string;
+  businessId: string;
+  streetAddress: string | null;
+  postalCode: string | null;
+  city: string | null;
+  address: string;
+  email: string | null;
+  phone: string | null;
+  iban: string | null;
+  bic: string | null;
+  paymentTermDays: number;
+  paymentTerms: string;
 };
 
 export type DashboardSummary = {
@@ -204,4 +225,6 @@ export type DemoDb = {
   timesheets: Timesheet[];
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
+  /** Company details edited in demo mode; the seed company when absent. */
+  company?: Company;
 };

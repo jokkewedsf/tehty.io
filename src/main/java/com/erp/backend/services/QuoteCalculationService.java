@@ -81,7 +81,7 @@ public class QuoteCalculationService {
         quote.setMarginPercent(marginPercent);
         quote.setValidityDate(LocalDate.now(ZoneId.systemDefault()).plusDays(30));
         quote.setStatus(QuoteStatus.DRAFT);
-        quote.setPaymentTerms(FinnishMoney.PAYMENT_TERMS);
+        quote.setPaymentTerms(CompanyService.paymentTerms(tenant.getPaymentTermDays()));
         quote.setDeliveryTerms("Toimitus sovitun aikataulun mukaan");
         quote.setCreatedAt(LocalDateTime.now(ZoneId.systemDefault()));
         quote.setUpdatedAt(LocalDateTime.now(ZoneId.systemDefault()));

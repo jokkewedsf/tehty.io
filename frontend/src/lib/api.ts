@@ -48,6 +48,15 @@ function persist(session: Session | null) {
   else sessionStorage.removeItem(SESSION_KEY);
 }
 
+/** Keeps the company name in the sidebar in step after an admin renames the company. */
+export function updateSessionCompany(company: string): Session | null {
+  const session = currentSession();
+  if (!session) return null;
+  const next = { ...session, company };
+  persist(next);
+  return next;
+}
+
 export function logout() {
   persist(null);
 }

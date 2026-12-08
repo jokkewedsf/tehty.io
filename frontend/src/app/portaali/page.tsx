@@ -2,10 +2,10 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { publicRequest } from "@/lib/api";
-import { COMPANY, formatEuro, formatViite } from "@/lib/money";
+import { formatEuro, formatViite } from "@/lib/money";
 import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
-import { DEMO_IBAN, DEMO_IBAN_NOTE, invoiceSheet, quoteSheet } from "@/lib/payments";
-import type { Invoice, Quote } from "@/lib/types";
+import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
+import type { Company, Invoice, Quote } from "@/lib/types";
 import { labelStatus } from "@/lib/labels";
 
 type PortalPayload = {
@@ -13,6 +13,7 @@ type PortalPayload = {
   customerAddress: string | null;
   customerCity: string | null;
   invoices: Invoice[];
+  seller: Company;
 };
 
 function Portal() {
@@ -60,23 +61,24 @@ function Portal() {
   if (!data) return <main className="portal"><p className="form-error">{error}</p></main>;
   const quote = data.quote;
   const answered = quote.status === "ACCEPTED" || quote.status === "REJECTED";
+  const seller = sellerFromCompany(data.seller);
   return (
     <main className="portal">
       <header className="portal-brand">
         <svg className="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="3" fill="#1f4d3a" /><path d="M8.5 24V8h8a5.2 5.2 0 0 1 0 10.4H8.5" fill="none" stroke="#f4f1ea" strokeWidth="2.2" /><path d="M15.5 16.2 23.5 24" stroke="#f4f1ea" strokeWidth="2.2" /></svg>
-        <div><strong>Kenttä</strong><span>{COMPANY.name}</span></div>
+        <div><strong>{data.seller.name}</strong><span>{[data.seller.phone, data.seller.email].filter(Boolean).join(" · ")}</span></div>
       </header>
       <section className="portal-card">
         <p className="eyebrow">Tarjous {quote.quoteNumber}</p>
         <h1>{quote.title}</h1>
         <p>{quote.customerName}{data.customerAddress ? ` · ${data.customerAddress}` : data.customerCity ? ` · ${data.customerCity}` : ""}</p>
-        <p>Y-tunnus {COMPANY.businessId} · voimassa {quote.validityDate} · {quote.paymentTerms}</p>
+        <p>Y-tunnus {data.seller.businessId} · voimassa {quote.validityDate} · {quote.paymentTerms}</p>
         <div className="kv"><span>Työ, veroton</span><b>{formatEuro(quote.labourAmount)}</b></div>
         <div className="kv"><span>Materiaalit, veroton</span><b>{formatEuro(quote.materialAmount)}</b></div>
         <div className="kv"><span>ALV 25,5 %</span><b>{formatEuro(quote.vat)}</b></div>
         <div className="kv"><span>Yhteensä</span><b>{formatEuro(quote.totalAmount)}</b></div>
-        <p className="credit-note">{quoteSheet(quote).householdNote}</p>
-        <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(quote))}>Lataa tarjouksen PDF</button>
+        <p className="credit-note">{quoteSheet(quote, seller).householdNote}</p>
+        <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(quote, seller))}>Lataa tarjouksen PDF</button>
         {answered ? (
           <p className="portal-result">{quote.status === "ACCEPTED" ? "Tarjous on hyväksytty" : "Tarjous on hylätty"}{quote.responseName ? ` · ${quote.responseName}` : ""}{quote.responseComment ? ` · ${quote.responseComment}` : ""}</p>
         ) : (
@@ -94,15 +96,18 @@ function Portal() {
       <section className="portal-card">
         <h2>Laskut</h2>
         {data.invoices.length === 0 && <p>Ei laskuja.</p>}
-        {data.invoices.map((invoice) => (
+        {data.invoices.map((invoice) => {
+          const invoiceSeller = sellerFromInvoice(invoice, data.seller);
+          return (
           <article className="portal-invoice" key={invoice.id}>
             <div><b>{invoice.number}</b><span>{invoice.projectName}</span></div>
             <div><span className={`invoice-status ${invoice.status.toLowerCase()}`}>{labelStatus(invoice.status)}</span><b>{formatEuro(invoice.total)}</b></div>
-            <p>Eräpäivä {invoice.dueDate} · viite {formatViite(invoice.reference)} · {DEMO_IBAN}</p>
-            <p>{DEMO_IBAN_NOTE}</p>
-            <button className="ghost-button" type="button" onClick={() => void downloadInvoicePdf(invoiceSheet(invoice))}>Lataa laskun PDF</button>
+            <p>Eräpäivä {invoice.dueDate} · viite {formatViite(invoice.reference)}{invoiceSeller.iban ? ` · ${invoiceSeller.iban}` : ""}</p>
+            {isDemoIban(invoiceSeller.iban) && <p>{DEMO_IBAN_NOTE}</p>}
+            <button className="ghost-button" type="button" onClick={() => void downloadInvoicePdf(invoiceSheet(invoice, invoiceSeller))}>Lataa laskun PDF</button>
           </article>
-        ))}
+          );
+        })}
       </section>
     </main>
   );

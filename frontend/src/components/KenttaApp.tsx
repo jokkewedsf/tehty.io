@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
-import { currentSession, login, logout, resetDemoData, signUp } from "@/lib/api";
+import { currentSession, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
@@ -104,7 +104,7 @@ export function KenttaApp() {
             {section === "Materiaalit" && <Materials search={search} />}
             {section === "Laskut" && <Invoices search={search} />}
             {section === "Raportit" && <Reports />}
-            {section === "Asetukset" && <SettingsView />}
+            {section === "Asetukset" && <SettingsView canEdit={session.role === "ADMIN"} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
           </div>
         </section>

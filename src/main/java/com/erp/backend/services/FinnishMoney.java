@@ -12,6 +12,8 @@ public final class FinnishMoney {
     public static final String PAYMENT_TERMS = "14 päivää netto";
     public static final String SELLER_NAME = "Nordic Service Oy";
     public static final String SELLER_BUSINESS_ID = "2481563-4";
+    /** Checksum-valid but fictional account for the demo company. */
+    public static final String DEMO_IBAN = "FI0600000000000000";
 
     private FinnishMoney() {
     }

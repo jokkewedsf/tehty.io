@@ -1,5 +1,7 @@
 /** Finnish VAT and household-credit helpers shared by the demo and the invoice views. */
 
+import type { Company } from "./types";
+
 export const VAT_RATE = 0.255;
 export const VAT_LABEL = "25,5 %";
 export const LABOR_RATE = 58.5;
@@ -8,15 +10,26 @@ export const HOUSEHOLD_RATE = 0.4;
 export const HOUSEHOLD_DEDUCTIBLE = 150;
 export const HOUSEHOLD_CAP = 2100;
 
-export const COMPANY = {
+/** The demo company. Real companies get their details from the API (`/company`). */
+export const COMPANY: Company = {
   name: "Nordic Service Oy",
   businessId: "2481563-4",
+  streetAddress: "Käenkuja 4",
+  postalCode: "00500",
+  city: "Helsinki",
   address: "Käenkuja 4, 00500 Helsinki",
   email: "toimisto@nordicservice.fi",
   phone: "010 324 2200",
   iban: "FI06 0000 0000 0000 00",
+  bic: null,
+  paymentTermDays: 14,
   paymentTerms: PAYMENT_TERMS,
 };
+
+/** Payment terms as printed on documents; matches the backend wording. */
+export function paymentTermsText(days: number): string {
+  return days === 0 ? "Maksetaan heti" : `${days} päivää netto`;
+}
 
 export function money(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;

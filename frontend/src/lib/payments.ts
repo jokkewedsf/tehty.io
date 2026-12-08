@@ -1,8 +1,55 @@
-import { householdCredit, money, viitenumero } from "./money";
+import { COMPANY, householdCredit, money, viitenumero } from "./money";
+import type { Company, Invoice } from "./types";
 
 /** Obviously fake Finnish IBAN that still passes the ISO 13616 checksum. */
 export const DEMO_IBAN = "FI06 0000 0000 0000 00";
 export const DEMO_IBAN_NOTE = "Demotili, ei oikea pankkitili";
+
+/** Who the quote or invoice is from. */
+export type Seller = {
+  name: string;
+  businessId: string;
+  address: string;
+  email: string | null;
+  phone: string | null;
+  iban: string | null;
+  bic: string | null;
+};
+
+export function sellerFromCompany(company: Company): Seller {
+  return {
+    name: company.name,
+    businessId: company.businessId,
+    address: company.address,
+    email: company.email,
+    phone: company.phone,
+    iban: company.iban,
+    bic: company.bic,
+  };
+}
+
+/**
+ * An invoice prints the seller details stored on it when it was issued. Older invoices
+ * without them fall back to the company's current details.
+ */
+export function sellerFromInvoice(invoice: Pick<Invoice, "sellerName" | "sellerBusinessId" | "sellerAddress" | "sellerEmail" | "sellerPhone" | "sellerIban" | "sellerBic">, company: Company | null): Seller {
+  if (!invoice.sellerIban && company) return { ...sellerFromCompany(company), name: invoice.sellerName || company.name, businessId: invoice.sellerBusinessId || company.businessId };
+  return {
+    name: invoice.sellerName,
+    businessId: invoice.sellerBusinessId,
+    address: invoice.sellerAddress ?? "",
+    email: invoice.sellerEmail ?? null,
+    phone: invoice.sellerPhone ?? null,
+    iban: invoice.sellerIban ?? null,
+    bic: invoice.sellerBic ?? null,
+  };
+}
+
+export const DEMO_SELLER: Seller = sellerFromCompany(COMPANY);
+
+export function isDemoIban(iban: string | null | undefined): boolean {
+  return Boolean(iban) && ibanCompact(iban ?? "") === ibanCompact(DEMO_IBAN);
+}
 
 export function ibanCompact(value: string): string {
   return value.replace(/\s/g, "").toUpperCase();
@@ -47,6 +94,7 @@ export function virtuaaliviivakoodi(input: { iban: string; amount: number; refer
 export type MoneyRow = { label: string; amount: number };
 
 export type QuoteSheet = {
+  seller: Seller;
   number: string;
   title: string;
   customerName: string;
@@ -60,6 +108,7 @@ export type QuoteSheet = {
 };
 
 export type InvoiceSheet = {
+  seller: Seller;
   number: string;
   customerName: string;
   customerType: string | null;
@@ -72,6 +121,7 @@ export type InvoiceSheet = {
   vat: number;
   total: number;
   householdNote: string;
+  /** Empty when the seller has no valid Finnish IBAN. */
   barcode: string;
 };
 
@@ -87,7 +137,7 @@ export function quoteSheet(input: {
   marginPercent: number;
   vat: number;
   totalAmount: number;
-}): QuoteSheet {
+}, seller: Seller = DEMO_SELLER): QuoteSheet {
   const margin = money((input.labourAmount + input.materialAmount) * (input.marginPercent / 100));
   const rows: MoneyRow[] = [
     { label: "Työ, veroton", amount: money(input.labourAmount) },
@@ -96,6 +146,7 @@ export function quoteSheet(input: {
   if (margin > 0) rows.push({ label: `Kate ${input.marginPercent} %`, amount: margin });
   const credit = householdCredit(input.labourAmount, input.customerType === "PRIVATE");
   return {
+    seller,
     number: input.quoteNumber,
     title: input.title,
     customerName: input.customerName || "Asiakas",
@@ -124,10 +175,11 @@ export function invoiceSheet(input: {
   materialNet: number;
   vat: number;
   total: number;
-}): InvoiceSheet {
+}, seller: Seller = DEMO_SELLER): InvoiceSheet {
   const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
   const normalizedReference = input.reference.replace(/\D/g, "") || viitenumero(input.number);
   return {
+    seller,
     number: input.number,
     customerName: input.customerName,
     customerType: input.customerType,
@@ -145,12 +197,9 @@ export function invoiceSheet(input: {
     householdNote: credit.applies
       ? `Kotitalousvähennysarvio ${credit.estimate.toFixed(2)} € työn osuudesta (2026). Omavastuu 150 € vähennetään vain kerran vuodessa.`
       : "Kotitalousvähennys ei koske tätä yritysasiakasta.",
-    barcode: virtuaaliviivakoodi({
-      iban: DEMO_IBAN,
-      amount: input.total,
-      reference: normalizedReference,
-      dueDate: input.dueDate,
-    }),
+    barcode: seller.iban && ibanIsValid(seller.iban)
+      ? virtuaaliviivakoodi({ iban: seller.iban, amount: input.total, reference: normalizedReference, dueDate: input.dueDate })
+      : "",
   };
 }
 
