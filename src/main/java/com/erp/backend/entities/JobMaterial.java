@@ -31,6 +31,11 @@ public class JobMaterial {
     @JoinColumn(name = "budget_line_id")
     private ProjectBudgetLine budgetLine;
 
+    /** The invoice that billed this; null until it is invoiced, so nothing is billed twice. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invoice_id")
+    private Invoice invoice;
+
     /** Purchase price per unit when the material was used, without VAT. */
     @Column(precision = 19, scale = 2)
     private BigDecimal unitCost;

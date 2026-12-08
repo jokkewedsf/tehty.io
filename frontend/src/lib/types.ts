@@ -93,6 +93,8 @@ export type Task = {
   projectId: number | null;
   projectName: string | null;
   estimatedHours: number;
+  assigneeId?: number | null;
+  assigneeName?: string | null;
 };
 
 export type Material = {
@@ -130,6 +132,8 @@ export type Timesheet = {
   budgetLineCode?: string | null;
   /** Who logged the hours (demo store; the API's hours list sends it as TimesheetRow). */
   userId?: number;
+  /** Demo store: the invoice that billed these hours. */
+  invoiceId?: number | null;
 };
 
 export type JobMaterial = {
@@ -144,6 +148,8 @@ export type JobMaterial = {
   unitCost?: number | null;
   budgetLineId?: number | null;
   budgetLineCode?: string | null;
+  /** Demo store: the invoice that billed this material. */
+  invoiceId?: number | null;
 };
 
 export type CostType = "LABOUR" | "MATERIAL" | "SUBCONTRACT" | "EQUIPMENT" | "OTHER";

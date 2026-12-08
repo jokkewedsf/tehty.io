@@ -27,7 +27,7 @@ function quoteRow(id: number, quoteNumber: string, title: string, status: string
   };
 }
 
-const DEMO_VERSION = 9;
+const DEMO_VERSION = 10;
 
 function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusinessId" | "householdCredit" | "subtotal" | "vat" | "total"> & { subtotal?: number; vat?: number; total?: number }): Invoice {
   const subtotal = money(partial.labourNet + partial.materialNet);
@@ -130,13 +130,13 @@ export function buildSeed(): DemoDb {
       { code: "A-200", name: "Kattovilla 150 mm", unitPrice: 21.5 },
     ],
     timesheets: [
-      { id: 1, userId: 2, projectId: 1, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -2), startTime: "08:00", endTime: "15:30", totalHours: 7, status: "SUBMITTED", description: "Ulkoyksikön asennus ja läpiviennit" },
-      { id: 2, userId: 3, projectId: 3, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -1), startTime: "09:00", endTime: "14:00", totalHours: 5, status: "SUBMITTED", description: "Terassin pohjan vedeneristys", budgetLineId: 101, budgetLineCode: "1610" },
+      { id: 1, userId: 2, invoiceId: 1, projectId: 1, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -2), startTime: "08:00", endTime: "15:30", totalHours: 7, status: "SUBMITTED", description: "Ulkoyksikön asennus ja läpiviennit" },
+      { id: 2, userId: 3, invoiceId: 3, projectId: 3, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -1), startTime: "09:00", endTime: "14:00", totalHours: 5, status: "SUBMITTED", description: "Terassin pohjan vedeneristys", budgetLineId: 101, budgetLineCode: "1610" },
       { id: 3, userId: 4, projectId: 4, workTypeId: 2, workTypeName: "Kunnossapito", workDate: today, startTime: "08:00", endTime: "11:30", totalHours: 3.5, status: "SUBMITTED", description: "Ilmanvaihdon loppukatselmus" },
     ],
     jobMaterials: [
-      { id: 1, projectId: 1, materialId: 1, name: "Lämpöpumpun suodatinsarja", sku: "MAT-102", quantity: 2, unitPrice: 32.5 },
-      { id: 2, projectId: 3, materialId: 3, name: "Vedeneristysmatto", sku: "MAT-064", quantity: 8, unitPrice: 49.9, unitCost: 28.5, budgetLineId: 102, budgetLineCode: "1620" },
+      { id: 1, invoiceId: 1, projectId: 1, materialId: 1, name: "Lämpöpumpun suodatinsarja", sku: "MAT-102", quantity: 2, unitPrice: 32.5 },
+      { id: 2, invoiceId: 3, projectId: 3, materialId: 3, name: "Vedeneristysmatto", sku: "MAT-064", quantity: 8, unitPrice: 49.9, unitCost: 28.5, budgetLineId: 102, budgetLineCode: "1620" },
     ],
     budgetLines: [
       { id: 101, projectId: 3, code: "1610", name: "Vedeneristystyö", costType: "LABOUR", budgetAmount: 900, budgetHours: 20 },

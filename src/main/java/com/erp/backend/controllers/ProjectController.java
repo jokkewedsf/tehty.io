@@ -65,12 +65,12 @@ public class ProjectController {
     public ResponseEntity<ProjectSummary> createProject(@CompanyId Long tenantId,
                                                         @RequestBody CreateProjectRequest request) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         Project project = new Project();
         project.setTenant(tenant);
         project.setName(request.name());
         project.setClientName(request.clientName());
-        project.setCode("TY-" + (2400 + projectRepository.findByTenantId(tenantId).size() + 1));
+        project.setCode(com.erp.backend.services.ProjectNumbers.next(projectRepository.findByTenantId(tenantId)));
         project.setSiteAddress(request.siteAddress());
         project.setDescription(request.description());
         project.setStatus(request.status() == null ? ProjectStatus.PLANNING : ProjectStatus.valueOf(request.status().toUpperCase()));
@@ -255,7 +255,7 @@ public class ProjectController {
     public ResponseEntity<ProjectProfitability> profitability(@CompanyId Long tenantId,
                                                               @PathVariable Long projectId) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         var entries = timesheetService.findByProject(tenantId, projectId);
         BigDecimal actualHours = entries.stream().map(entry -> entry.getTotalHours() == null ? BigDecimal.ZERO : entry.getTotalHours())
             .reduce(BigDecimal.ZERO, BigDecimal::add);

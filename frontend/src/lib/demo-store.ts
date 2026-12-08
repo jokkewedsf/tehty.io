@@ -333,8 +333,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   if (method === "GET" && path === "/dashboard") {
     const open = db.projects.filter((project) => project.status !== "COMPLETED" && project.status !== "CANCELLED").length;
-    const invoiced = new Set(db.invoices.filter((invoice) => invoice.status !== "DRAFT").map((invoice) => invoice.projectId));
-    const unbilled = db.timesheets.filter((entry) => !invoiced.has(entry.projectId)).reduce((sum, entry) => sum + entry.totalHours, 0);
+    const unbilled = db.timesheets.filter((entry) => !entry.invoiceId).reduce((sum, entry) => sum + entry.totalHours, 0);
     return {
       customerCount: db.customers.length,
       projectCount: db.projects.length,
@@ -690,10 +689,11 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   const projectInvoice = path.match(/^\/projects\/(\d+)\/invoices$/);
   if (projectInvoice && method === "POST") {
     const project = must(db.projects.find((item) => item.id === Number(projectInvoice[1])), "Työtä ei löydy");
-    const hours = db.timesheets.filter((item) => item.projectId === project.id);
-    const lines = db.jobMaterials.filter((item) => item.projectId === project.id);
+    // Same rule as the backend: only what has not been invoiced yet.
+    const hours = db.timesheets.filter((item) => item.projectId === project.id && !item.invoiceId);
+    const lines = db.jobMaterials.filter((item) => item.projectId === project.id && !item.invoiceId);
     if (hours.length === 0 && lines.length === 0) {
-      throw new DemoError("Kirjaa työlle ensin tunnit tai materiaalit");
+      throw new DemoError("Työllä ei ole laskuttamattomia tunteja tai materiaaleja", 409);
     }
     const labour = hours.reduce((sum, entry) => {
       const rate = db.workTypes.find((item) => item.id === entry.workTypeId)?.hourlyRate ?? LABOR_RATE;
@@ -702,6 +702,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     const materials = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
     const invoice = buildInvoice(db, project, labour, materials);
     db.invoices.unshift(invoice);
+    hours.forEach((entry) => { entry.invoiceId = invoice.id; });
+    lines.forEach((line) => { line.invoiceId = invoice.id; });
     return invoice;
   }
 

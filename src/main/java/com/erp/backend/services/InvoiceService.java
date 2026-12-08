@@ -55,10 +55,13 @@ public class InvoiceService {
     public Invoice generateFromProject(Long tenantId, Long projectId) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
-        List<TimesheetEntry> entries = timesheetService.findByProject(tenantId, projectId);
-        List<JobMaterial> lines = jobMaterialRepository.findByProjectAndTenant(projectId, tenantId);
+        // Only what has not been invoiced yet, so pressing the button twice cannot bill the same hours twice.
+        List<TimesheetEntry> entries = timesheetService.findByProject(tenantId, projectId).stream()
+            .filter(entry -> entry.getInvoice() == null).toList();
+        List<JobMaterial> lines = jobMaterialRepository.findByProjectAndTenant(projectId, tenantId).stream()
+            .filter(line -> line.getInvoice() == null).toList();
         if (entries.isEmpty() && lines.isEmpty()) {
-            throw new IllegalStateException("Kirjaa työlle ensin tunnit tai materiaalit");
+            throw new IllegalStateException("Työllä ei ole laskuttamattomia tunteja tai materiaaleja");
         }
 
         BigDecimal labour = entries.stream()
@@ -75,7 +78,10 @@ public class InvoiceService {
 
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
-        return invoiceRepository.save(build(tenant, project, project.getCustomer(), labour, materials, InvoiceStatus.SENT));
+        Invoice invoice = invoiceRepository.save(build(tenant, project, project.getCustomer(), labour, materials, InvoiceStatus.SENT));
+        entries.forEach(entry -> entry.setInvoice(invoice));
+        lines.forEach(line -> line.setInvoice(invoice));
+        return invoice;
     }
 
     @Transactional

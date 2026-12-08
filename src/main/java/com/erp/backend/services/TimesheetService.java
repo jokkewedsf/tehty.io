@@ -63,7 +63,7 @@ public class TimesheetService {
     @Transactional(readOnly = true)
     public List<TimesheetEntry> findByProject(Long tenantId, Long projectId) {
         projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         return timesheetRepository.findByProjectAndTenant(projectId, tenantId);
     }
 
@@ -82,18 +82,18 @@ public class TimesheetService {
             throw new IllegalArgumentException("Anna alku- ja loppuaika");
         }
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         User user = userRepository.findByIdAndTenantId(userId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("User not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Käyttäjää ei löydy"));
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         WorkType workType = workTypeRepository.findByIdAndTenantId(workTypeId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Work type not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työlajia ei löydy"));
 
         BigDecimal breaks = breakMinutes == null ? BigDecimal.ZERO : breakMinutes.max(BigDecimal.ZERO);
         BigDecimal totalMinutes = BigDecimal.valueOf(java.time.Duration.between(startTime, endTime).toMinutes()).subtract(breaks);
         if (totalMinutes.signum() <= 0) {
-            throw new IllegalArgumentException("End time must be after start time and break must fit the shift");
+            throw new IllegalArgumentException("Lopetusajan pitää olla aloituksen jälkeen ja tauon mahtua työaikaan");
         }
 
         TimesheetEntry entry = new TimesheetEntry();

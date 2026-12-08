@@ -44,7 +44,7 @@ public class MaterialService {
                                   BigDecimal stockQuantity,
                                   BigDecimal reorderPoint) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         if (sku != null && materialRepository.findBySkuAndTenant(sku.trim(), tenantId).isPresent()) {
             throw new IllegalStateException("Tuotekoodi " + sku.trim() + " on jo käytössä");
         }

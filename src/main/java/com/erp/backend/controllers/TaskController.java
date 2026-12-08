@@ -18,9 +18,11 @@ import java.util.stream.Collectors;
 public class TaskController {
 
     private final TaskService taskService;
+    private final com.erp.backend.config.CurrentTenant currentTenant;
 
-    public TaskController(TaskService taskService) {
+    public TaskController(TaskService taskService, com.erp.backend.config.CurrentTenant currentTenant) {
         this.taskService = taskService;
+        this.currentTenant = currentTenant;
     }
 
     @GetMapping
@@ -43,22 +45,17 @@ public class TaskController {
                                                   @PathVariable Long taskId,
                                                   @RequestBody UpdateTaskRequest request) {
         Task task = taskService.updateTask(tenantId, taskId, request.title(), request.description(),
-            request.status(), request.priority(), request.dueDate());
+            request.status(), request.priority(), request.dueDate(), request.assigneeId());
         return ResponseEntity.ok(TaskSummary.from(task));
     }
 
     @PostMapping
     public ResponseEntity<TaskSummary> createTask(@CompanyId Long tenantId,
                                           @RequestBody CreateTaskRequest request) {
-        Task task = taskService.createTask(
-            tenantId,
-            request.projectId(),
-            request.assigneeId(),
-            request.title(),
-            request.description(),
-            request.priority(),
-            request.dueDate()
-        );
+        // Without a chosen person the task goes to whoever creates it.
+        Long assignee = request.assigneeId() != null ? request.assigneeId() : currentTenant.requireUser().getId();
+        Task task = taskService.createTask(tenantId, request.projectId(), assignee, request.title(), request.description(),
+            request.priority(), request.status(), request.dueDate());
         return ResponseEntity.ok(TaskSummary.from(task));
     }
 
@@ -71,18 +68,22 @@ public class TaskController {
                                    LocalDate dueDate) {
     }
 
-    public record UpdateTaskRequest(String title, String description, String status, String priority, LocalDate dueDate) {
+    public record UpdateTaskRequest(String title, String description, String status, String priority, LocalDate dueDate,
+                                    Long assigneeId) {
     }
 
     public record TaskSummary(Long id, String title, String description, String status, String priority,
-                              LocalDate dueDate, BigDecimal estimatedHours, Long projectId, String projectName) {
+                              LocalDate dueDate, BigDecimal estimatedHours, Long projectId, String projectName,
+                              Long assigneeId, String assigneeName) {
         static TaskSummary from(Task task) {
             return new TaskSummary(task.getId(), task.getTitle(), task.getDescription(),
                 task.getStatus() == null ? null : task.getStatus().name(),
                 task.getPriority() == null ? null : task.getPriority().name(),
                 task.getDueDate(), task.getEstimatedHours(),
                 task.getProject() == null ? null : task.getProject().getId(),
-                task.getProject() == null ? null : task.getProject().getName());
+                task.getProject() == null ? null : task.getProject().getName(),
+                task.getAssignee() == null ? null : task.getAssignee().getId(),
+                task.getAssignee() == null ? null : task.getAssignee().getFirstName() + " " + task.getAssignee().getLastName());
         }
     }
 }

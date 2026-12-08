@@ -114,6 +114,27 @@ class HoursAndReportsTest {
         send(worker, get("/api/projects/" + project + "/budget-lines"), null).andExpect(status().isOk());
     }
 
+    @Test
+    void aJobCannotBillTheSameHoursTwice() throws Exception {
+        send(admin, put("/api/admin/company"), body("name", "Laskutus " + UUID.randomUUID(), "businessId", "0112038-9",
+            "iban", "FI2112345600000785", "paymentTermDays", 14)).andExpect(status().isOk());
+        hours(worker, "2026-12-08", "08:00", "12:00"); // 4 h × 58.50 € = 234 € net
+
+        send(admin, post("/api/projects/" + project + "/invoices"), null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.subtotal").value(234.00));
+        send(admin, post("/api/projects/" + project + "/invoices"), null)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.message").value("Työllä ei ole laskuttamattomia tunteja tai materiaaleja"));
+
+        // New hours after the first invoice go on the next one, alone.
+        hours(worker, "2026-12-09", "08:00", "10:00");
+        send(admin, post("/api/projects/" + project + "/invoices"), null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.subtotal").value(117.00));
+        send(admin, get("/api/dashboard"), null).andExpect(jsonPath("$.unbilledHours").value(0));
+    }
+
     private long hours(String token, String date, String start, String end) throws Exception {
         return json(send(token, post("/api/timesheets"), body("projectId", project, "workTypeId", workType, "workDate", date,
             "startTime", start, "endTime", end, "breakMinutes", 0)).andExpect(status().isOk())).get("id").asLong();

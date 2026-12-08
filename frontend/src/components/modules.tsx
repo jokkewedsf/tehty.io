@@ -9,6 +9,7 @@ import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, quoteSheet, sellerFromCompany
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
 import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import type { Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
@@ -332,6 +333,9 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
   const budgetLines = useData<BudgetLineOption[]>(`/projects/${project.id}/budget-lines`);
   const [costVersion, setCostVersion] = useState(0);
   const lines = budgetLines.data ?? [];
+  // New hours go to the first labour line and materials to the first other line, unless changed.
+  const labourLines = lines.filter((line) => line.costType === "LABOUR");
+  const otherLines = lines.filter((line) => line.costType !== "LABOUR");
   const save = useSave(async () => {
     await Promise.all([timesheets.reload(), materials.reload(), isAdmin ? profit.reload() : Promise.resolve()]);
     setCostVersion((value) => value + 1);
@@ -372,7 +376,7 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
             <Field label="Loppu"><input name="endTime" type="time" required defaultValue="16:00" /></Field>
             <Field label="Tauko min"><input name="breakMinutes" type="number" min="0" defaultValue="30" /></Field>
             <Field label="Kuvaus"><input name="description" placeholder="Mitä työmaalla tehtiin?" /></Field>
-            {lines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect lines={lines.filter((line) => line.costType === "LABOUR")} /></Field>}
+            {labourLines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect key={labourLines[0].id} lines={labourLines} defaultValue={labourLines[0].id} /></Field>}
             <button className="ghost-button" type="submit">Kirjaa tunnit</button>
           </form>
         </section>
@@ -392,7 +396,7 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
           }}>
             <Field label="Tuote"><select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
             <Field label="Määrä"><input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></Field>
-            {lines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect lines={lines.filter((line) => line.costType !== "LABOUR")} /></Field>}
+            {otherLines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect key={otherLines[0].id} lines={otherLines} defaultValue={otherLines[0].id} /></Field>}
             <button className="ghost-button" type="submit">Lisää työlle</button>
           </form>
         </section>
@@ -421,6 +425,7 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
 export function Tasks({ search }: { search: string }) {
   const query = useData<Task[]>("/tasks");
   const projects = useData<Project[]>("/projects");
+  const people = useData<Technician[]>("/technicians");
   const rows = (query.data ?? []).filter((item) => item.title.toLowerCase().includes(search.toLowerCase()));
   const [editing, setEditing] = useState<Task | "new" | null>(null);
   const save = useSave(query.reload);
@@ -431,7 +436,7 @@ export function Tasks({ search }: { search: string }) {
       <div className="module-list panel">
         {rows.map((task) => (
           <button className="module-row row-button" type="button" key={task.id} onClick={() => setEditing(task)}>
-            <div><b>{task.title}</b><span>{task.projectName || "Ei työtä"} · {task.dueDate}</span></div>
+            <div><b>{task.title}</b><span>{task.projectName || "Ei työtä"} · {task.dueDate}{task.assigneeName ? ` · ${task.assigneeName}` : ""}</span></div>
             <StatusBadge status={task.status} /><ArrowUpRight size={16} />
           </button>
         ))}
@@ -440,14 +445,18 @@ export function Tasks({ search }: { search: string }) {
         <Editor title={draft ? "Muokkaa tehtävää" : "Uusi tehtävä"} kicker="Tehtävä" onClose={() => setEditing(null)} saving={save.saving} error={save.error} submitLabel="Tallenna" onSubmit={(event) => {
           const form = readForm(event);
           void save.run(async () => {
-            const body = { title: form.get("title"), description: form.get("description"), priority: form.get("priority"), dueDate: form.get("dueDate"), status: form.get("status"), projectId: Number(form.get("projectId")) };
+            const assignee = String(form.get("assigneeId") || "");
+            const body = { title: form.get("title"), description: form.get("description"), priority: form.get("priority"), dueDate: form.get("dueDate"), status: form.get("status"), projectId: Number(form.get("projectId")), assigneeId: assignee ? Number(assignee) : null };
             await request(draft ? "PUT" : "POST", draft ? `/tasks/${draft.id}` : "/tasks", body);
             setEditing(null);
           });
         }}>
           <Field label="Otsikko"><input name="title" required defaultValue={draft?.title ?? ""} /></Field>
           <Field label="Kuvaus"><input name="description" defaultValue={draft?.description ?? ""} /></Field>
-          <Field label="Työ"><select name="projectId" defaultValue={draft?.projectId ?? projects.data?.[0]?.id}>{ (projects.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></Field>
+          {(projects.data ?? []).length === 0
+            ? <p className="form-error">Luo ensin työ, jolle tehtävä kuuluu.</p>
+            : <Field label="Työ"><select name="projectId" defaultValue={draft?.projectId ?? projects.data?.[0]?.id}>{(projects.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.code} {project.name}</option>)}</select></Field>}
+          <Field label="Vastuuhenkilö"><select name="assigneeId" defaultValue={draft?.assigneeId ?? ""}><option value="">Minä</option>{(people.data ?? []).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>
           <Field label="Tila"><select name="status" defaultValue={draft?.status ?? "NOT_STARTED"}><option value="NOT_STARTED">Aloittamatta</option><option value="IN_PROGRESS">Käynnissä</option><option value="WAITING">Odottaa</option><option value="COMPLETED">Valmis</option></select></Field>
           <Field label="Tärkeys"><select name="priority" defaultValue={draft?.priority ?? "NORMAL"}><option value="LOW">Matala</option><option value="NORMAL">Normaali</option><option value="HIGH">Korkea</option><option value="URGENT">Kiireellinen</option></select></Field>
           <Field label="Eräpäivä"><input name="dueDate" type="date" required defaultValue={draft?.dueDate ?? new Date().toISOString().slice(0, 10)} /></Field>
