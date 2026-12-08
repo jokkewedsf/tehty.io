@@ -48,13 +48,21 @@ public class InvoiceController {
     public record UpdateInvoiceRequest(String status, LocalDate dueDate, String paymentTerms) {
     }
 
+    public record LineRow(String kind, String description, BigDecimal quantity, String unit, BigDecimal unitPrice,
+                          BigDecimal amount, BigDecimal workShare) {
+        static LineRow from(com.erp.backend.entities.InvoiceLine line) {
+            return new LineRow(line.getKind().name(), line.getDescription(), line.getQuantity(), line.getUnit(),
+                line.getUnitPrice(), line.getAmount(), line.getWorkShare());
+        }
+    }
+
     public record InvoiceSummary(Long id, String number, String reference, String status, LocalDate issueDate,
                                  LocalDate dueDate, String paymentTerms, Long customerId, String customerName,
                                  String customerType, Long projectId, String projectName, BigDecimal labourNet,
                                  BigDecimal materialNet, BigDecimal subtotal, BigDecimal vat, BigDecimal total,
                                  BigDecimal householdCredit, String sellerName, String sellerBusinessId,
                                  String sellerAddress, String sellerEmail, String sellerPhone, String sellerIban,
-                                 String sellerBic) {
+                                 String sellerBic, List<LineRow> lines) {
         static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
@@ -67,7 +75,8 @@ public class InvoiceController {
                 invoice.getLabourNet(), invoice.getMaterialNet(), invoice.getSubtotal(), invoice.getVat(),
                 invoice.getTotal(), invoice.getHouseholdCredit(), invoice.getSellerName(), invoice.getSellerBusinessId(),
                 invoice.getSellerAddress(), invoice.getSellerEmail(), invoice.getSellerPhone(),
-                com.erp.backend.services.FinnishIban.format(invoice.getSellerIban()), invoice.getSellerBic());
+                com.erp.backend.services.FinnishIban.format(invoice.getSellerIban()), invoice.getSellerBic(),
+                invoice.getLines().stream().map(LineRow::from).toList());
         }
 
         private static String displayedStatus(Invoice invoice) {

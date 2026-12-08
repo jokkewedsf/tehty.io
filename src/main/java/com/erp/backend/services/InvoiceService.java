@@ -1,6 +1,16 @@
 package com.erp.backend.services;
 
 import com.erp.backend.entities.Customer;
+import com.erp.backend.entities.ExtraWork;
+import com.erp.backend.entities.InvoiceLine;
+import com.erp.backend.entities.ProjectInstalment;
+import com.erp.backend.entities.PurchaseAllocation;
+import com.erp.backend.enums.BillingMode;
+import com.erp.backend.enums.ExtraWorkStatus;
+import com.erp.backend.enums.InvoiceLineKind;
+import com.erp.backend.repositories.ExtraWorkRepository;
+import com.erp.backend.repositories.ProjectInstalmentRepository;
+import com.erp.backend.repositories.PurchaseAllocationRepository;
 import com.erp.backend.entities.Invoice;
 import com.erp.backend.entities.JobMaterial;
 import com.erp.backend.entities.Project;
@@ -16,6 +26,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -27,17 +41,26 @@ public class InvoiceService {
     private final JobMaterialRepository jobMaterialRepository;
     private final TimesheetService timesheetService;
     private final TenantRepository tenantRepository;
+    private final PurchaseAllocationRepository purchaseRepository;
+    private final ExtraWorkRepository extraWorkRepository;
+    private final ProjectInstalmentRepository instalmentRepository;
 
     public InvoiceService(InvoiceRepository invoiceRepository,
                           ProjectRepository projectRepository,
                           JobMaterialRepository jobMaterialRepository,
                           TimesheetService timesheetService,
-                          TenantRepository tenantRepository) {
+                          TenantRepository tenantRepository,
+                          PurchaseAllocationRepository purchaseRepository,
+                          ExtraWorkRepository extraWorkRepository,
+                          ProjectInstalmentRepository instalmentRepository) {
         this.invoiceRepository = invoiceRepository;
         this.projectRepository = projectRepository;
         this.jobMaterialRepository = jobMaterialRepository;
         this.timesheetService = timesheetService;
         this.tenantRepository = tenantRepository;
+        this.purchaseRepository = purchaseRepository;
+        this.extraWorkRepository = extraWorkRepository;
+        this.instalmentRepository = instalmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -51,36 +74,107 @@ public class InvoiceService {
             .orElseThrow(() -> new IllegalArgumentException("Laskua ei löydy"));
     }
 
-    @Transactional
-    public Invoice generateFromProject(Long tenantId, Long projectId) {
+    /**
+     * What the job's next invoice would contain, without saving anything. Time-and-material jobs bill
+     * unbilled hours and materials; every job bills approved extra work and supplier invoice rows marked
+     * to be billed on. Fixed-price jobs bill their contract by payment schedule instead (see invoiceInstalment).
+     */
+    @Transactional(readOnly = true)
+    public Pending pendingForProject(Long tenantId, Long projectId) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
-        // Only what has not been invoiced yet, so pressing the button twice cannot bill the same hours twice.
-        List<TimesheetEntry> entries = timesheetService.findByProject(tenantId, projectId).stream()
-            .filter(entry -> entry.getInvoice() == null).toList();
-        List<JobMaterial> lines = jobMaterialRepository.findByProjectAndTenant(projectId, tenantId).stream()
-            .filter(line -> line.getInvoice() == null).toList();
-        if (entries.isEmpty() && lines.isEmpty()) {
-            throw new IllegalStateException("Työllä ei ole laskuttamattomia tunteja tai materiaaleja");
+        boolean timeAndMaterial = project.getBillingMode() != BillingMode.FIXED_PRICE;
+        List<TimesheetEntry> hours = timeAndMaterial
+            ? timesheetService.findByProject(tenantId, projectId).stream().filter(entry -> entry.getInvoice() == null).toList()
+            : List.of();
+        List<JobMaterial> materials = timeAndMaterial
+            ? jobMaterialRepository.findByProjectAndTenant(projectId, tenantId).stream().filter(line -> line.getInvoice() == null).toList()
+            : List.of();
+        List<PurchaseAllocation> purchases = purchaseRepository.findByProject(projectId, tenantId).stream()
+            .filter(allocation -> allocation.isBillable() && allocation.getInvoice() == null).toList();
+        List<ExtraWork> extras = extraWorkRepository.findByProject(projectId, tenantId).stream()
+            .filter(work -> work.getStatus() == ExtraWorkStatus.APPROVED && work.getInvoice() == null && work.getAmount() != null)
+            .toList();
+
+        List<InvoiceLine> lines = new ArrayList<>();
+        Map<String, List<TimesheetEntry>> byWorkType = new LinkedHashMap<>();
+        for (TimesheetEntry entry : hours) {
+            String key = entry.getWorkType() == null ? "Työ|0" : entry.getWorkType().getName() + "|" + entry.getWorkType().getHourlyRate();
+            byWorkType.computeIfAbsent(key, k -> new ArrayList<>()).add(entry);
         }
+        byWorkType.values().forEach(group -> {
+            BigDecimal total = group.stream().map(entry -> orZero(entry.getTotalHours())).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var workType = group.get(0).getWorkType();
+            BigDecimal rate = workType == null ? BigDecimal.ZERO : orZero(workType.getHourlyRate());
+            InvoiceLine line = InvoiceLine.of(InvoiceLineKind.LABOUR, workType == null ? "Työ" : "Työ: " + workType.getName(),
+                total, "h", rate, total.multiply(rate));
+            lines.add(line);
+        });
+        Map<String, List<JobMaterial>> byMaterial = new LinkedHashMap<>();
+        for (JobMaterial material : materials) {
+            byMaterial.computeIfAbsent(material.getMaterial().getId() + "|" + material.getUnitPrice(), k -> new ArrayList<>()).add(material);
+        }
+        byMaterial.values().forEach(group -> {
+            BigDecimal quantity = group.stream().map(line -> orZero(line.getQuantity())).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var material = group.get(0).getMaterial();
+            lines.add(InvoiceLine.of(InvoiceLineKind.MATERIAL, material.getName() + " (" + material.getSku() + ")",
+                quantity, "kpl", group.get(0).getUnitPrice(), BigDecimal.ZERO));
+        });
+        for (PurchaseAllocation purchase : purchases) {
+            BigDecimal price = purchase.getAmount().multiply(BigDecimal.ONE.add(orZero(purchase.getMarkupPercent())
+                .divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)));
+            String text = purchase.getPurchaseInvoice().getSupplierName() + " " + purchase.getPurchaseInvoice().getInvoiceNumber()
+                + (purchase.getDescription() != null ? ": " + purchase.getDescription()
+                    : purchase.getPurchaseInvoice().getDescription() != null ? ": " + purchase.getPurchaseInvoice().getDescription() : "");
+            lines.add(InvoiceLine.of(InvoiceLineKind.PURCHASE, text, BigDecimal.ONE, "erä", FinnishMoney.money(price), BigDecimal.ZERO));
+        }
+        for (ExtraWork work : extras) {
+            BigDecimal share = work.getAmount().multiply(BigDecimal.valueOf(work.getWorkSharePercent()))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            lines.add(InvoiceLine.of(InvoiceLineKind.EXTRA_WORK, "Lisätyö: " + work.getTitle(), BigDecimal.ONE, "erä",
+                work.getAmount(), share));
+        }
+        return new Pending(project, hours, materials, purchases, extras, lines);
+    }
 
-        BigDecimal labour = entries.stream()
-            .map(entry -> {
-                BigDecimal hours = entry.getTotalHours() == null ? BigDecimal.ZERO : entry.getTotalHours();
-                BigDecimal rate = entry.getWorkType() == null || entry.getWorkType().getHourlyRate() == null
-                    ? BigDecimal.ZERO : entry.getWorkType().getHourlyRate();
-                return hours.multiply(rate);
-            })
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal materials = lines.stream()
-            .map(line -> line.getQuantity().multiply(line.getUnitPrice()))
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-
+    @Transactional
+    public Invoice generateFromProject(Long tenantId, Long projectId) {
+        Pending pending = pendingForProject(tenantId, projectId);
+        if (pending.lines().isEmpty()) {
+            throw new IllegalStateException(pending.project().getBillingMode() == BillingMode.FIXED_PRICE
+                ? "Urakalla ei ole laskutettavia lisätöitä tai ostoja. Laskuta urakka maksuerinä."
+                : "Työllä ei ole laskuttamattomia tunteja tai materiaaleja");
+        }
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
-        Invoice invoice = invoiceRepository.save(build(tenant, project, project.getCustomer(), labour, materials, InvoiceStatus.SENT));
-        entries.forEach(entry -> entry.setInvoice(invoice));
-        lines.forEach(line -> line.setInvoice(invoice));
+        Project project = pending.project();
+        Invoice invoice = invoiceRepository.save(build(tenant, project, project.getCustomer(), pending.lines(), InvoiceStatus.SENT));
+        pending.hours().forEach(entry -> entry.setInvoice(invoice));
+        pending.materials().forEach(line -> line.setInvoice(invoice));
+        pending.purchases().forEach(purchase -> purchase.setInvoice(invoice));
+        pending.extras().forEach(work -> work.setInvoice(invoice));
+        return invoice;
+    }
+
+    /** Bills one instalment of a fixed-price job's payment schedule. */
+    @Transactional
+    public Invoice invoiceInstalment(Long tenantId, Long projectId, Long instalmentId) {
+        ProjectInstalment instalment = instalmentRepository.findInProject(instalmentId, projectId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Maksuerää ei löydy"));
+        if (instalment.getInvoice() != null) {
+            throw new IllegalStateException("Maksuerä on jo laskutettu laskulla " + instalment.getInvoice().getNumber());
+        }
+        Project project = instalment.getProject();
+        List<ProjectInstalment> schedule = instalmentRepository.findByProject(projectId, tenantId);
+        int index = schedule.indexOf(instalment) + 1;
+        int percent = project.getWorkSharePercent() == null ? 0 : project.getWorkSharePercent();
+        BigDecimal share = instalment.getAmount().multiply(BigDecimal.valueOf(percent)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        InvoiceLine line = InvoiceLine.of(InvoiceLineKind.INSTALMENT,
+            "Maksuerä " + index + "/" + schedule.size() + ": " + instalment.getName(), BigDecimal.ONE, "erä", instalment.getAmount(), share);
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
+        Invoice invoice = invoiceRepository.save(build(tenant, project, project.getCustomer(), List.of(line), InvoiceStatus.SENT));
+        instalment.setInvoice(invoice);
         return invoice;
     }
 
@@ -106,16 +200,25 @@ public class InvoiceService {
         return invoiceRepository.save(invoice);
     }
 
+    /** A single work line and a single materials line; kept for callers that only know the two totals. */
     public Invoice build(Tenant tenant, Project project, Customer customer, BigDecimal labourNet, BigDecimal materialNet, InvoiceStatus status) {
+        List<InvoiceLine> lines = new ArrayList<>();
+        if (labourNet.signum() != 0) lines.add(InvoiceLine.of(InvoiceLineKind.LABOUR, "Työ", BigDecimal.ONE, "erä", labourNet, labourNet));
+        if (materialNet.signum() != 0) lines.add(InvoiceLine.of(InvoiceLineKind.MATERIAL, "Materiaalit", BigDecimal.ONE, "erä", materialNet, BigDecimal.ZERO));
+        return build(tenant, project, customer, lines, status);
+    }
+
+    /** An unsaved invoice from its lines. The work share of the lines drives the household tax credit. */
+    public Invoice build(Tenant tenant, Project project, Customer customer, List<InvoiceLine> lines, InvoiceStatus status) {
         if (tenant.getIban() == null || tenant.getIban().isBlank()) {
             throw new IllegalStateException("Lisää yrityksen tilinumero asetuksiin ennen laskutusta");
         }
         if (tenant.getBusinessId() == null || tenant.getBusinessId().isBlank()) {
             throw new IllegalStateException("Lisää yrityksen Y-tunnus asetuksiin ennen laskutusta");
         }
-        BigDecimal labour = FinnishMoney.money(labourNet);
-        BigDecimal material = FinnishMoney.money(materialNet);
-        BigDecimal subtotal = FinnishMoney.money(labour.add(material));
+        BigDecimal subtotal = FinnishMoney.money(lines.stream().map(InvoiceLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal labour = FinnishMoney.money(lines.stream().map(InvoiceLine::getWorkShare).reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal material = FinnishMoney.money(subtotal.subtract(labour));
         BigDecimal vat = FinnishMoney.money(subtotal.multiply(FinnishMoney.VAT_RATE));
         BigDecimal total = FinnishMoney.money(subtotal.add(vat));
         boolean household = customer != null && customer.getType() == CustomerType.PRIVATE;
@@ -151,6 +254,21 @@ public class InvoiceService {
         invoice.setSellerPhone(tenant.getPhone());
         invoice.setSellerIban(tenant.getIban());
         invoice.setSellerBic(tenant.getBic());
+        for (int i = 0; i < lines.size(); i++) {
+            InvoiceLine line = lines.get(i);
+            line.setInvoice(invoice);
+            line.setPosition(i + 1);
+            invoice.getLines().add(line);
+        }
         return invoice;
+    }
+
+    private static BigDecimal orZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /** What the next job invoice would bill, and the rows it would mark as billed. */
+    public record Pending(Project project, List<TimesheetEntry> hours, List<JobMaterial> materials,
+                          List<PurchaseAllocation> purchases, List<ExtraWork> extras, List<InvoiceLine> lines) {
     }
 }

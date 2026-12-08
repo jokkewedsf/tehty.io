@@ -41,4 +41,16 @@ public class PurchaseAllocation {
 
     @Column(length = 200)
     private String description;
+
+    /** Billed on to the customer on the job's next invoice. */
+    @Column(nullable = false)
+    private boolean billable;
+
+    /** Markup added when billed on, e.g. 10 for +10 %. */
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal markupPercent = BigDecimal.ZERO;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invoice_id")
+    private Invoice invoice;
 }

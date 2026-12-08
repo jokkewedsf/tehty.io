@@ -109,4 +109,8 @@ public class Invoice {
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
+
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position")
+    private java.util.List<InvoiceLine> lines = new java.util.ArrayList<>();
 }

@@ -102,15 +102,44 @@ public class PurchaseInvoiceService {
         allocation.setBudgetLine(line);
         allocation.setAmount(amount);
         allocation.setDescription(trimToNull(request.description()));
+        applyBilling(allocation, request.billable(), request.markupPercent());
         invoice.getAllocations().add(allocation);
         return invoice;
+    }
+
+    /** Whether an allocated amount is billed on to the customer, and with what markup. */
+    @Transactional
+    public PurchaseInvoice setBilling(Long tenantId, Long invoiceId, Long allocationId, Boolean billable, BigDecimal markupPercent) {
+        PurchaseInvoice invoice = require(tenantId, invoiceId);
+        PurchaseAllocation allocation = invoice.getAllocations().stream()
+            .filter(item -> item.getId().equals(allocationId)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Kohdistusta ei löydy"));
+        if (allocation.getInvoice() != null) {
+            throw new IllegalStateException("Rivi on jo laskutettu asiakkaalta laskulla " + allocation.getInvoice().getNumber());
+        }
+        applyBilling(allocation, billable, markupPercent);
+        return invoice;
+    }
+
+    private static void applyBilling(PurchaseAllocation allocation, Boolean billable, BigDecimal markupPercent) {
+        BigDecimal markup = markupPercent == null ? BigDecimal.ZERO : markupPercent;
+        if (markup.signum() < 0 || markup.compareTo(BigDecimal.valueOf(500)) > 0) {
+            throw new IllegalArgumentException("Katteen on oltava 0–500 %");
+        }
+        allocation.setBillable(Boolean.TRUE.equals(billable));
+        allocation.setMarkupPercent(markup.setScale(2, RoundingMode.HALF_UP));
     }
 
     @Transactional
     public PurchaseInvoice removeAllocation(Long tenantId, Long invoiceId, Long allocationId) {
         PurchaseInvoice invoice = require(tenantId, invoiceId);
-        boolean removed = invoice.getAllocations().removeIf(allocation -> allocation.getId().equals(allocationId));
-        if (!removed) throw new IllegalArgumentException("Kohdistusta ei löydy");
+        PurchaseAllocation target = invoice.getAllocations().stream()
+            .filter(allocation -> allocation.getId().equals(allocationId)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Kohdistusta ei löydy"));
+        if (target.getInvoice() != null) {
+            throw new IllegalStateException("Rivi on jo laskutettu asiakkaalta laskulla " + target.getInvoice().getNumber());
+        }
+        invoice.getAllocations().remove(target);
         return invoice;
     }
 
@@ -179,6 +208,7 @@ public class PurchaseInvoiceService {
                                  String description) {
     }
 
-    public record AllocationRequest(Long projectId, Long budgetLineId, BigDecimal amount, String description) {
+    public record AllocationRequest(Long projectId, Long budgetLineId, BigDecimal amount, String description,
+                                    Boolean billable, BigDecimal markupPercent) {
     }
 }

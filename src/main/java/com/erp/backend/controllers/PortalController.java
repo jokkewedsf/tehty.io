@@ -13,8 +13,34 @@ public class PortalController {
 
     private final PortalService portalService;
 
-    public PortalController(PortalService portalService) {
+    private final com.erp.backend.services.ContractBillingService billingService;
+
+    public PortalController(PortalService portalService, com.erp.backend.services.ContractBillingService billingService) {
         this.portalService = portalService;
+        this.billingService = billingService;
+    }
+
+    /** The customer's approval page for extra work. */
+    @GetMapping("/extra-work/{token}")
+    public ExtraWorkView extraWork(@PathVariable String token) {
+        return ExtraWorkView.from(billingService.byToken(token));
+    }
+
+    @PostMapping("/extra-work/{token}/respond")
+    public ExtraWorkView respondExtraWork(@PathVariable String token, @RequestBody RespondRequest request) {
+        return ExtraWorkView.from(billingService.respond(token, "ACCEPTED".equals(request.decision()) || "APPROVED".equals(request.decision()),
+            request.name()));
+    }
+
+    public record ExtraWorkView(String title, String description, java.math.BigDecimal amount, java.math.BigDecimal vat,
+                                java.math.BigDecimal total, String status, String decisionName, String projectName, String siteAddress,
+                                CompanyController.CompanyResponse seller) {
+        static ExtraWorkView from(com.erp.backend.entities.ExtraWork work) {
+            java.math.BigDecimal vat = com.erp.backend.services.FinnishMoney.money(work.getAmount().multiply(com.erp.backend.services.FinnishMoney.VAT_RATE));
+            return new ExtraWorkView(work.getTitle(), work.getDescription(), work.getAmount(), vat, work.getAmount().add(vat),
+                work.getStatus().name(), work.getDecisionName(), work.getProject().getName(), work.getProject().getSiteAddress(),
+                CompanyController.CompanyResponse.from(work.getTenant()));
+        }
     }
 
     @GetMapping("/{token}")
