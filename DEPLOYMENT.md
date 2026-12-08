@@ -56,7 +56,7 @@ Paid Render PostgreSQL plans take daily backups. Check the retention for your pl
 
 Production builds and changes its schema only with Flyway, from `src/main/resources/db/migration` (SQL files, plus Java migrations in `src/main/java/db/migration`). Hibernate then validates the entities against it (`ddl-auto=validate`). Development and tests build the schema from the entities.
 
-When you change an entity, add the next migration, e.g. `V6__site_diary.sql`. Never edit a migration that has run in production. `SchemaMigrationTest` fails if the entities and migrations disagree.
+When you change an entity, add the next migration, e.g. `V7__site_diary.sql`. Never edit a migration that has run in production. `SchemaMigrationTest` fails if the entities and migrations disagree.
 
 After renaming or deleting a migration locally, run `mvn clean`: stale copies in `target/` otherwise make Flyway refuse to start.
 
@@ -89,7 +89,7 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 
 ## Security notes
 
-- Login returns a signed bearer token (HS256, 12 hours). The company always comes from the token, never from a header the client sends.
+- Login returns a signed bearer token (HS256, 12 hours). The company always comes from the token (controllers take a `@CompanyId` parameter), never from a header or the host name.
 - Five failed logins lock an email address for 15 minutes. The counter is kept in memory, per server instance.
 - `/api/**` requires login, except login, sign-up, invite acceptance and the customer portal. `/actuator/health` is public for Render's health check; other actuator endpoints are admin-only. Everything else is the public website.
 - The demo data seed never runs with the `prod` profile.
