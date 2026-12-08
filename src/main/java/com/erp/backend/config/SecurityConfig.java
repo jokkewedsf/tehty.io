@@ -32,17 +32,21 @@ public class SecurityConfig {
     private String allowedOrigins;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   UserJwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
         http
+            // Requests authenticate with a bearer token in the Authorization header, never a cookie,
+            // so a cross-site request cannot carry credentials and CSRF tokens are not needed.
             .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/health", "/api/portal/**").permitAll()
+                .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
+                    "/api/auth/health", "/api/auth/invites/**", "/api/portal/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/field/**").hasAnyRole("ADMIN", "FIELD_WORKER")
                 .anyRequest().authenticated())
-            .httpBasic(Customizer.withDefaults());
+            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 
         return http.build();
     }

@@ -5,6 +5,9 @@ export type Session = {
   tenantId: string;
   userId: number;
   mode: "api" | "demo";
+  company?: string;
+  token?: string;
+  expiresAt?: string;
 };
 
 export type Customer = {

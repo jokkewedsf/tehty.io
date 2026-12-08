@@ -9,8 +9,8 @@ A hosted API is optional:
 1. Deploy the Spring Boot backend with the repository root Dockerfile on Render or Railway.
 2. Put a reverse proxy in front of the frontend so `/backend/*` forwards to the API `/api/*`. Static GitHub Pages cannot do that proxy. `BACKEND_URL` is no longer read by the static export.
 3. Set `CORS_ALLOWED_ORIGINS` on the backend to the frontend origin.
-4. In production set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `ADMIN_USERNAME` and `ADMIN_PASSWORD`. There are no default production passwords. The demo seed does not run with the `prod` profile.
-5. `POST /api/auth/register` requires an existing admin and creates a field worker, not another admin.
+4. In production set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` and `APP_PUBLIC_URL` (see Environment Variables). There are no default production passwords. The demo seed does not run with the `prod` profile.
+5. Companies sign up themselves at the login screen (`POST /api/auth/signup`). Their admin invites more users under Käyttäjät (`POST /api/admin/invites`), which returns a one-time invite link valid for 7 days.
 
 The demo API uses an in-memory H2 database and resets on backend restart. Do not store real customer data in it.
 
@@ -41,7 +41,7 @@ This guide describes how to deploy the ERP backend as a multi-tenant SaaS applic
 
 - **Multi-Tenancy Model**: Tenant-per-domain (e.g., `client.yourdomain.com`)
 - **Data Model**: Full tenant isolation with tenant-scoped repository queries
-- **Authentication**: HTTP Basic Auth with Spring Security RBAC
+- **Authentication**: login returns a signed bearer token (JWT, HS256, 12 hours); roles ADMIN and FIELD_WORKER. Five failed logins lock an email address for 15 minutes.
 - **Database**: PostgreSQL with connection pooling (HikariCP)
 - **API**: RESTful endpoints with tenant-context validation
 
@@ -80,11 +80,23 @@ export DB_USERNAME="erpuser"
 export DB_PASSWORD="your-secure-password"
 export DB_SSL_MODE="require"
 
+# Login tokens: required in production, at least 32 characters. Changing it logs everyone out.
+export JWT_SECRET="$(openssl rand -base64 48)"
+export JWT_LIFETIME_HOURS="12"
+
+# Where the frontend is served; used in invite links
+export APP_PUBLIC_URL="https://app.yourdomain.fi"
+export CORS_ALLOWED_ORIGINS="https://app.yourdomain.fi"
+
 # Server Configuration
 export SERVER_PORT="8080"
-export ADMIN_USERNAME="admin"
-export ADMIN_PASSWORD="your-secure-admin-password"
 ```
+
+## Database Migrations
+
+With the `prod` profile, Flyway creates and updates the schema from `src/main/resources/db/migration` at startup, then Hibernate validates the entities against it (`ddl-auto=validate`). Development and tests still build the schema from the entities.
+
+When you change an entity, add a new file such as `V2__add_site_diary.sql`. Never edit a migration that has run in production. `SchemaMigrationTest` fails if the entities and migrations disagree.
 
 ## Build & Deploy
 
@@ -100,32 +112,30 @@ mvn clean package -DskipTests -Pprod
 java -jar target/erp-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 ```
 
-## Tenant Initialization
+## Creating a Company
 
-Create a new tenant:
+Sign up from the login screen, or with the API:
 
 ```bash
-curl -X POST http://localhost:8080/api/auth/register \
+curl -X POST http://localhost:8080/api/auth/signup \
   -H "Content-Type: application/json" \
   -d '{
-    "email": "admin@tenant.yourdomain.com",
-    "password": "admin123",
-    "tenantName": "Tenant Name",
-    "tenantSubdomain": "tenant"
+    "companyName": "Esimerkki Oy",
+    "businessId": "1234567-1",
+    "firstName": "Olli",
+    "lastName": "Omistaja",
+    "email": "olli@esimerkki.fi",
+    "password": "at-least-10-characters"
   }'
 ```
 
-Access tenant by subdomain:
-
-```
-http://tenant.yourdomain.com:8080/api/admin/dashboard
-```
-
-Or by header:
+The response carries `token`. Send it on every request:
 
 ```bash
-curl -H "X-Tenant-Id: tenant" http://localhost:8080/api/admin/dashboard
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/customers
 ```
+
+The company comes from the token, never from a header the client sends.
 
 ## Security Configuration
 
@@ -138,14 +148,9 @@ The PostgreSQL configuration expects SSL connections in production:
 spring.datasource.hikari.jdbc-url-properties=sslmode=require&ssl=true
 ```
 
-### Admin Credentials
+### Login Tokens
 
-Change default admin credentials immediately:
-
-```bash
-export ADMIN_USERNAME="your-secure-username"
-export ADMIN_PASSWORD="your-secure-password"
-```
+Keep `JWT_SECRET` in the hosting provider's secret store, never in the repository. Rotating it signs every user out.
 
 ## Connection Pooling
 

@@ -4,8 +4,22 @@ import type { Session } from "./types";
 
 const SESSION_KEY = "kentta-session";
 
-let memoryPassword: string | null = null;
 let memorySession: Session | null = null;
+
+type AuthResponse = {
+  email: string;
+  name: string;
+  role: string;
+  tenantId: number;
+  userId: number;
+  company: string;
+  token: string;
+  expiresAt: string;
+};
+
+function expired(session: Session) {
+  return session.mode === "api" && (!session.token || !session.expiresAt || Date.parse(session.expiresAt) <= Date.now());
+}
 
 export function loadSession(): Session | null {
   if (memorySession) return memorySession;
@@ -14,7 +28,7 @@ export function loadSession(): Session | null {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Session;
-    if (parsed.mode !== "demo" || !parsed.email) return null;
+    if (!parsed.email || expired(parsed)) return null;
     memorySession = parsed;
     return parsed;
   } catch {
@@ -29,12 +43,12 @@ export function currentSession(): Session | null {
 function persist(session: Session | null) {
   memorySession = session;
   if (typeof window === "undefined") return;
-  if (session?.mode === "demo") sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  // The login token lives in sessionStorage: it survives a page reload but not closing the tab.
+  if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   else sessionStorage.removeItem(SESSION_KEY);
 }
 
 export function logout() {
-  memoryPassword = null;
   persist(null);
 }
 
@@ -59,24 +73,12 @@ export async function login(email: string, password: string): Promise<Session> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-    if (!response.ok) throw new Error("Virheellinen sähköposti tai salasana");
-    const body = await response.json() as { email: string; name: string; role: string; tenantId: number; userId: number };
-    memoryPassword = password;
-    const session: Session = {
-      email: body.email,
-      name: body.name,
-      role: body.role,
-      tenantId: String(body.tenantId),
-      userId: body.userId,
-      mode: "api",
-    };
-    persist(session);
-    return session;
+    if (!response.ok) throw new Error(await errorMessage(response, "Virheellinen sähköposti tai salasana"));
+    return startSession(await response.json() as AuthResponse);
   }
 
   const user = DEMO_USERS.find((item) => item.email === email && item.password === password);
   if (!user) throw new Error("Virheellinen sähköposti tai salasana");
-  memoryPassword = null;
   const session: Session = {
     email: user.email,
     name: user.name,
@@ -87,6 +89,67 @@ export async function login(email: string, password: string): Promise<Session> {
   };
   persist(session);
   return session;
+}
+
+function startSession(body: AuthResponse): Session {
+  const session: Session = {
+    email: body.email,
+    name: body.name,
+    role: body.role,
+    tenantId: String(body.tenantId),
+    userId: body.userId,
+    company: body.company,
+    token: body.token,
+    expiresAt: body.expiresAt,
+    mode: "api",
+  };
+  persist(session);
+  return session;
+}
+
+async function errorMessage(response: Response, fallback: string) {
+  try {
+    const payload = await response.json() as { message?: string };
+    return payload.message || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function authPost(path: string, body: unknown, fallback: string): Promise<Session> {
+  if (!(await backendReachable())) throw new Error("Palvelimeen ei saada yhteyttä. Demo-tilassa uusia tilejä ei voi luoda.");
+  const response = await fetch(`/backend${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(await errorMessage(response, fallback));
+  return startSession(await response.json() as AuthResponse);
+}
+
+export type SignUpForm = {
+  companyName: string;
+  businessId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+};
+
+export function signUp(form: SignUpForm): Promise<Session> {
+  return authPost("/auth/signup", form, "Tilin luominen epäonnistui");
+}
+
+export type InviteDetails = { email: string; firstName: string; lastName: string; company: string; role: string };
+
+export async function fetchInvite(token: string): Promise<InviteDetails> {
+  const response = await fetch(`/backend/auth/invites/${encodeURIComponent(token)}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(await errorMessage(response, "Kutsu ei ole voimassa"));
+  return response.json() as Promise<InviteDetails>;
+}
+
+export function acceptInvite(token: string, password: string): Promise<Session> {
+  return authPost("/auth/invites/accept", { token, password }, "Kutsun hyväksyminen epäonnistui");
 }
 
 export async function publicRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -134,10 +197,11 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   }
 
   const headers: Record<string, string> = {};
-  if (memoryPassword) {
-    headers.Authorization = `Basic ${btoa(`${session.email}:${memoryPassword}`)}`;
-    headers["X-Tenant-Id"] = session.tenantId;
+  if (expired(session)) {
+    logout();
+    throw new Error("Kirjautuminen vanheni. Kirjaudu uudelleen.");
   }
+  headers.Authorization = `Bearer ${session.token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let response: Response;
@@ -155,16 +219,11 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   if (response.status === 404 && type.includes("text/html")) {
     throw new Error("Palvelimeen ei saada yhteyttä");
   }
-  if (!response.ok) {
-    let message = "Pyyntö epäonnistui";
-    try {
-      const payload = await response.json() as { message?: string };
-      if (payload.message) message = payload.message;
-    } catch {
-      message = response.status === 401 ? "Kirjautuminen vanheni" : message;
-    }
-    throw new Error(message);
+  if (response.status === 401) {
+    logout();
+    throw new Error("Kirjautuminen vanheni. Kirjaudu uudelleen.");
   }
+  if (!response.ok) throw new Error(await errorMessage(response, "Pyyntö epäonnistui"));
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

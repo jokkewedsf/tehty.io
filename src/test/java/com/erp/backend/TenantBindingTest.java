@@ -6,7 +6,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,7 +20,7 @@ class TenantBindingTest {
     @Test
     void mismatchedTenantHeaderIsRejected() throws Exception {
         mockMvc.perform(get("/api/customers")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "999"))
             .andExpect(status().isForbidden());
     }
@@ -29,7 +28,7 @@ class TenantBindingTest {
     @Test
     void missingTenantHeaderUsesTheAuthenticatedUsersTenant() throws Exception {
         mockMvc.perform(get("/api/customers")
-                .with(httpBasic("admin@demo.local", "admin123")))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].name").exists());
     }

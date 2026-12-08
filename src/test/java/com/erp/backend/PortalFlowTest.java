@@ -8,7 +8,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.hasItem;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -38,7 +37,7 @@ class PortalFlowTest {
             .andExpect(jsonPath("$.quote.respondedAt").exists());
 
         mockMvc.perform(get("/api/quotes")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.quoteNumber == 'TAR-2408')].status", hasItem("ACCEPTED")));

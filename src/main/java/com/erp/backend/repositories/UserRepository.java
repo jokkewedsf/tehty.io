@@ -13,6 +13,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT u FROM User u JOIN FETCH u.tenant WHERE u.email = :email")
     Optional<User> findWithTenantByEmail(@Param("email") String email);
+    @Query("SELECT u FROM User u JOIN FETCH u.tenant WHERE u.id = :id")
+    Optional<User> findWithTenantById(@Param("id") Long id);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    @Query("SELECT u FROM User u WHERE u.tenant.id = :tenantId ORDER BY u.lastName, u.firstName")
+    List<User> findByTenant(@Param("tenantId") Long tenantId);
+
     Optional<User> findByEmailAndTenantId(String email, Long tenantId);
 
     @Query("SELECT u FROM User u WHERE u.id = :id AND u.tenant.id = :tenantId")

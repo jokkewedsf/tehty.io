@@ -12,7 +12,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,7 +37,7 @@ class QuoteProjectConversionTest {
         quoteRepository.save(quote);
 
         mockMvc.perform(post("/api/quotes/{quoteId}/convert-to-project", quote.getId())
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Kitchen renovation project\"}"))

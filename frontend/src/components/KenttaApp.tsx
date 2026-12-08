@@ -1,10 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, Search, Settings, Sun, Users, X } from "lucide-react";
-import { currentSession, login, logout, resetDemoData } from "@/lib/api";
+import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
+import { currentSession, login, logout, resetDemoData, signUp } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
+import { UsersView } from "./users-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Reports, Schedule, Settings as SettingsView, Tasks } from "./modules";
 
 const NAV = [
@@ -42,6 +43,10 @@ export function KenttaApp() {
   }
   if (!session) return <Login onSuccess={setSession} />;
 
+  const company = session.company ?? "Nordic Service Oy";
+  const canManageUsers = session.mode === "api" && session.role === "ADMIN";
+  const nav = canManageUsers ? [...NAV, { id: "Käyttäjät", icon: UserCog }] : NAV;
+
   const refreshDemo = () => {
     resetDemoData();
     setDemoVersion((value) => value + 1);
@@ -60,12 +65,12 @@ export function KenttaApp() {
         <aside className={open ? "sidebar sidebar-open" : "sidebar"}>
           <div className="brand-row">
             <Logo />
-            <div><strong>Kenttä</strong><span>Nordic Service</span></div>
+            <div><strong>Kenttä</strong><span>{company}</span></div>
             <button className="icon-button mobile-close" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko"><X size={18} /></button>
           </div>
-          <div className="workspace-switcher"><div className="workspace-avatar">N</div><div><small>Yritys</small><b>Nordic Service Oy</b></div></div>
+          <div className="workspace-switcher"><div className="workspace-avatar">{company.charAt(0).toUpperCase()}</div><div><small>Yritys</small><b>{company}</b></div></div>
           <nav className="nav-list" aria-label="Päävalikko">
-            {NAV.map(({ id, icon: Icon }) => (
+            {nav.map(({ id, icon: Icon }) => (
               <button className={section === id ? "nav-item active" : "nav-item"} type="button" key={id} onClick={() => { setSection(id); setOpen(false); }}>
                 <Icon size={18} strokeWidth={1.75} /><span>{id}</span>
               </button>
@@ -79,7 +84,7 @@ export function KenttaApp() {
         <section className="content-shell">
           <header className="topbar">
             <button className="icon-button mobile-menu" type="button" onClick={() => setOpen(true)} aria-label="Avaa valikko"><Menu size={20} /></button>
-            <div className="breadcrumbs"><span>Nordic Service Oy</span><b>/</b><strong>{section}</strong></div>
+            <div className="breadcrumbs"><span>{company}</span><b>/</b><strong>{section}</strong></div>
             <div className="topbar-actions">
               <label className="search-box"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hae" aria-label="Hae" /></label>
               <button className="icon-button" type="button" aria-label="Ilmoitukset"><Bell size={18} /></button>
@@ -100,6 +105,7 @@ export function KenttaApp() {
             {section === "Laskut" && <Invoices search={search} />}
             {section === "Raportit" && <Reports />}
             {section === "Asetukset" && <SettingsView />}
+            {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
           </div>
         </section>
       </main>
@@ -125,35 +131,71 @@ function Logo() {
 }
 
 function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) || "");
     setLoading(true);
     setError("");
     try {
-      onSuccess(await login(String(form.get("email") || ""), String(form.get("password") || "")));
+      if (mode === "login") {
+        onSuccess(await login(value("email"), value("password")));
+      } else {
+        if (value("password") !== value("password2")) throw new Error("Salasanat eivät täsmää");
+        onSuccess(await signUp({
+          companyName: value("companyName"),
+          businessId: value("businessId"),
+          firstName: value("firstName"),
+          lastName: value("lastName"),
+          email: value("email"),
+          password: value("password"),
+        }));
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Kirjautuminen epäonnistui");
     } finally {
       setLoading(false);
     }
   };
+  const switchTo = (next: "login" | "signup") => { setMode(next); setError(""); };
   return (
     <main className="app-shell login-shell">
       <div className="login-screen">
         <div className="login-card">
           <Logo />
           <h1>Kenttä</h1>
-          <p>Nordic Service Oy · LVI, sähkö ja kodin huolto</p>
-          <form className="login-form" onSubmit={(event) => void submit(event)}>
-            <label>Sähköposti<input name="email" type="email" defaultValue="admin@demo.local" required /></label>
-            <label>Salasana<input name="password" type="password" defaultValue="admin123" required /></label>
-            {error && <p className="form-error">{error}</p>}
-            <button className="primary-button" type="submit" disabled={loading}>{loading ? "Kirjaudutaan…" : "Kirjaudu sisään"}</button>
-          </form>
-          <small className="demo-note">Demo: admin@demo.local / admin123</small>
+          {mode === "login" ? (
+            <>
+              <p>Työmaat, tunnit, kustannukset ja laskut yhdessä.</p>
+              <form className="login-form" onSubmit={(event) => void submit(event)}>
+                <label>Sähköposti<input name="email" type="email" autoComplete="username" defaultValue="admin@demo.local" required /></label>
+                <label>Salasana<input name="password" type="password" autoComplete="current-password" defaultValue="admin123" required /></label>
+                {error && <p className="form-error">{error}</p>}
+                <button className="primary-button" type="submit" disabled={loading}>{loading ? "Kirjaudutaan…" : "Kirjaudu sisään"}</button>
+              </form>
+              <small className="demo-note">Demo: admin@demo.local / admin123</small>
+              <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>
+            </>
+          ) : (
+            <>
+              <p>Luo yrityksellesi tili. Sinusta tulee tilin ylläpitäjä.</p>
+              <form className="login-form" onSubmit={(event) => void submit(event)}>
+                <label>Yrityksen nimi<input name="companyName" autoComplete="organization" required /></label>
+                <label>Y-tunnus<input name="businessId" placeholder="1234567-8" pattern="\d{7}-\d" required /></label>
+                <label>Etunimi<input name="firstName" autoComplete="given-name" required /></label>
+                <label>Sukunimi<input name="lastName" autoComplete="family-name" required /></label>
+                <label>Sähköposti<input name="email" type="email" autoComplete="email" required /></label>
+                <label>Salasana (vähintään 10 merkkiä)<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
+                <label>Salasana uudelleen<input name="password2" type="password" autoComplete="new-password" minLength={10} required /></label>
+                {error && <p className="form-error">{error}</p>}
+                <button className="primary-button" type="submit" disabled={loading}>{loading ? "Luodaan…" : "Luo tili"}</button>
+              </form>
+              <p className="login-switch">Onko sinulla jo tili? <button type="button" className="link-button" onClick={() => switchTo("login")}>Kirjaudu sisään</button></p>
+            </>
+          )}
         </div>
       </div>
     </main>

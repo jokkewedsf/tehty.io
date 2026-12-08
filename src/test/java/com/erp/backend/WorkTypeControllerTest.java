@@ -7,7 +7,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,7 +22,7 @@ class WorkTypeControllerTest {
     @Test
     void shouldCreateAndListWorkTypesForTenant() throws Exception {
         mockMvc.perform(post("/api/worktypes")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Asennustyö\",\"hourlyRate\":\"58.50\",\"billable\":true}"))
@@ -31,7 +30,7 @@ class WorkTypeControllerTest {
             .andExpect(jsonPath("$.name").value("Asennustyö"));
 
         mockMvc.perform(get("/api/worktypes")
-                .with(httpBasic("admin@demo.local", "admin123"))
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .header("X-Tenant-Id", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].name").exists());

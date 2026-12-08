@@ -1,101 +1,121 @@
 package com.erp.backend.controllers;
 
-import com.erp.backend.entities.Tenant;
+import com.erp.backend.config.CurrentTenant;
 import com.erp.backend.entities.User;
-import com.erp.backend.enums.Role;
-import com.erp.backend.repositories.TenantRepository;
-import com.erp.backend.repositories.UserRepository;
+import com.erp.backend.entities.UserInvite;
+import com.erp.backend.services.AccountService;
+import com.erp.backend.services.LoginAttemptService;
+import com.erp.backend.services.TokenService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final UserRepository userRepository;
-    private final TenantRepository tenantRepository;
-    private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
+    private final TokenService tokenService;
+    private final LoginAttemptService loginAttempts;
+    private final AccountService accountService;
+    private final CurrentTenant currentTenant;
 
-    public AuthController(UserRepository userRepository,
-                         TenantRepository tenantRepository,
-                         PasswordEncoder passwordEncoder,
-                         AuthenticationManager authenticationManager) {
-        this.userRepository = userRepository;
-        this.tenantRepository = tenantRepository;
-        this.passwordEncoder = passwordEncoder;
+    public AuthController(AuthenticationManager authenticationManager,
+                          TokenService tokenService,
+                          LoginAttemptService loginAttempts,
+                          AccountService accountService,
+                          CurrentTenant currentTenant) {
         this.authenticationManager = authenticationManager;
+        this.tokenService = tokenService;
+        this.loginAttempts = loginAttempts;
+        this.accountService = accountService;
+        this.currentTenant = currentTenant;
     }
 
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request) {
+        String email = request.email() == null ? "" : request.email().trim().toLowerCase(java.util.Locale.ROOT);
+        if (loginAttempts.isLocked(email)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(Map.of("message", "Liian monta epäonnistunutta yritystä. Yritä uudelleen 15 minuutin kuluttua."));
+        }
         try {
             Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email(), request.password())
-            );
-
-            User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-            Map<String, Object> body = new HashMap<>();
-            body.put("userId", user.getId());
-            body.put("email", user.getEmail());
-            body.put("role", user.getRole().name());
-            body.put("tenantId", user.getTenant() != null ? user.getTenant().getId() : null);
-            body.put("name", user.getFirstName() + " " + user.getLastName());
-            body.put("message", "Login successful");
-            return ResponseEntity.ok(body);
+                new UsernamePasswordAuthenticationToken(email, request.password()));
+            loginAttempts.succeeded(email);
+            return ResponseEntity.ok(session((User) authentication.getPrincipal()));
         } catch (AuthenticationException e) {
-            Map<String, Object> body = new HashMap<>();
-            body.put("message", "Invalid email or password");
-            return ResponseEntity.status(401).body(body);
+            loginAttempts.failed(email);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", "Virheellinen sähköposti tai salasana"));
         }
     }
 
-    @PostMapping("/register")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterRequest request) {
-        User admin = ((User) org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal());
-        Tenant tenant = admin.getTenant();
-        if (userRepository.findByEmail(request.email()).isPresent()) {
-            throw new IllegalArgumentException("Sähköposti on jo käytössä");
-        }
+    /** Self-serve sign-up: creates the company and its first admin, and logs the admin in. */
+    @PostMapping("/signup")
+    public ResponseEntity<Map<String, Object>> signUp(@RequestBody AccountService.SignUp request) {
+        User admin = accountService.signUp(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(session(admin));
+    }
 
-        User user = new User();
-        user.setTenant(tenant);
-        user.setFirstName(request.firstName());
-        user.setLastName(request.lastName());
-        user.setEmail(request.email());
-        user.setPassword(passwordEncoder.encode(request.password()));
-        user.setRole(Role.FIELD_WORKER);
-        userRepository.save(user);
+    @GetMapping("/me")
+    public Map<String, Object> me() {
+        return profile(currentTenant.requireUser());
+    }
 
-        Map<String, Object> body = new HashMap<>();
-        body.put("tenantId", tenant.getId());
-        body.put("subdomain", tenant.getSubdomain());
-        body.put("message", "Kenttäkäyttäjä luotu");
-        return ResponseEntity.ok(body);
+    /** Lets the invite page show who is invited to which company before a password is chosen. */
+    @GetMapping("/invites/{token}")
+    public Map<String, Object> invite(@PathVariable String token) {
+        UserInvite invite = accountService.findUsableInvite(token);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("email", invite.getEmail());
+        body.put("firstName", invite.getFirstName());
+        body.put("lastName", invite.getLastName());
+        body.put("company", invite.getTenant().getName());
+        body.put("role", invite.getRole().name());
+        return body;
+    }
+
+    @PostMapping("/invites/accept")
+    public ResponseEntity<Map<String, Object>> acceptInvite(@RequestBody AcceptInviteRequest request) {
+        User user = accountService.acceptInvite(request.token(), request.password());
+        return ResponseEntity.status(HttpStatus.CREATED).body(session(user));
     }
 
     @GetMapping("/health")
-    public ResponseEntity<Map<String, String>> health() {
-        Map<String, String> response = new HashMap<>();
-        response.put("status", "ok");
-        return ResponseEntity.ok(response);
+    public Map<String, String> health() {
+        return Map.of("status", "ok");
+    }
+
+    private Map<String, Object> session(User user) {
+        TokenService.IssuedToken token = tokenService.issue(user);
+        Map<String, Object> body = profile(user);
+        body.put("token", token.value());
+        body.put("expiresAt", token.expiresAt().toString());
+        return body;
+    }
+
+    private static Map<String, Object> profile(User user) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("userId", user.getId());
+        body.put("email", user.getEmail());
+        body.put("name", user.getFirstName() + " " + user.getLastName());
+        body.put("role", user.getRole().name());
+        body.put("tenantId", user.getTenant().getId());
+        body.put("company", user.getTenant().getName());
+        return body;
     }
 
     public record LoginRequest(String email, String password) {
     }
 
-    public record RegisterRequest(String companyName, String tenantSubdomain, String firstName, String lastName,
-                                 String email, String password) {
+    public record AcceptInviteRequest(String token, String password) {
     }
 }
