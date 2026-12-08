@@ -41,6 +41,23 @@ public class TimesheetController {
             .map(TimesheetSummary::from).collect(Collectors.toList()));
     }
 
+    /** Hours between two dates. Admins see everyone (or one person with userId); field workers only their own. */
+    @GetMapping
+    public List<TimesheetRow> list(@CompanyId Long tenantId,
+                                   @RequestParam LocalDate from,
+                                   @RequestParam LocalDate to,
+                                   @RequestParam(required = false) Long userId) {
+        User current = currentTenant.requireUser();
+        Long person = current.getRole() == Role.ADMIN ? userId : current.getId();
+        return timesheetService.findInRange(tenantId, from, to, person).stream().map(TimesheetRow::from).toList();
+    }
+
+    @PostMapping("/approve")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public java.util.Map<String, Integer> approve(@CompanyId Long tenantId, @RequestBody ApproveRequest request) {
+        return java.util.Map.of("approved", timesheetService.approve(tenantId, request.ids()));
+    }
+
     @PostMapping
     public ResponseEntity<TimesheetSummary> create(@CompanyId Long tenantId,
                                                    @RequestBody CreateTimesheetRequest request) {
@@ -58,6 +75,21 @@ public class TimesheetController {
     public record CreateTimesheetRequest(Long userId, Long projectId, Long workTypeId, LocalDate workDate,
                                         LocalTime startTime, LocalTime endTime, BigDecimal breakMinutes,
                                         String description, Long budgetLineId) { }
+
+    public record ApproveRequest(List<Long> ids) { }
+
+    public record TimesheetRow(Long id, LocalDate workDate, LocalTime startTime, LocalTime endTime, BigDecimal totalHours,
+                               Long userId, String userName, Long projectId, String projectCode, String projectName,
+                               String workTypeName, String description, String status) {
+        static TimesheetRow from(TimesheetEntry entry) {
+            return new TimesheetRow(entry.getId(), entry.getWorkDate(), entry.getStartTime(), entry.getEndTime(),
+                entry.getTotalHours(), entry.getUser().getId(),
+                entry.getUser().getFirstName() + " " + entry.getUser().getLastName(),
+                entry.getProject().getId(), entry.getProject().getCode(), entry.getProject().getName(),
+                entry.getWorkType() == null ? null : entry.getWorkType().getName(), entry.getDescription(),
+                entry.getStatus().name());
+        }
+    }
 
     public record TimesheetSummary(Long id, Long projectId, Long workTypeId, LocalDate workDate,
                                   LocalTime startTime, LocalTime endTime, BigDecimal totalHours,

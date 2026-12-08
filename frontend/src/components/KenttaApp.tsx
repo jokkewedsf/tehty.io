@@ -7,7 +7,9 @@ import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
 import { PurchasesView } from "./purchases-view";
-import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Reports, Schedule, Settings as SettingsView, Tasks } from "./modules";
+import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
+import { HoursView } from "./hours-view";
+import { ReportsView } from "./reports-view";
 
 const NAV = [
   { id: "Koti", icon: LayoutDashboard },
@@ -106,11 +108,11 @@ export function KenttaApp() {
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} />}
             {section === "Tehtävät" && <Tasks search={search} />}
-            {section === "Tunnit" && <Jobs search={search} isAdmin={session.role === "ADMIN"} />}
+            {section === "Tunnit" && <HoursView isAdmin={isAdmin} userId={session.userId} />}
             {section === "Materiaalit" && <Materials search={search} />}
             {section === "Laskut" && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
-            {section === "Raportit" && <Reports />}
+            {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Asetukset" && <SettingsView canEdit={session.role === "ADMIN"} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
           </div>

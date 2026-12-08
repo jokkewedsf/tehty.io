@@ -1,8 +1,9 @@
 import { COMPANY, LABOR_RATE, addDays, householdCredit, money, paymentTermsText, quoteTotals, todayIso, viitenumero } from "./money";
 import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
+import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
-import type { BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
+import type { BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -320,13 +321,14 @@ function portalView(db: DemoDb, token: string) {
 }
 
 export function demoRequest(method: string, path: string, body?: unknown): unknown {
+  const [pathname, search = ""] = path.split("?");
   const db = read();
-  const result = route(db, method.toUpperCase(), path.split("?")[0], body ?? {});
+  const result = route(db, method.toUpperCase(), pathname, body ?? {}, new URLSearchParams(search));
   write(db);
   return result;
 }
 
-function route(db: DemoDb, method: string, path: string, body: unknown): unknown {
+function route(db: DemoDb, method: string, path: string, body: unknown, query: URLSearchParams): unknown {
   const record = (body ?? {}) as Record<string, unknown>;
 
   if (method === "GET" && path === "/dashboard") {
@@ -723,6 +725,51 @@ function route(db: DemoDb, method: string, path: string, body: unknown): unknown
 
   if (path === "/technicians" && method === "GET") return TECHNICIANS;
 
+  if (path === "/timesheets" && method === "GET") {
+    const from = query.get("from") ?? "";
+    const to = query.get("to") ?? "";
+    if (!from || !to) throw new DemoError("Anna aikaväli");
+    if (to < from) throw new DemoError("Aikavälin loppu on ennen alkua");
+    const person = query.get("userId") ? Number(query.get("userId")) : null;
+    const nameOf = (id: number) => TECHNICIANS.find((tech) => tech.id === id)?.name ?? DEMO_USERS.find((user) => user.userId === id)?.name ?? "Käyttäjä";
+    return db.timesheets
+      .filter((entry) => entry.workDate >= from && entry.workDate <= to && (person === null || (entry.userId ?? 1) === person))
+      .sort((a, b) => a.workDate.localeCompare(b.workDate) || a.startTime.localeCompare(b.startTime))
+      .map((entry): TimesheetRow => {
+        const project = db.projects.find((item) => item.id === entry.projectId);
+        const userId = entry.userId ?? 1;
+        return {
+          id: entry.id, workDate: entry.workDate, startTime: entry.startTime, endTime: entry.endTime, totalHours: entry.totalHours,
+          userId, userName: nameOf(userId), projectId: entry.projectId, projectCode: project?.code ?? "", projectName: project?.name ?? "",
+          workTypeName: entry.workTypeName ?? null, description: entry.description, status: entry.status,
+        };
+      });
+  }
+
+  if (path === "/timesheets/approve" && method === "POST") {
+    const ids = Array.isArray(record.ids) ? (record.ids as unknown[]).map(Number) : [];
+    let approved = 0;
+    for (const entry of db.timesheets.filter((item) => ids.includes(item.id))) {
+      if (entry.status === "SUBMITTED" || entry.status === "DRAFT") {
+        entry.status = "APPROVED";
+        approved += 1;
+      }
+    }
+    return { approved };
+  }
+
+  if (path === "/reports/jobs" && method === "GET") {
+    return db.projects.map((project): JobReport => {
+      const report = costReport(db, project.id);
+      const hours = report.lines.reduce((sum, line) => sum + line.actualHours, report.unbookedHours);
+      return {
+        projectId: project.id, code: project.code, name: project.name, clientName: project.clientName, status: project.status,
+        budgetTotal: report.budgetTotal, actualTotal: report.actualTotal, invoicedNet: report.invoicedNet,
+        marginToDate: report.marginToDate, usedPercent: report.usedPercent, hours: money(hours),
+      };
+    }).sort((a, b) => b.code.localeCompare(a.code));
+  }
+
   const schedule = path.match(/^\/projects\/(\d+)\/schedule$/);
   if (schedule && method === "PUT") {
     const project = must(db.projects.find((item) => item.id === Number(schedule[1])), "Työtä ei löydy");
@@ -878,6 +925,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown): unknown
       totalHours: total,
       status: "SUBMITTED",
       description: optional(record.description),
+      userId: record.userId ? Number(record.userId) : 1,
       budgetLineId: budget?.id ?? null,
       budgetLineCode: budget?.code ?? null,
     };

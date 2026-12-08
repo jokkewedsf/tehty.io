@@ -128,6 +128,8 @@ export type Timesheet = {
   description: string | null;
   budgetLineId?: number | null;
   budgetLineCode?: string | null;
+  /** Who logged the hours (demo store; the API's hours list sends it as TimesheetRow). */
+  userId?: number;
 };
 
 export type JobMaterial = {
@@ -311,4 +313,36 @@ export type DemoDb = {
   purchaseInvoices?: PurchaseInvoice[];
   /** Company details edited in demo mode; the seed company when absent. */
   company?: Company;
+};
+
+/** One logged entry in the hours list, across jobs and people. */
+export type TimesheetRow = {
+  id: number;
+  workDate: string;
+  startTime: string;
+  endTime: string;
+  totalHours: number;
+  userId: number;
+  userName: string;
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  workTypeName: string | null;
+  description: string | null;
+  status: string;
+};
+
+/** A job's figures in the company report; amounts without VAT. */
+export type JobReport = {
+  projectId: number;
+  code: string;
+  name: string;
+  clientName: string;
+  status: string;
+  budgetTotal: number;
+  actualTotal: number;
+  invoicedNet: number;
+  marginToDate: number;
+  usedPercent: number | null;
+  hours: number;
 };

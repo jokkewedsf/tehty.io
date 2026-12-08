@@ -541,21 +541,6 @@ export function Invoices({ search }: { search: string }) {
   );
 }
 
-export function Reports() {
-  const invoices = useData<Invoice[]>("/invoices");
-  const paid = (invoices.data ?? []).filter((invoice) => invoice.status === "PAID").reduce((sum, invoice) => sum + invoice.total, 0);
-  const open = (invoices.data ?? []).filter((invoice) => invoice.status !== "PAID").reduce((sum, invoice) => sum + invoice.total, 0);
-  return (
-    <ModuleFrame title="Raportit" kicker="Talous" text="Avoin ja maksettu laskutus tästä demosta." action="">
-      <StateMessage loading={invoices.loading} error={invoices.error} onRetry={() => void invoices.reload()} />
-      <div className="jobber-summary">
-        <div className="summary-card"><span>Avoinna</span><strong>{formatEuro(open)}</strong><small>Sisältää erääntyneet</small></div>
-        <div className="summary-card"><span>Maksettu</span><strong>{formatEuro(paid)}</strong><small>Merkityt maksetuiksi</small></div>
-      </div>
-    </ModuleFrame>
-  );
-}
-
 export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (company: Company) => void }) {
   const company = useData<Company>("/company");
   const [saving, setSaving] = useState(false);

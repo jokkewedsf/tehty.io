@@ -177,7 +177,7 @@ export async function publicRequest<T>(method: string, path: string, body?: unkn
   const [pathname, search = ""] = path.split("?");
   if (!(await backendReachable())) {
     try {
-      return demoRequest(method, pathname, body) as T;
+      return demoRequest(method, path, body) as T;
     } catch (error) {
       if (error instanceof DemoError) throw new Error(error.message);
       throw error;
@@ -208,7 +208,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
   if (session.mode === "demo") {
     try {
-      return demoRequest(method, pathname, body) as T;
+      return demoRequest(method, path, body) as T;
     } catch (error) {
       if (error instanceof DemoError) throw new Error(error.message);
       throw error;

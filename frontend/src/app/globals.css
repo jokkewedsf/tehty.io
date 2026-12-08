@@ -291,3 +291,19 @@ td span { color: var(--muted); font-size: 12px; }
 .work-type-row { display: grid; grid-template-columns: minmax(140px, 2fr) 1fr 1fr auto; gap: 8px; align-items: center; }
 .work-type-row input { height: 36px; border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; background: var(--surface); min-width: 0; }
 .work-type-head span { color: var(--muted); font-size: 12px; }
+
+/* Hours and reports */
+.hours-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.week-nav { display: flex; align-items: center; gap: 8px; }
+.week-nav strong { min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; }
+.hours-person { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.hours-person select { height: 36px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); padding: 0 8px; }
+.hours-total { margin-left: auto; color: var(--muted); }
+.hours-total b { color: var(--ink); font-size: 16px; margin-left: 4px; }
+.hours-group { margin-bottom: 12px; }
+.hours-group td span { display: block; color: var(--muted); font-size: 12px; }
+.report-row { cursor: pointer; }
+.report-row:hover td { background: var(--bg); }
+.report-table tfoot td { font-weight: 600; border-top: 2px solid var(--line); }
+.report-table td span { display: block; color: var(--muted); font-size: 12px; }
+.over, .report-table .over, .summary-card strong.over { color: var(--bad); }
