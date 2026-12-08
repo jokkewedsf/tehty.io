@@ -102,6 +102,18 @@ class HoursAndReportsTest {
         send(worker, get("/api/reports/jobs"), null).andExpect(status().isForbidden());
     }
 
+    @Test
+    void fieldWorkersCannotSeeSalesOrFinances() throws Exception {
+        send(worker, get("/api/invoices"), null).andExpect(status().isForbidden());
+        send(worker, get("/api/quotes"), null).andExpect(status().isForbidden());
+        send(worker, post("/api/projects/" + project + "/invoices"), null).andExpect(status().isForbidden());
+        send(worker, get("/api/projects/" + project + "/profitability"), null).andExpect(status().isForbidden());
+        // Their work tools still work.
+        send(worker, get("/api/projects/" + project), null).andExpect(status().isOk());
+        send(worker, get("/api/customers"), null).andExpect(status().isOk());
+        send(worker, get("/api/projects/" + project + "/budget-lines"), null).andExpect(status().isOk());
+    }
+
     private long hours(String token, String date, String start, String end) throws Exception {
         return json(send(token, post("/api/timesheets"), body("projectId", project, "workTypeId", workType, "workDate", date,
             "startTime", start, "endTime", end, "breakMinutes", 0)).andExpect(status().isOk())).get("id").asLong();

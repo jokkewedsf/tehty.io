@@ -38,7 +38,7 @@ public class QuoteController {
     }
 
     @GetMapping("/quotes")
-    @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<QuoteSummary>> listQuotes(@CompanyId Long tenantId) {
         return ResponseEntity.ok(quoteRepository.findByTenantId(tenantId).stream()
             .map(QuoteSummary::from)
@@ -53,7 +53,7 @@ public class QuoteController {
     }
 
     @PostMapping("/quotes/{quoteId}/accept")
-    @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<QuoteSummary> acceptQuote(@CompanyId Long tenantId,
                                                     @PathVariable Long quoteId) {
         Quote quote = quoteRepository.findByIdAndTenantId(quoteId, tenantId)
@@ -63,7 +63,7 @@ public class QuoteController {
     }
 
     @PutMapping("/quotes/{quoteId}")
-    @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<QuoteSummary> updateQuote(@CompanyId Long tenantId,
                                                     @PathVariable Long quoteId,
                                                     @RequestBody UpdateQuoteRequest request) {
@@ -77,13 +77,13 @@ public class QuoteController {
     }
 
     @PostMapping("/quotes/{quoteId}/share")
-    @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<QuoteSummary> shareQuote(@CompanyId Long tenantId, @PathVariable Long quoteId) {
         return ResponseEntity.ok(QuoteSummary.from(portalService.share(tenantId, quoteId)));
     }
 
     @PostMapping("/quotes/{quoteId}/convert-to-project")
-    @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProjectSummary> convertToProject(@CompanyId Long tenantId,
                                                            @PathVariable Long quoteId,
                                                            @RequestBody(required = false) ConvertQuoteRequest request) {

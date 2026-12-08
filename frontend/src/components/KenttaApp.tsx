@@ -26,6 +26,9 @@ const NAV = [
   { id: "Asetukset", icon: Settings },
 ];
 
+/** Sections that show the company's sales and finances. */
+const ADMIN_ONLY = ["Tarjoukset", "Laskut", "Raportit"];
+
 export function KenttaApp() {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
@@ -49,10 +52,11 @@ export function KenttaApp() {
   const company = session.company ?? "Nordic Service Oy";
   const canManageUsers = session.mode === "api" && session.role === "ADMIN";
   const isAdmin = session.role === "ADMIN";
+  // Field workers get their work tools; sales and finances are for admins.
   // Purchase invoices go right after sales invoices in the menu.
   const withPurchases = isAdmin
     ? NAV.flatMap((item) => item.id === "Laskut" ? [item, { id: "Ostolaskut", icon: ReceiptText }] : [item])
-    : NAV;
+    : NAV.filter((item) => !ADMIN_ONLY.includes(item.id));
   const nav = canManageUsers ? [...withPurchases, { id: "Käyttäjät", icon: UserCog }] : withPurchases;
 
   const refreshDemo = () => {
@@ -101,16 +105,16 @@ export function KenttaApp() {
             </div>
           </header>
           <div key={`${session.mode}-${demoVersion}`}>
-            {section === "Koti" && <Overview onOpen={setSection} userName={session.name} />}
+            {section === "Koti" && <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin} />}
             {section === "Asiakkaat" && <Customers search={search} />}
-            {section === "Tarjoukset" && <Quotes search={search} />}
+            {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={session.role === "ADMIN"} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
-            {section === "Oma päivä" && <MyDay session={session} focusId={null} />}
+            {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}
             {section === "Tunnit" && <HoursView isAdmin={isAdmin} userId={session.userId} />}
             {section === "Materiaalit" && <Materials search={search} />}
-            {section === "Laskut" && <Invoices search={search} />}
+            {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Asetukset" && <SettingsView canEdit={session.role === "ADMIN"} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
@@ -119,7 +123,7 @@ export function KenttaApp() {
         </section>
       </main>
       <nav className="tabbar" aria-label="Pikavalikko">
-        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Oma päivä", icon: ClipboardList }, { id: "Työt", icon: FolderKanban }, { id: "Laskut", icon: FileText }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
+        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Oma päivä", icon: ClipboardList }, { id: "Työt", icon: FolderKanban }, isAdmin ? { id: "Laskut", icon: FileText } : { id: "Tunnit", icon: Clock3 }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
           <button className={section === id ? "active" : ""} type="button" key={id} onClick={() => id === "Lisää" ? setOpen(true) : setSection(id)}>
             <Icon size={18} strokeWidth={1.75} />{id}
           </button>

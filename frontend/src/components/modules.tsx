@@ -54,11 +54,12 @@ function Breakdown({ labour, material, marginPercent, vat, total, customerType }
   );
 }
 
-export function Overview({ onOpen, userName }: { onOpen: (section: string) => void; userName: string }) {
+export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: string) => void; userName: string; isAdmin: boolean }) {
   const dashboard = useData<import("@/lib/types").DashboardSummary>("/dashboard");
   const projects = useData<Project[]>("/projects");
   const tasks = useData<Task[]>("/tasks");
-  const invoices = useData<Invoice[]>("/invoices");
+  const invoices = useData<Invoice[]>(isAdmin ? "/invoices" : null);
+  const openTasks = (tasks.data ?? []).filter((task) => task.status !== "COMPLETED" && task.status !== "CANCELLED").length;
   const overdue = (invoices.data ?? []).filter((invoice) => invoice.status === "OVERDUE");
   const overdueSum = overdue.reduce((sum, invoice) => sum + invoice.total, 0);
   const counts = [
@@ -77,16 +78,24 @@ export function Overview({ onOpen, userName }: { onOpen: (section: string) => vo
           <p className="subheading">Pyyntö, tarjous, työ ja lasku samassa ketjussa.</p>
         </div>
         <div className="quick-create">
-          <button className="primary-button" type="button" onClick={() => onOpen("Tarjoukset")}><Plus size={16} /> Uusi tarjous</button>
-          <button className="ghost-button" type="button" onClick={() => onOpen("Työt")}><Plus size={15} /> Uusi työ</button>
+          {isAdmin && <button className="primary-button" type="button" onClick={() => onOpen("Tarjoukset")}><Plus size={16} /> Uusi tarjous</button>}
+          <button className={isAdmin ? "ghost-button" : "primary-button"} type="button" onClick={() => onOpen(isAdmin ? "Työt" : "Oma päivä")}>{isAdmin ? <><Plus size={15} /> Uusi työ</> : "Oma päivä"}</button>
         </div>
       </div>
       <StateMessage loading={dashboard.loading} error={dashboard.error} onRetry={() => void dashboard.reload()} />
       <div className="jobber-summary">
         <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><span>Käynnissä tänään</span><strong>{dashboard.data?.todayJobCount ?? (projects.data ?? []).filter((item) => item.status === "ACTIVE").length}</strong><small>Aktiiviset työmaat</small></button>
-        <button className="summary-card" type="button" onClick={() => onOpen("Tunnit")}><span>Tunnit ilman laskua</span><strong>{dashboard.data?.unbilledHours ?? "–"} h</strong><small>Ei vielä laskutettu</small></button>
-        <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><span>Avoimet tarjoukset</span><strong>{dashboard.data?.openQuoteCount ?? "–"}</strong><small>Luonnos tai lähetetty</small></button>
-        <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><span>Erääntyneet</span><strong>{formatEuro(overdueSum)}</strong><small>{overdue.length} laskua</small></button>
+        {isAdmin ? (
+          <>
+            <button className="summary-card" type="button" onClick={() => onOpen("Tunnit")}><span>Tunnit ilman laskua</span><strong>{dashboard.data?.unbilledHours ?? "–"} h</strong><small>Ei vielä laskutettu</small></button>
+            <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><span>Avoimet tarjoukset</span><strong>{dashboard.data?.openQuoteCount ?? "–"}</strong><small>Luonnos tai lähetetty</small></button>
+            <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><span>Erääntyneet</span><strong>{formatEuro(overdueSum)}</strong><small>{overdue.length} laskua</small></button>
+          </>
+        ) : (
+          <>
+            <button className="summary-card" type="button" onClick={() => onOpen("Tehtävät")}><span>Avoimet tehtävät</span><strong>{openTasks}</strong><small>Aloittamatta tai käynnissä</small></button>
+          </>
+        )}
       </div>
       <section className="panel" style={{ marginBottom: 16 }}>
         <p className="section-kicker">Työmaiden tila</p>
@@ -100,7 +109,7 @@ export function Overview({ onOpen, userName }: { onOpen: (section: string) => vo
         <section className="panel">
           <div className="panel-heading"><div><p className="section-kicker">Työmaalla</p><h2>Aktiiviset työt</h2></div></div>
           <StateMessage loading={projects.loading} error={projects.error} empty={(projects.data ?? []).length === 0} onRetry={() => void projects.reload()} />
-          <div className="table-wrap">
+          {(projects.data ?? []).length > 0 && <div className="table-wrap">
             <table>
               <thead><tr><th>Työ</th><th>Asiakas</th><th>Tila</th><th>Eteneminen</th></tr></thead>
               <tbody>
@@ -109,7 +118,7 @@ export function Overview({ onOpen, userName }: { onOpen: (section: string) => vo
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </section>
         <section className="panel">
           <div className="panel-heading"><div><p className="section-kicker">Tehtävät</p><h2>Seuraavat työt</h2></div></div>
@@ -319,12 +328,12 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
   const materials = useData<JobMaterial[]>(`/projects/${project.id}/materials`);
   const catalog = useData<Material[]>("/materials");
   const workTypes = useData<WorkType[]>("/worktypes");
-  const profit = useData<Profitability>(`/projects/${project.id}/profitability`);
+  const profit = useData<Profitability>(isAdmin ? `/projects/${project.id}/profitability` : null);
   const budgetLines = useData<BudgetLineOption[]>(`/projects/${project.id}/budget-lines`);
   const [costVersion, setCostVersion] = useState(0);
   const lines = budgetLines.data ?? [];
   const save = useSave(async () => {
-    await Promise.all([timesheets.reload(), materials.reload(), profit.reload()]);
+    await Promise.all([timesheets.reload(), materials.reload(), isAdmin ? profit.reload() : Promise.resolve()]);
     setCostVersion((value) => value + 1);
     onChanged();
   });
@@ -334,12 +343,12 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
       <section className="panel">
         <div className="panel-heading"><div><p className="section-kicker">{project.code} · {labelStatus(project.status)}</p><h2>{project.name}</h2></div><button className="ghost-button" type="button" onClick={() => setEditing(true)}>Muokkaa</button></div>
         <p className="subheading">{project.clientName} · {project.siteAddress || "Osoite puuttuu"}</p>
-        <div className="kv"><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>
+        {isAdmin && <div className="kv"><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>}
         <div className="kv"><span>Eteneminen</span><b>{project.progressPercent} %</b></div>
-        <div className="kv"><span>Toteutuneet tunnit</span><b>{profit.data?.actualHours ?? 0} h</b></div>
-        <div className="kv"><span>Työmyynti</span><b>{formatEuro(profit.data?.laborRevenue)}</b></div>
+        <div className="kv"><span>Toteutuneet tunnit</span><b>{(timesheets.data ?? []).reduce((sum, entry) => sum + entry.totalHours, 0)} h</b></div>
+        {isAdmin && <div className="kv"><span>Työmyynti</span><b>{formatEuro(profit.data?.laborRevenue)}</b></div>}
         {save.error && <p className="form-error">{save.error}</p>}
-        <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/projects/${project.id}/invoices`); })}>Luo lasku työstä</button>
+        {isAdmin && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/projects/${project.id}/invoices`); })}>Luo lasku työstä</button>}
       </section>
       {isAdmin && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
       <div className="split">

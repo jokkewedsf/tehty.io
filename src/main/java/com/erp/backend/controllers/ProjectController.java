@@ -168,6 +168,7 @@ public class ProjectController {
     }
 
     @PostMapping("/{projectId}/invoices")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<InvoiceController.InvoiceSummary> invoiceProject(@CompanyId Long tenantId,
                                                                            @PathVariable Long projectId) {
         return ResponseEntity.ok(InvoiceController.InvoiceSummary.from(invoiceService.generateFromProject(tenantId, projectId)));
@@ -250,6 +251,7 @@ public class ProjectController {
     }
 
     @GetMapping("/{projectId}/profitability")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProjectProfitability> profitability(@CompanyId Long tenantId,
                                                               @PathVariable Long projectId) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
