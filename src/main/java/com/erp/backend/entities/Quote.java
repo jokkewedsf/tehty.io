@@ -11,7 +11,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "quotes")
+@Table(name = "quotes",
+       uniqueConstraints = @UniqueConstraint(name = "uk_quote_tenant_number", columnNames = {"tenant_id", "quote_number"}))
 @NoArgsConstructor
 @Getter
 @Setter
@@ -20,7 +21,7 @@ public class Quote {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String quoteNumber;
 
     @Column(nullable = false)

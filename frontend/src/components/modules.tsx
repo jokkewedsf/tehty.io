@@ -8,9 +8,10 @@ import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { Company, Customer, Invoice, JobMaterial, Material, Product, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Product, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
+import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
 
@@ -286,7 +287,7 @@ export function Quotes({ search }: { search: string }) {
   );
 }
 
-export function Jobs({ search, focusId = null }: { search: string; focusId?: number | null }) {
+export function Jobs({ search, focusId = null, isAdmin = false }: { search: string; focusId?: number | null; isAdmin?: boolean }) {
   const query = useData<Project[]>("/projects");
   const rows = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
   const [selectedId, setSelectedId] = useState<number | null>(focusId);
@@ -307,7 +308,7 @@ export function Jobs({ search, focusId = null }: { search: string; focusId?: num
           </button>
         ))}
       </div>
-      {selected && <JobDetail project={selected} onChanged={() => void query.reload()} />}
+      {selected && <JobDetail key={selected.id} project={selected} isAdmin={isAdmin} onChanged={() => void query.reload()} />}
       {creating && (
         <Editor title="Uusi työ" kicker="Työ" onClose={() => setCreating(false)} saving={save.saving} error={save.error} submitLabel="Luo työ" onSubmit={(event) => {
           const form = readForm(event);
@@ -327,13 +328,20 @@ export function Jobs({ search, focusId = null }: { search: string; focusId?: num
   );
 }
 
-function JobDetail({ project, onChanged }: { project: Project; onChanged: () => void }) {
+function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChanged: () => void; isAdmin: boolean }) {
   const timesheets = useData<Timesheet[]>(`/timesheets/project/${project.id}`);
   const materials = useData<JobMaterial[]>(`/projects/${project.id}/materials`);
   const catalog = useData<Material[]>("/materials");
   const workTypes = useData<WorkType[]>("/worktypes");
   const profit = useData<Profitability>(`/projects/${project.id}/profitability`);
-  const save = useSave(async () => { await Promise.all([timesheets.reload(), materials.reload(), profit.reload()]); onChanged(); });
+  const budgetLines = useData<BudgetLineOption[]>(`/projects/${project.id}/budget-lines`);
+  const [costVersion, setCostVersion] = useState(0);
+  const lines = budgetLines.data ?? [];
+  const save = useSave(async () => {
+    await Promise.all([timesheets.reload(), materials.reload(), profit.reload()]);
+    setCostVersion((value) => value + 1);
+    onChanged();
+  });
   const [editing, setEditing] = useState(false);
   return (
     <div className="detail-stack">
@@ -347,14 +355,21 @@ function JobDetail({ project, onChanged }: { project: Project; onChanged: () => 
         {save.error && <p className="form-error">{save.error}</p>}
         <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/projects/${project.id}/invoices`); })}>Luo lasku työstä</button>
       </section>
+      {isAdmin && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
       <div className="split">
         <section className="panel">
           <h2>Tunnit</h2>
           <StateMessage loading={timesheets.loading} error={timesheets.error} empty={(timesheets.data ?? []).length === 0} onRetry={() => void timesheets.reload()} />
-          {(timesheets.data ?? []).map((entry) => <div className="kv" key={entry.id}><span>{entry.workDate} · {entry.description || entry.workTypeName}</span><b>{entry.totalHours} h</b></div>)}
+          {(timesheets.data ?? []).map((entry) => (
+            <div className="kv booked-row" key={entry.id}>
+              <span>{entry.workDate} · {entry.description || entry.workTypeName}{!isAdmin && entry.budgetLineCode ? ` · ${entry.budgetLineCode}` : ""}</span>
+              {isAdmin && lines.length > 0 && <RebookSelect lines={lines} value={entry.budgetLineId} disabled={save.saving} onChange={(lineId) => void save.run(async () => { await request("PUT", `/projects/${project.id}/timesheets/${entry.id}/budget-line`, { budgetLineId: lineId }); })} />}
+              <b>{entry.totalHours} h</b>
+            </div>
+          ))}
           <form className="inline-form" onSubmit={(event) => {
             const form = readForm(event);
-            void save.run(async () => { await request("POST", "/timesheets", { projectId: project.id, userId: 1, workTypeId: Number(form.get("workTypeId")), workDate: form.get("workDate"), startTime: form.get("startTime"), endTime: form.get("endTime"), breakMinutes: Number(form.get("breakMinutes") || 0), description: form.get("description") }); });
+            void save.run(async () => { await request("POST", "/timesheets", { projectId: project.id, workTypeId: Number(form.get("workTypeId")), workDate: form.get("workDate"), startTime: form.get("startTime"), endTime: form.get("endTime"), breakMinutes: Number(form.get("breakMinutes") || 0), description: form.get("description"), budgetLineId: readBudgetLine(form) }); });
           }}>
             <Field label="Työlaji"><select name="workTypeId">{(workTypes.data ?? []).map((type) => <option key={type.id} value={type.id}>{type.name} · {formatEuro(type.hourlyRate)}/h</option>)}</select></Field>
             <Field label="Päivä"><input name="workDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></Field>
@@ -362,19 +377,27 @@ function JobDetail({ project, onChanged }: { project: Project; onChanged: () => 
             <Field label="Loppu"><input name="endTime" type="time" required defaultValue="16:00" /></Field>
             <Field label="Tauko min"><input name="breakMinutes" type="number" min="0" defaultValue="30" /></Field>
             <Field label="Kuvaus"><input name="description" placeholder="Mitä työmaalla tehtiin?" /></Field>
+            {lines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect lines={lines.filter((line) => line.costType === "LABOUR")} /></Field>}
             <button className="ghost-button" type="submit">Kirjaa tunnit</button>
           </form>
         </section>
         <section className="panel">
           <h2>Materiaalit</h2>
           <StateMessage loading={materials.loading} error={materials.error} empty={(materials.data ?? []).length === 0} onRetry={() => void materials.reload()} />
-          {(materials.data ?? []).map((line) => <div className="kv" key={line.id}><span>{line.sku} · {line.name} × {line.quantity}</span><b>{formatEuro(line.quantity * line.unitPrice)}</b></div>)}
+          {(materials.data ?? []).map((line) => (
+            <div className="kv booked-row" key={line.id}>
+              <span>{line.sku} · {line.name} × {line.quantity}{!isAdmin && line.budgetLineCode ? ` · ${line.budgetLineCode}` : ""}</span>
+              {isAdmin && lines.length > 0 && <RebookSelect lines={lines} value={line.budgetLineId} disabled={save.saving} onChange={(lineId) => void save.run(async () => { await request("PUT", `/projects/${project.id}/materials/${line.id}/budget-line`, { budgetLineId: lineId }); })} />}
+              <b>{formatEuro(line.quantity * line.unitPrice)}</b>
+            </div>
+          ))}
           <form className="inline-form" onSubmit={(event) => {
             const form = readForm(event);
-            void save.run(async () => { await request("POST", `/projects/${project.id}/materials`, { materialId: Number(form.get("materialId")), quantity: Number(form.get("quantity") || 1) }); });
+            void save.run(async () => { await request("POST", `/projects/${project.id}/materials`, { materialId: Number(form.get("materialId")), quantity: Number(form.get("quantity") || 1), budgetLineId: readBudgetLine(form) }); });
           }}>
             <Field label="Tuote"><select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
             <Field label="Määrä"><input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></Field>
+            {lines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect lines={lines.filter((line) => line.costType !== "LABOUR")} /></Field>}
             <button className="ghost-button" type="submit">Lisää työlle</button>
           </form>
         </section>

@@ -9,7 +9,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "materials")
+@Table(name = "materials",
+       uniqueConstraints = @UniqueConstraint(name = "uk_material_tenant_sku", columnNames = {"tenant_id", "sku"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -21,7 +22,7 @@ public class Material {
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String sku;
 
     @Column(length = 100)

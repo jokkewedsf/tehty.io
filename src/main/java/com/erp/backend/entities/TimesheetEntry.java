@@ -37,6 +37,11 @@ public class TimesheetEntry {
     @JoinColumn(name = "work_type_id")
     private WorkType workType;
 
+    /** The project budget line these hours are booked to; null until someone books them. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "budget_line_id")
+    private ProjectBudgetLine budgetLine;
+
     @Column(nullable = false)
     private LocalDate workDate;
 

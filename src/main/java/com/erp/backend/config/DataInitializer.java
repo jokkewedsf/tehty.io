@@ -47,6 +47,9 @@ import java.time.LocalDateTime;
 @Profile("!prod")
 public class DataInitializer implements CommandLineRunner {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.repositories.ProjectBudgetLineRepository budgetLineRepository;
+
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
@@ -278,6 +281,7 @@ public class DataInitializer implements CommandLineRunner {
             entry.setTotalHours(new BigDecimal("6.50"));
             entry.setDescription("Ulkoyksikön asennus");
             entry.setStatus(TimesheetStatus.SUBMITTED);
+            entry.setBudgetLine(seedBudget(tenant, terrace));
             timesheetEntryRepository.save(entry);
         }
 
@@ -285,6 +289,31 @@ public class DataInitializer implements CommandLineRunner {
             invoiceRepository.save(seedInvoice(tenant, heatPump, kallio, new BigDecimal("4200"), new BigDecimal("1860"), InvoiceStatus.SENT, "L-1048"));
             invoiceRepository.save(seedInvoice(tenant, terrace, mira, new BigDecimal("1680"), new BigDecimal("399.20"), InvoiceStatus.PAID, "L-1046"));
         }
+    }
+
+    /** A cost budget for the terrace job; returns its labour line. */
+    private com.erp.backend.entities.ProjectBudgetLine seedBudget(Tenant tenant, Project project) {
+        com.erp.backend.entities.ProjectBudgetLine labour = budgetLine(tenant, project, "1610", "Vedeneristystyö",
+            com.erp.backend.enums.CostType.LABOUR, "900.00", "20");
+        budgetLineRepository.save(budgetLine(tenant, project, "1620", "Vedeneristysmateriaalit",
+            com.erp.backend.enums.CostType.MATERIAL, "400.00", null));
+        budgetLineRepository.save(budgetLine(tenant, project, "1690", "Työmaan yleiskulut",
+            com.erp.backend.enums.CostType.OTHER, "120.00", null));
+        return budgetLineRepository.save(labour);
+    }
+
+    private com.erp.backend.entities.ProjectBudgetLine budgetLine(Tenant tenant, Project project, String code, String name,
+                                                                  com.erp.backend.enums.CostType type, String amount, String hours) {
+        com.erp.backend.entities.ProjectBudgetLine line = new com.erp.backend.entities.ProjectBudgetLine();
+        line.setTenant(tenant);
+        line.setProject(project);
+        line.setCode(code);
+        line.setName(name);
+        line.setCostType(type);
+        line.setBudgetAmount(new BigDecimal(amount));
+        line.setBudgetHours(hours == null ? null : new BigDecimal(hours));
+        line.setCreatedAt(java.time.LocalDateTime.now());
+        return line;
     }
 
     private Invoice seedInvoice(Tenant tenant, Project project, Customer customer, BigDecimal labour, BigDecimal material, InvoiceStatus status, String number) {

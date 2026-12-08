@@ -1,5 +1,6 @@
 package com.erp.backend.services;
 
+import com.erp.backend.entities.ProjectBudgetLine;
 import com.erp.backend.entities.*;
 import com.erp.backend.enums.TimesheetStatus;
 import com.erp.backend.repositories.*;
@@ -43,6 +44,16 @@ public class TimesheetService {
     public TimesheetEntry create(Long tenantId, Long userId, Long projectId, Long workTypeId,
                                  LocalDate workDate, LocalTime startTime, LocalTime endTime,
                                  BigDecimal breakMinutes, String description) {
+        return create(tenantId, userId, projectId, workTypeId, workDate, startTime, endTime, breakMinutes, description, null);
+    }
+
+    @Transactional
+    public TimesheetEntry create(Long tenantId, Long userId, Long projectId, Long workTypeId,
+                                 LocalDate workDate, LocalTime startTime, LocalTime endTime,
+                                 BigDecimal breakMinutes, String description, ProjectBudgetLine budgetLine) {
+        if (startTime == null || endTime == null) {
+            throw new IllegalArgumentException("Anna alku- ja loppuaika");
+        }
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
         User user = userRepository.findByIdAndTenantId(userId, tenantId)
@@ -69,6 +80,10 @@ public class TimesheetService {
         entry.setBreakMinutes(breaks);
         entry.setTotalHours(totalMinutes.divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
         entry.setDescription(description);
+        if (budgetLine != null && !budgetLine.getProject().getId().equals(project.getId())) {
+            throw new IllegalArgumentException("Budjettirivi kuuluu toiseen työhön");
+        }
+        entry.setBudgetLine(budgetLine);
         entry.setStatus(TimesheetStatus.SUBMITTED);
         entry.setCreatedAt(LocalDateTime.now());
         entry.setUpdatedAt(LocalDateTime.now());

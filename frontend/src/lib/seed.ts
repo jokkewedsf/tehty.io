@@ -27,7 +27,7 @@ function quoteRow(id: number, quoteNumber: string, title: string, status: string
   };
 }
 
-const DEMO_VERSION = 6;
+const DEMO_VERSION = 7;
 
 function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusinessId" | "householdCredit" | "subtotal" | "vat" | "total"> & { subtotal?: number; vat?: number; total?: number }): Invoice {
   const subtotal = money(partial.labourNet + partial.materialNet);
@@ -120,12 +120,17 @@ export function buildSeed(): DemoDb {
     ],
     timesheets: [
       { id: 1, projectId: 1, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -2), startTime: "08:00", endTime: "15:30", totalHours: 7, status: "SUBMITTED", description: "Ulkoyksikön asennus ja läpiviennit" },
-      { id: 2, projectId: 3, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -1), startTime: "09:00", endTime: "14:00", totalHours: 5, status: "SUBMITTED", description: "Terassin pohjan vedeneristys" },
+      { id: 2, projectId: 3, workTypeId: 1, workTypeName: "Asennustyö", workDate: addDays(today, -1), startTime: "09:00", endTime: "14:00", totalHours: 5, status: "SUBMITTED", description: "Terassin pohjan vedeneristys", budgetLineId: 101, budgetLineCode: "1610" },
       { id: 3, projectId: 4, workTypeId: 2, workTypeName: "Kunnossapito", workDate: today, startTime: "08:00", endTime: "11:30", totalHours: 3.5, status: "SUBMITTED", description: "Ilmanvaihdon loppukatselmus" },
     ],
     jobMaterials: [
       { id: 1, projectId: 1, materialId: 1, name: "Lämpöpumpun suodatinsarja", sku: "MAT-102", quantity: 2, unitPrice: 32.5 },
-      { id: 2, projectId: 3, materialId: 3, name: "Vedeneristysmatto", sku: "MAT-064", quantity: 8, unitPrice: 49.9 },
+      { id: 2, projectId: 3, materialId: 3, name: "Vedeneristysmatto", sku: "MAT-064", quantity: 8, unitPrice: 49.9, unitCost: 28.5, budgetLineId: 102, budgetLineCode: "1620" },
+    ],
+    budgetLines: [
+      { id: 101, projectId: 3, code: "1610", name: "Vedeneristystyö", costType: "LABOUR", budgetAmount: 900, budgetHours: 20 },
+      { id: 102, projectId: 3, code: "1620", name: "Vedeneristysmateriaalit", costType: "MATERIAL", budgetAmount: 400, budgetHours: null },
+      { id: 103, projectId: 3, code: "1690", name: "Työmaan yleiskulut", costType: "OTHER", budgetAmount: 120, budgetHours: null },
     ],
     invoices: [
       invoice({ id: 1, number: "L-1048", status: "SENT", issueDate: addDays(today, -3), dueDate: addDays(today, 11), paymentTerms: COMPANY.paymentTerms, customerId: 1, customerName: "Kallio & Co.", customerType: "COMPANY", projectId: 1, projectName: "Ilmalämpöpumpun asennus", labourNet: 4200, materialNet: 1860 }),

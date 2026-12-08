@@ -45,6 +45,9 @@ public class MaterialService {
                                   BigDecimal reorderPoint) {
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+        if (sku != null && materialRepository.findBySkuAndTenant(sku.trim(), tenantId).isPresent()) {
+            throw new IllegalStateException("Tuotekoodi " + sku.trim() + " on jo käytössä");
+        }
 
         Material material = new Material();
         material.setTenant(tenant);

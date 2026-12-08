@@ -126,6 +126,8 @@ export type Timesheet = {
   totalHours: number;
   status: string;
   description: string | null;
+  budgetLineId?: number | null;
+  budgetLineCode?: string | null;
 };
 
 export type JobMaterial = {
@@ -136,6 +138,43 @@ export type JobMaterial = {
   sku: string;
   quantity: number;
   unitPrice: number;
+  /** Purchase price per unit when used. Only kept in the demo store; the API does not send it. */
+  unitCost?: number | null;
+  budgetLineId?: number | null;
+  budgetLineCode?: string | null;
+};
+
+export type CostType = "LABOUR" | "MATERIAL" | "SUBCONTRACT" | "EQUIPMENT" | "OTHER";
+
+/** A project budget line as anyone booking costs sees it: no figures. */
+export type BudgetLineOption = { id: number; code: string; name: string; costType: CostType };
+
+export type BudgetLine = BudgetLineOption & { budgetAmount: number; budgetHours: number | null; projectId?: number; createdAt?: string };
+
+export type CostReportLine = {
+  id: number;
+  code: string;
+  name: string;
+  costType: CostType;
+  budget: number;
+  budgetHours: number | null;
+  actual: number;
+  actualHours: number;
+  remaining: number;
+  usedPercent: number | null;
+};
+
+export type CostReport = {
+  projectId: number;
+  lines: CostReportLine[];
+  unbookedActual: number;
+  unbookedHours: number;
+  budgetTotal: number;
+  actualTotal: number;
+  remainingTotal: number;
+  usedPercent: number | null;
+  invoicedNet: number;
+  marginToDate: number;
 };
 
 export type Invoice = {
@@ -225,6 +264,7 @@ export type DemoDb = {
   timesheets: Timesheet[];
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
+  budgetLines?: BudgetLine[];
   /** Company details edited in demo mode; the seed company when absent. */
   company?: Company;
 };

@@ -10,6 +10,7 @@ import com.erp.backend.repositories.MaterialRepository;
 import com.erp.backend.repositories.ProjectRepository;
 import com.erp.backend.repositories.TenantRepository;
 import com.erp.backend.services.InvoiceService;
+import com.erp.backend.services.ProjectBudgetService;
 import com.erp.backend.services.TimesheetService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -36,11 +37,12 @@ public class ProjectController {
     private final JobMaterialRepository jobMaterialRepository;
     private final InvoiceService invoiceService;
     private final ObjectMapper objectMapper;
+    private final ProjectBudgetService budgetService;
 
     public ProjectController(ProjectRepository projectRepository, TenantRepository tenantRepository,
                              TimesheetService timesheetService, MaterialRepository materialRepository,
                              JobMaterialRepository jobMaterialRepository, InvoiceService invoiceService,
-                             ObjectMapper objectMapper) {
+                             ObjectMapper objectMapper, ProjectBudgetService budgetService) {
         this.projectRepository = projectRepository;
         this.tenantRepository = tenantRepository;
         this.timesheetService = timesheetService;
@@ -48,6 +50,7 @@ public class ProjectController {
         this.jobMaterialRepository = jobMaterialRepository;
         this.invoiceService = invoiceService;
         this.objectMapper = objectMapper;
+        this.budgetService = budgetService;
     }
 
     @GetMapping
@@ -156,6 +159,8 @@ public class ProjectController {
         line.setMaterial(material);
         line.setQuantity(request.quantity() == null ? BigDecimal.ONE : request.quantity());
         line.setUnitPrice(material.getSalesPrice());
+        line.setUnitCost(material.getPurchasePrice());
+        line.setBudgetLine(budgetService.lineOrNull(tenantId, projectId, request.budgetLineId()));
         material.setStockQuantity(material.getStockQuantity().subtract(line.getQuantity()));
         materialRepository.save(material);
         return ResponseEntity.ok(JobMaterialLine.from(jobMaterialRepository.save(line)));
@@ -178,14 +183,16 @@ public class ProjectController {
                                        String description) {
     }
 
-    public record AddMaterialRequest(Long materialId, BigDecimal quantity) {
+    public record AddMaterialRequest(Long materialId, BigDecimal quantity, Long budgetLineId) {
     }
 
     public record JobMaterialLine(Long id, Long projectId, Long materialId, String name, String sku,
-                                  BigDecimal quantity, BigDecimal unitPrice) {
+                                  BigDecimal quantity, BigDecimal unitPrice, Long budgetLineId, String budgetLineCode) {
         static JobMaterialLine from(JobMaterial line) {
             return new JobMaterialLine(line.getId(), line.getProject().getId(), line.getMaterial().getId(),
-                line.getMaterial().getName(), line.getMaterial().getSku(), line.getQuantity(), line.getUnitPrice());
+                line.getMaterial().getName(), line.getMaterial().getSku(), line.getQuantity(), line.getUnitPrice(),
+                line.getBudgetLine() == null ? null : line.getBudgetLine().getId(),
+                line.getBudgetLine() == null ? null : line.getBudgetLine().getCode());
         }
     }
 
