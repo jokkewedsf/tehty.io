@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.TimesheetEntry;
 import com.erp.backend.entities.WorkType;
 import com.erp.backend.config.CurrentTenant;
@@ -34,14 +35,14 @@ public class TimesheetController {
     }
 
     @GetMapping("/project/{projectId}")
-    public ResponseEntity<List<TimesheetSummary>> listByProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<List<TimesheetSummary>> listByProject(@CompanyId Long tenantId,
                                                                  @PathVariable Long projectId) {
         return ResponseEntity.ok(timesheetService.findByProject(tenantId, projectId).stream()
             .map(TimesheetSummary::from).collect(Collectors.toList()));
     }
 
     @PostMapping
-    public ResponseEntity<TimesheetSummary> create(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<TimesheetSummary> create(@CompanyId Long tenantId,
                                                    @RequestBody CreateTimesheetRequest request) {
         User current = currentTenant.requireUser();
         // Field workers log their own hours. Admins may log them for anyone in their company.

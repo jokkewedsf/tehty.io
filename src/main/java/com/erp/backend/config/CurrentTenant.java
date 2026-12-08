@@ -25,7 +25,6 @@ public class CurrentTenant {
             && !requestedTenantId.trim().equals(String.valueOf(actual))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tenant ei vastaa kirjautunutta käyttäjää");
         }
-        TenantContext.setCurrentTenantId(String.valueOf(actual));
         return actual;
     }
 }

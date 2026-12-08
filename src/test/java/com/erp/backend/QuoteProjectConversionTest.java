@@ -38,7 +38,6 @@ class QuoteProjectConversionTest {
 
         mockMvc.perform(post("/api/quotes/{quoteId}/convert-to-project", quote.getId())
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Kitchen renovation project\"}"))
             .andExpect(status().isOk())

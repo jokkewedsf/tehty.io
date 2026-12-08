@@ -1,6 +1,7 @@
 package com.erp.backend.config;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -10,6 +11,17 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  */
 @Configuration
 public class WebsiteConfig implements WebMvcConfigurer {
+
+    private final CompanyIdResolver companyIdResolver;
+
+    public WebsiteConfig(CompanyIdResolver companyIdResolver) {
+        this.companyIdResolver = companyIdResolver;
+    }
+
+    @Override
+    public void addArgumentResolvers(java.util.List<HandlerMethodArgumentResolver> resolvers) {
+        resolvers.add(companyIdResolver);
+    }
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {

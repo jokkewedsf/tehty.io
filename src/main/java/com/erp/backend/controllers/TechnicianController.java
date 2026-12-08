@@ -1,11 +1,11 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.User;
 import com.erp.backend.repositories.UserRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,7 +31,7 @@ public class TechnicianController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TechnicianSummary>> list(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<TechnicianSummary>> list(@CompanyId Long tenantId) {
         return ResponseEntity.ok(userRepository.findFieldWorkers(tenantId).stream().map(this::summarize).toList());
     }
 

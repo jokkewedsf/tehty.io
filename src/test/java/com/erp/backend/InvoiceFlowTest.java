@@ -33,7 +33,7 @@ class InvoiceFlowTest {
     void privateCustomerInvoiceCarriesHouseholdCreditAndMarkPaidPersists() throws Exception {
         String projects = mockMvc.perform(get("/api/projects")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         List<Number> ids = JsonPath.read(projects, "$[?(@.name == 'Terassin vesieristys')].id");
@@ -41,7 +41,7 @@ class InvoiceFlowTest {
 
         String created = mockMvc.perform(post("/api/projects/" + projectId + "/invoices")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.customerType").value(CustomerType.PRIVATE.name()))
             .andExpect(jsonPath("$.sellerBusinessId").value("2481563-4"))
@@ -53,14 +53,14 @@ class InvoiceFlowTest {
 
         mockMvc.perform(get("/api/invoices")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk());
 
         int invoiceId = ((Number) JsonPath.read(created, "$.id")).intValue();
         mockMvc.perform(post("/api/invoices/" + invoiceId + "/mark-paid")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("PAID"));
 

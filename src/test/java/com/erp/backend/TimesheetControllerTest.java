@@ -25,7 +25,6 @@ class TimesheetControllerTest {
         mockMvc.perform(post("/api/timesheets")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .with(csrf())
-                .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"userId\":2,\"projectId\":1,\"workTypeId\":1,\"workDate\":\"2026-09-10\",\"startTime\":\"08:00:00\",\"endTime\":\"12:00:00\",\"breakMinutes\":30,\"description\":\"Asennus\"}"))
             .andExpect(status().isOk())
@@ -33,7 +32,7 @@ class TimesheetControllerTest {
 
         mockMvc.perform(get("/api/projects/1/profitability")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.projectId").value(1))
             .andExpect(jsonPath("$.actualHours").value(3.5));

@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.config.CurrentTenant;
 import com.erp.backend.entities.Product;
 import com.erp.backend.entities.Quote;
@@ -47,7 +48,7 @@ public class QuoteController {
 
     @GetMapping("/products")
     @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<List<ProductOption>> listProducts(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<ProductOption>> listProducts(@CompanyId Long tenantId) {
         return ResponseEntity.ok(productRepository.findByTenantId(tenantId).stream()
             .map(ProductOption::from)
             .collect(Collectors.toList()));
@@ -55,7 +56,7 @@ public class QuoteController {
 
     @GetMapping("/quotes")
     @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<List<QuoteSummary>> listQuotes(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<QuoteSummary>> listQuotes(@CompanyId Long tenantId) {
         return ResponseEntity.ok(quoteRepository.findByTenantId(tenantId).stream()
             .map(QuoteSummary::from)
             .collect(Collectors.toList()));
@@ -84,7 +85,7 @@ public class QuoteController {
 
     @PostMapping("/quotes/{quoteId}/accept")
     @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<QuoteSummary> acceptQuote(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<QuoteSummary> acceptQuote(@CompanyId Long tenantId,
                                                     @PathVariable Long quoteId) {
         Quote quote = quoteRepository.findByIdAndTenantId(quoteId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Tarjousta ei löydy"));
@@ -94,7 +95,7 @@ public class QuoteController {
 
     @PutMapping("/quotes/{quoteId}")
     @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<QuoteSummary> updateQuote(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<QuoteSummary> updateQuote(@CompanyId Long tenantId,
                                                     @PathVariable Long quoteId,
                                                     @RequestBody UpdateQuoteRequest request) {
         Quote quote = quoteRepository.findByIdAndTenantId(quoteId, tenantId)
@@ -108,13 +109,13 @@ public class QuoteController {
 
     @PostMapping("/quotes/{quoteId}/share")
     @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<QuoteSummary> shareQuote(@RequestHeader("X-Tenant-Id") Long tenantId, @PathVariable Long quoteId) {
+    public ResponseEntity<QuoteSummary> shareQuote(@CompanyId Long tenantId, @PathVariable Long quoteId) {
         return ResponseEntity.ok(QuoteSummary.from(portalService.share(tenantId, quoteId)));
     }
 
     @PostMapping("/quotes/{quoteId}/convert-to-project")
     @PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
-    public ResponseEntity<ProjectSummary> convertToProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<ProjectSummary> convertToProject(@CompanyId Long tenantId,
                                                            @PathVariable Long quoteId,
                                                            @RequestBody(required = false) ConvertQuoteRequest request) {
         Project project = quoteProjectService.convertAcceptedQuote(

@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.Invoice;
 import com.erp.backend.enums.InvoiceStatus;
 import com.erp.backend.services.InvoiceService;
@@ -23,24 +24,24 @@ public class InvoiceController {
     }
 
     @GetMapping
-    public ResponseEntity<List<InvoiceSummary>> list(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<InvoiceSummary>> list(@CompanyId Long tenantId) {
         return ResponseEntity.ok(invoiceService.findByTenant(tenantId).stream().map(InvoiceSummary::from).toList());
     }
 
     @GetMapping("/{invoiceId}")
-    public ResponseEntity<InvoiceSummary> get(@RequestHeader("X-Tenant-Id") Long tenantId, @PathVariable Long invoiceId) {
+    public ResponseEntity<InvoiceSummary> get(@CompanyId Long tenantId, @PathVariable Long invoiceId) {
         return ResponseEntity.ok(InvoiceSummary.from(invoiceService.findById(tenantId, invoiceId)));
     }
 
     @PutMapping("/{invoiceId}")
-    public ResponseEntity<InvoiceSummary> update(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<InvoiceSummary> update(@CompanyId Long tenantId,
                                                  @PathVariable Long invoiceId,
                                                  @RequestBody UpdateInvoiceRequest request) {
         return ResponseEntity.ok(InvoiceSummary.from(invoiceService.update(tenantId, invoiceId, request.status(), request.dueDate(), request.paymentTerms())));
     }
 
     @PostMapping("/{invoiceId}/mark-paid")
-    public ResponseEntity<InvoiceSummary> markPaid(@RequestHeader("X-Tenant-Id") Long tenantId, @PathVariable Long invoiceId) {
+    public ResponseEntity<InvoiceSummary> markPaid(@CompanyId Long tenantId, @PathVariable Long invoiceId) {
         return ResponseEntity.ok(InvoiceSummary.from(invoiceService.markPaid(tenantId, invoiceId)));
     }
 

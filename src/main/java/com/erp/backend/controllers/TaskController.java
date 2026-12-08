@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.Task;
 import com.erp.backend.services.TaskService;
 import org.springframework.http.ResponseEntity;
@@ -23,14 +24,14 @@ public class TaskController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TaskSummary>> listTasks(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<TaskSummary>> listTasks(@CompanyId Long tenantId) {
         return ResponseEntity.ok(taskService.findByTenant(tenantId).stream()
             .map(TaskSummary::from)
             .collect(Collectors.toList()));
     }
 
     @GetMapping("/{taskId}")
-    public ResponseEntity<TaskSummary> getTask(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<TaskSummary> getTask(@CompanyId Long tenantId,
                                       @PathVariable Long taskId) {
         return taskService.findById(tenantId, taskId)
             .map(task -> ResponseEntity.ok(TaskSummary.from(task)))
@@ -38,7 +39,7 @@ public class TaskController {
     }
 
     @PutMapping("/{taskId}")
-    public ResponseEntity<TaskSummary> updateTask(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<TaskSummary> updateTask(@CompanyId Long tenantId,
                                                   @PathVariable Long taskId,
                                                   @RequestBody UpdateTaskRequest request) {
         Task task = taskService.updateTask(tenantId, taskId, request.title(), request.description(),
@@ -47,7 +48,7 @@ public class TaskController {
     }
 
     @PostMapping
-    public ResponseEntity<TaskSummary> createTask(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<TaskSummary> createTask(@CompanyId Long tenantId,
                                           @RequestBody CreateTaskRequest request) {
         Task task = taskService.createTask(
             tenantId,

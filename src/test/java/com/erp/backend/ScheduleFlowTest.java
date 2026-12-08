@@ -24,13 +24,13 @@ class ScheduleFlowTest {
     void shouldListTechniciansAndPersistASchedule() throws Exception {
         mockMvc.perform(get("/api/technicians")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(4));
 
         mockMvc.perform(get("/api/projects/1")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.technicianId").value(2))
             .andExpect(jsonPath("$.visitStatus").value("SCHEDULED"));
@@ -38,7 +38,6 @@ class ScheduleFlowTest {
         mockMvc.perform(put("/api/projects/2/schedule")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .with(csrf())
-                .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"technicianId\":3,\"scheduledStart\":\"2026-12-08T09:00:00\",\"scheduledEnd\":\"2026-12-08T11:30:00\",\"visitStatus\":\"SCHEDULED\"}"))
             .andExpect(status().isOk())
@@ -48,7 +47,6 @@ class ScheduleFlowTest {
         mockMvc.perform(put("/api/projects/2/sheet")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .with(csrf())
-                .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"visitStatus\":\"ON_SITE\",\"fieldNotes\":\"Sulake vaihdettu\",\"checklist\":[{\"id\":\"suojaus\",\"label\":\"Suojaukset paikallaan\",\"done\":true}]}"))
             .andExpect(status().isOk())

@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.WorkType;
 import com.erp.backend.services.WorkTypeService;
 import org.springframework.http.ResponseEntity;
@@ -22,14 +23,14 @@ public class WorkTypeController {
     }
 
     @GetMapping
-    public ResponseEntity<List<WorkTypeSummary>> listWorkTypes(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<WorkTypeSummary>> listWorkTypes(@CompanyId Long tenantId) {
         return ResponseEntity.ok(workTypeService.findByTenant(tenantId).stream()
             .map(WorkTypeSummary::from)
             .collect(Collectors.toList()));
     }
 
     @PostMapping
-    public ResponseEntity<WorkTypeSummary> createWorkType(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<WorkTypeSummary> createWorkType(@CompanyId Long tenantId,
                                                          @RequestBody CreateWorkTypeRequest request) {
         WorkType workType = workTypeService.createWorkType(
             tenantId,
