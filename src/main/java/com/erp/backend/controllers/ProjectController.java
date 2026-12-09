@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.JobMaterial;
 import com.erp.backend.entities.Material;
 import com.erp.backend.entities.Project;
@@ -54,22 +55,22 @@ public class ProjectController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProjectSummary>> listProjects(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<ProjectSummary>> listProjects(@CompanyId Long tenantId) {
         return ResponseEntity.ok(projectRepository.findByTenantId(tenantId).stream()
             .map(this::toSummary)
             .collect(Collectors.toList()));
     }
 
     @PostMapping
-    public ResponseEntity<ProjectSummary> createProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<ProjectSummary> createProject(@CompanyId Long tenantId,
                                                         @RequestBody CreateProjectRequest request) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         Project project = new Project();
         project.setTenant(tenant);
         project.setName(request.name());
         project.setClientName(request.clientName());
-        project.setCode("TY-" + (2400 + projectRepository.findByTenantId(tenantId).size() + 1));
+        project.setCode(com.erp.backend.services.ProjectNumbers.next(projectRepository.findByTenantId(tenantId)));
         project.setSiteAddress(request.siteAddress());
         project.setDescription(request.description());
         project.setStatus(request.status() == null ? ProjectStatus.PLANNING : ProjectStatus.valueOf(request.status().toUpperCase()));
@@ -82,7 +83,7 @@ public class ProjectController {
     }
 
     @GetMapping("/{projectId}")
-    public ResponseEntity<ProjectSummary> getProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<ProjectSummary> getProject(@CompanyId Long tenantId,
                                                      @PathVariable Long projectId) {
         return projectRepository.findByIdAndTenantId(projectId, tenantId)
             .map(project -> ResponseEntity.ok(toSummary(project)))
@@ -90,7 +91,7 @@ public class ProjectController {
     }
 
     @PutMapping("/{projectId}")
-    public ResponseEntity<ProjectSummary> updateProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<ProjectSummary> updateProject(@CompanyId Long tenantId,
                                                         @PathVariable Long projectId,
                                                         @RequestBody CreateProjectRequest request) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
@@ -106,7 +107,7 @@ public class ProjectController {
     }
 
     @PutMapping("/{projectId}/schedule")
-    public ResponseEntity<ProjectSummary> schedule(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<ProjectSummary> schedule(@CompanyId Long tenantId,
                                                    @PathVariable Long projectId,
                                                    @RequestBody ScheduleRequest request) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
@@ -119,7 +120,7 @@ public class ProjectController {
     }
 
     @PutMapping("/{projectId}/sheet")
-    public ResponseEntity<ProjectSummary> sheet(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<ProjectSummary> sheet(@CompanyId Long tenantId,
                                                 @PathVariable Long projectId,
                                                 @RequestBody SheetRequest request) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
@@ -137,7 +138,7 @@ public class ProjectController {
     }
 
     @GetMapping("/{projectId}/materials")
-    public ResponseEntity<List<JobMaterialLine>> listMaterials(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<List<JobMaterialLine>> listMaterials(@CompanyId Long tenantId,
                                                                @PathVariable Long projectId) {
         projectRepository.findByIdAndTenantId(projectId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
@@ -146,7 +147,7 @@ public class ProjectController {
     }
 
     @PostMapping("/{projectId}/materials")
-    public ResponseEntity<JobMaterialLine> addMaterial(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<JobMaterialLine> addMaterial(@CompanyId Long tenantId,
                                                        @PathVariable Long projectId,
                                                        @RequestBody AddMaterialRequest request) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
@@ -167,7 +168,8 @@ public class ProjectController {
     }
 
     @PostMapping("/{projectId}/invoices")
-    public ResponseEntity<InvoiceController.InvoiceSummary> invoiceProject(@RequestHeader("X-Tenant-Id") Long tenantId,
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<InvoiceController.InvoiceSummary> invoiceProject(@CompanyId Long tenantId,
                                                                            @PathVariable Long projectId) {
         return ResponseEntity.ok(InvoiceController.InvoiceSummary.from(invoiceService.generateFromProject(tenantId, projectId)));
     }
@@ -249,10 +251,11 @@ public class ProjectController {
     }
 
     @GetMapping("/{projectId}/profitability")
-    public ResponseEntity<ProjectProfitability> profitability(@RequestHeader("X-Tenant-Id") Long tenantId,
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ProjectProfitability> profitability(@CompanyId Long tenantId,
                                                               @PathVariable Long projectId) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         var entries = timesheetService.findByProject(tenantId, projectId);
         BigDecimal actualHours = entries.stream().map(entry -> entry.getTotalHours() == null ? BigDecimal.ZERO : entry.getTotalHours())
             .reduce(BigDecimal.ZERO, BigDecimal::add);

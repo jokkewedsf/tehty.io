@@ -2,12 +2,14 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
-import { currentSession, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
+import { currentSession, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
 import { PurchasesView } from "./purchases-view";
-import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Reports, Schedule, Settings as SettingsView, Tasks } from "./modules";
+import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
+import { HoursView } from "./hours-view";
+import { ReportsView } from "./reports-view";
 
 const NAV = [
   { id: "Koti", icon: LayoutDashboard },
@@ -23,6 +25,9 @@ const NAV = [
   { id: "Raportit", icon: LayoutDashboard },
   { id: "Asetukset", icon: Settings },
 ];
+
+/** Sections that show the company's sales and finances. */
+const ADMIN_ONLY = ["Tarjoukset", "Laskut", "Raportit"];
 
 export function KenttaApp() {
   const [ready, setReady] = useState(false);
@@ -47,10 +52,11 @@ export function KenttaApp() {
   const company = session.company ?? "Nordic Service Oy";
   const canManageUsers = session.mode === "api" && session.role === "ADMIN";
   const isAdmin = session.role === "ADMIN";
+  // Field workers get their work tools; sales and finances are for admins.
   // Purchase invoices go right after sales invoices in the menu.
   const withPurchases = isAdmin
     ? NAV.flatMap((item) => item.id === "Laskut" ? [item, { id: "Ostolaskut", icon: ReceiptText }] : [item])
-    : NAV;
+    : NAV.filter((item) => !ADMIN_ONLY.includes(item.id));
   const nav = canManageUsers ? [...withPurchases, { id: "Käyttäjät", icon: UserCog }] : withPurchases;
 
   const refreshDemo = () => {
@@ -99,25 +105,25 @@ export function KenttaApp() {
             </div>
           </header>
           <div key={`${session.mode}-${demoVersion}`}>
-            {section === "Koti" && <Overview onOpen={setSection} userName={session.name} />}
+            {section === "Koti" && <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin} />}
             {section === "Asiakkaat" && <Customers search={search} />}
-            {section === "Tarjoukset" && <Quotes search={search} />}
+            {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={session.role === "ADMIN"} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
-            {section === "Oma päivä" && <MyDay session={session} focusId={null} />}
+            {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}
-            {section === "Tunnit" && <Jobs search={search} isAdmin={session.role === "ADMIN"} />}
+            {section === "Tunnit" && <HoursView isAdmin={isAdmin} userId={session.userId} />}
             {section === "Materiaalit" && <Materials search={search} />}
-            {section === "Laskut" && <Invoices search={search} />}
+            {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
-            {section === "Raportit" && <Reports />}
+            {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Asetukset" && <SettingsView canEdit={session.role === "ADMIN"} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
           </div>
         </section>
       </main>
       <nav className="tabbar" aria-label="Pikavalikko">
-        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Oma päivä", icon: ClipboardList }, { id: "Työt", icon: FolderKanban }, { id: "Laskut", icon: FileText }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
+        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Oma päivä", icon: ClipboardList }, { id: "Työt", icon: FolderKanban }, isAdmin ? { id: "Laskut", icon: FileText } : { id: "Tunnit", icon: Clock3 }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
           <button className={section === id ? "active" : ""} type="button" key={id} onClick={() => id === "Lisää" ? setOpen(true) : setSection(id)}>
             <Icon size={18} strokeWidth={1.75} />{id}
           </button>
@@ -139,6 +145,11 @@ function Logo() {
 
 function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
+  // Demo credentials are shown only when there is no server (the portfolio demo).
+  const [demo, setDemo] = useState<boolean | null>(null);
+  useEffect(() => {
+    void isDemoMode().then(setDemo);
+  }, []);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -177,14 +188,14 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
           {mode === "login" ? (
             <>
               <p>Työmaat, tunnit, kustannukset ja laskut yhdessä.</p>
-              <form className="login-form" onSubmit={(event) => void submit(event)}>
-                <label>Sähköposti<input name="email" type="email" autoComplete="username" defaultValue="admin@demo.local" required /></label>
-                <label>Salasana<input name="password" type="password" autoComplete="current-password" defaultValue="admin123" required /></label>
+              <form className="login-form" key={String(demo)} onSubmit={(event) => void submit(event)}>
+                <label>Sähköposti<input name="email" type="email" autoComplete="username" defaultValue={demo ? "admin@demo.local" : ""} required /></label>
+                <label>Salasana<input name="password" type="password" autoComplete="current-password" defaultValue={demo ? "admin123" : ""} required /></label>
                 {error && <p className="form-error">{error}</p>}
                 <button className="primary-button" type="submit" disabled={loading}>{loading ? "Kirjaudutaan…" : "Kirjaudu sisään"}</button>
               </form>
-              <small className="demo-note">Demo: admin@demo.local / admin123</small>
-              <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>
+              {demo && <small className="demo-note">Demo: admin@demo.local / admin123. Tiedot tallentuvat vain selaimeesi.</small>}
+              {demo === false && <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>}
             </>
           ) : (
             <>

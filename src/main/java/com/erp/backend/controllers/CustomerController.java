@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.Customer;
 import com.erp.backend.services.CustomerService;
 import org.springframework.http.ResponseEntity;
@@ -21,14 +22,14 @@ public class CustomerController {
     }
 
     @GetMapping
-    public ResponseEntity<List<CustomerSummary>> listCustomers(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<CustomerSummary>> listCustomers(@CompanyId Long tenantId) {
         return ResponseEntity.ok(customerService.findAllByTenant(tenantId).stream()
             .map(CustomerSummary::from)
             .collect(Collectors.toList()));
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<CustomerSummary>> searchCustomers(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<List<CustomerSummary>> searchCustomers(@CompanyId Long tenantId,
                                                         @RequestParam(required = false) String q) {
         return ResponseEntity.ok(customerService.searchByName(tenantId, q).stream()
             .map(CustomerSummary::from)
@@ -36,7 +37,7 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}")
-    public ResponseEntity<CustomerSummary> getCustomer(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<CustomerSummary> getCustomer(@CompanyId Long tenantId,
                                               @PathVariable Long customerId) {
         return customerService.findById(tenantId, customerId)
             .map(customer -> ResponseEntity.ok(CustomerSummary.from(customer)))
@@ -44,7 +45,7 @@ public class CustomerController {
     }
 
     @PostMapping
-    public ResponseEntity<CustomerSummary> createCustomer(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<CustomerSummary> createCustomer(@CompanyId Long tenantId,
                                                  @RequestBody CreateCustomerRequest request) {
         Customer customer = customerService.createCustomer(tenantId, request.name(), request.email(), request.city());
         if (request.phone() != null || request.address() != null || request.businessId() != null || request.type() != null) {
@@ -55,7 +56,7 @@ public class CustomerController {
     }
 
     @PutMapping("/{customerId}")
-    public ResponseEntity<CustomerSummary> updateCustomer(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<CustomerSummary> updateCustomer(@CompanyId Long tenantId,
                                                           @PathVariable Long customerId,
                                                           @RequestBody CreateCustomerRequest request) {
         Customer customer = customerService.updateCustomer(tenantId, customerId, request.name(), request.email(),

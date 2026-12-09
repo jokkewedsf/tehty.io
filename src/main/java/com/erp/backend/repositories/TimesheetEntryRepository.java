@@ -30,4 +30,10 @@ public interface TimesheetEntryRepository extends JpaRepository<TimesheetEntry, 
 
     @Query("SELECT COUNT(t) FROM TimesheetEntry t WHERE t.budgetLine.id = :lineId")
     long countByBudgetLine(@Param("lineId") Long lineId);
+
+    @Query("SELECT t FROM TimesheetEntry t JOIN FETCH t.user JOIN FETCH t.project LEFT JOIN FETCH t.workType "
+        + "WHERE t.tenant.id = :tenantId AND t.workDate >= :startDate AND t.workDate <= :endDate "
+        + "ORDER BY t.workDate, t.startTime")
+    List<TimesheetEntry> findByTenantAndDateRange(@Param("tenantId") Long tenantId, @Param("startDate") LocalDate startDate,
+                                                  @Param("endDate") LocalDate endDate);
 }

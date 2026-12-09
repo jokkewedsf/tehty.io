@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.services.DashboardService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,7 +18,7 @@ public class DashboardController {
     }
 
     @GetMapping("/dashboard")
-    public ResponseEntity<DashboardService.DashboardSummary> getSummary(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<DashboardService.DashboardSummary> getSummary(@CompanyId Long tenantId) {
         return ResponseEntity.ok(dashboardService.getSummary(tenantId));
     }
 }

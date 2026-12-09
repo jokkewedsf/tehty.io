@@ -72,6 +72,11 @@ export function resetDemoData() {
   resetDemo();
 }
 
+/** True when no server answers, so the app runs as the in-browser demo. */
+export async function isDemoMode(): Promise<boolean> {
+  return !(await backendReachable());
+}
+
 async function backendReachable(): Promise<boolean> {
   try {
     const response = await fetch(`${API_BASE}/auth/health`, { cache: "no-store" });
@@ -170,10 +175,9 @@ export function acceptInvite(token: string, password: string): Promise<Session> 
 
 export async function publicRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
   const [pathname, search = ""] = path.split("?");
-  const query = new URLSearchParams(search);
   if (!(await backendReachable())) {
     try {
-      return demoRequest(method, pathname, body, query) as T;
+      return demoRequest(method, path, body) as T;
     } catch (error) {
       if (error instanceof DemoError) throw new Error(error.message);
       throw error;
@@ -201,11 +205,10 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   const session = currentSession();
   if (!session) throw new Error("Kirjaudu sisään");
   const [pathname, search = ""] = path.split("?");
-  const query = new URLSearchParams(search);
 
   if (session.mode === "demo") {
     try {
-      return demoRequest(method, pathname, body, query) as T;
+      return demoRequest(method, path, body) as T;
     } catch (error) {
       if (error instanceof DemoError) throw new Error(error.message);
       throw error;

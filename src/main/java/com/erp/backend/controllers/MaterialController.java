@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.config.CompanyId;
 import com.erp.backend.entities.Material;
 import com.erp.backend.services.MaterialService;
 import org.springframework.http.ResponseEntity;
@@ -22,14 +23,14 @@ public class MaterialController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MaterialSummary>> listMaterials(@RequestHeader("X-Tenant-Id") Long tenantId) {
+    public ResponseEntity<List<MaterialSummary>> listMaterials(@CompanyId Long tenantId) {
         return ResponseEntity.ok(materialService.findByTenant(tenantId).stream()
             .map(MaterialSummary::from)
             .collect(Collectors.toList()));
     }
 
     @GetMapping("/{sku}")
-    public ResponseEntity<Material> getMaterial(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<Material> getMaterial(@CompanyId Long tenantId,
                                               @PathVariable String sku) {
         return materialService.findBySku(tenantId, sku)
             .map(ResponseEntity::ok)
@@ -37,7 +38,7 @@ public class MaterialController {
     }
 
     @PutMapping("/{materialId}")
-    public ResponseEntity<MaterialSummary> updateMaterial(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<MaterialSummary> updateMaterial(@CompanyId Long tenantId,
                                                           @PathVariable Long materialId,
                                                           @RequestBody CreateMaterialRequest request) {
         Material material = materialService.updateMaterial(tenantId, materialId, request.name(), request.sku(),
@@ -46,7 +47,7 @@ public class MaterialController {
     }
 
     @PostMapping
-    public ResponseEntity<MaterialSummary> createMaterial(@RequestHeader("X-Tenant-Id") Long tenantId,
+    public ResponseEntity<MaterialSummary> createMaterial(@CompanyId Long tenantId,
                                                  @RequestBody CreateMaterialRequest request) {
         Material material = materialService.createMaterial(
             tenantId,

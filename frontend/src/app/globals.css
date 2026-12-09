@@ -104,6 +104,7 @@ td span { color: var(--muted); font-size: 12px; }
 .module-list { display: flex; flex-direction: column; }
 .module-row, .row-button { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; width: 100%; min-height: 56px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; color: inherit; padding: 8px 4px; }
 .row-button:hover { background: var(--bg); }
+.module-row > div:first-child { display: grid; gap: 2px; min-width: 0; }
 .module-row b { font-size: 14px; }
 .module-row span { color: var(--muted); font-size: 12px; }
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
@@ -278,3 +279,32 @@ td span { color: var(--muted); font-size: 12px; }
 .purchase-subhead { margin: 16px 0 4px; font-size: 14px; }
 .small-button { padding: 4px 8px; font-size: 12px; }
 .cost-purchases { margin-top: 12px; }
+
+/* Quote editor */
+.quote-lines { display: grid; gap: 6px; margin-top: 8px; }
+.quote-lines-label { color: var(--muted); font-size: 12px; }
+.quote-line { display: grid; grid-template-columns: 1fr 80px 36px; gap: 6px; align-items: center; }
+.quote-line select, .quote-line input { height: 40px; border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; background: var(--surface); }
+.quote-preview { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* Work types */
+.work-type-rows { display: grid; gap: 6px; margin-top: 8px; }
+.work-type-row { display: grid; grid-template-columns: minmax(140px, 2fr) 1fr 1fr auto; gap: 8px; align-items: center; }
+.work-type-row input { height: 36px; border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; background: var(--surface); min-width: 0; }
+.work-type-head span { color: var(--muted); font-size: 12px; }
+
+/* Hours and reports */
+.hours-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.week-nav { display: flex; align-items: center; gap: 8px; }
+.week-nav strong { min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; }
+.hours-person { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.hours-person select { height: 36px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); padding: 0 8px; }
+.hours-total { margin-left: auto; color: var(--muted); }
+.hours-total b { color: var(--ink); font-size: 16px; margin-left: 4px; }
+.hours-group { margin-bottom: 12px; }
+.hours-group td span { display: block; color: var(--muted); font-size: 12px; }
+.report-row { cursor: pointer; }
+.report-row:hover td { background: var(--bg); }
+.report-table tfoot td { font-weight: 600; border-top: 2px solid var(--line); }
+.report-table td span { display: block; color: var(--muted); font-size: 12px; }
+.over, .report-table .over, .summary-card strong.over { color: var(--bad); }

@@ -44,7 +44,6 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
                     "/api/auth/health", "/api/auth/invites/**", "/api/portal/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                .requestMatchers("/api/field/**").hasAnyRole("ADMIN", "FIELD_WORKER")
                 .requestMatchers("/api/**").authenticated()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                 // Everything else is the bundled website (HTML, scripts, fonts): public by design.
@@ -62,7 +61,7 @@ public class SecurityConfig {
             .filter(origin -> !origin.isBlank())
             .toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Tenant-Id"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

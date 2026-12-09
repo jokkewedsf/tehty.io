@@ -43,7 +43,7 @@ public class PriceImportService {
     @Transactional
     public ImportSummary importWholesalerCsv(String csvBody, Long tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
 
         ImportSummary summary = new ImportSummary();
         try (CSVParser parser = CSVFormat.DEFAULT.builder()
@@ -82,7 +82,7 @@ public class PriceImportService {
     @Transactional
     public ImportSummary importWholesalerXlsx(byte[] xlsxBytes, Long tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
 
         ImportSummary summary = new ImportSummary();
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsxBytes))) {
@@ -128,7 +128,7 @@ public class PriceImportService {
     @Transactional
     public ImportSummary importTalo80Csv(String csvBody, Long tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
 
         ImportSummary summary = new ImportSummary();
         Map<String, Talo80Category> categoryCache = new HashMap<>();

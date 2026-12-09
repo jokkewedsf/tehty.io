@@ -42,6 +42,11 @@ public class TimesheetEntry {
     @JoinColumn(name = "budget_line_id")
     private ProjectBudgetLine budgetLine;
 
+    /** The invoice that billed this; null until it is invoiced, so nothing is billed twice. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invoice_id")
+    private Invoice invoice;
+
     @Column(nullable = false)
     private LocalDate workDate;
 

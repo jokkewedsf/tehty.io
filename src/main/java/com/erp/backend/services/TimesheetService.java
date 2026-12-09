@@ -33,10 +33,37 @@ public class TimesheetService {
         this.workTypeRepository = workTypeRepository;
     }
 
+    /** Hours in a date range: everyone's, or only one user's when userId is given. */
+    @Transactional(readOnly = true)
+    public List<TimesheetEntry> findInRange(Long tenantId, LocalDate from, LocalDate to, Long userId) {
+        if (from == null || to == null) throw new IllegalArgumentException("Anna aikaväli");
+        if (to.isBefore(from)) throw new IllegalArgumentException("Aikavälin loppu on ennen alkua");
+        if (from.plusDays(92).isBefore(to)) throw new IllegalArgumentException("Aikaväli saa olla enintään kolme kuukautta");
+        return timesheetRepository.findByTenantAndDateRange(tenantId, from, to).stream()
+            .filter(entry -> userId == null || entry.getUser().getId().equals(userId))
+            .toList();
+    }
+
+    /** Approves submitted hours. Returns how many changed. */
+    @Transactional
+    public int approve(Long tenantId, List<Long> entryIds) {
+        int changed = 0;
+        for (Long id : entryIds == null ? List.<Long>of() : entryIds) {
+            TimesheetEntry entry = timesheetRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Tuntikirjausta ei löydy"));
+            if (entry.getStatus() == TimesheetStatus.SUBMITTED || entry.getStatus() == TimesheetStatus.DRAFT) {
+                entry.setStatus(TimesheetStatus.APPROVED);
+                entry.setUpdatedAt(LocalDateTime.now());
+                changed++;
+            }
+        }
+        return changed;
+    }
+
     @Transactional(readOnly = true)
     public List<TimesheetEntry> findByProject(Long tenantId, Long projectId) {
         projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         return timesheetRepository.findByProjectAndTenant(projectId, tenantId);
     }
 
@@ -55,18 +82,18 @@ public class TimesheetService {
             throw new IllegalArgumentException("Anna alku- ja loppuaika");
         }
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         User user = userRepository.findByIdAndTenantId(userId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("User not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Käyttäjää ei löydy"));
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         WorkType workType = workTypeRepository.findByIdAndTenantId(workTypeId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Work type not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Työlajia ei löydy"));
 
         BigDecimal breaks = breakMinutes == null ? BigDecimal.ZERO : breakMinutes.max(BigDecimal.ZERO);
         BigDecimal totalMinutes = BigDecimal.valueOf(java.time.Duration.between(startTime, endTime).toMinutes()).subtract(breaks);
         if (totalMinutes.signum() <= 0) {
-            throw new IllegalArgumentException("End time must be after start time and break must fit the shift");
+            throw new IllegalArgumentException("Lopetusajan pitää olla aloituksen jälkeen ja tauon mahtua työaikaan");
         }
 
         TimesheetEntry entry = new TimesheetEntry();

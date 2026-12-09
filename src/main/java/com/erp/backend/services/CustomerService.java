@@ -45,7 +45,7 @@ public class CustomerService {
     @Transactional
     public Customer createCustomer(Long tenantId, String name, String email, String city) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
 
         String normalizedName = name == null || name.isBlank() ? "Nimeämätön asiakas" : name.trim();
         String normalizedEmail = email == null || email.isBlank() ? null : email.trim();

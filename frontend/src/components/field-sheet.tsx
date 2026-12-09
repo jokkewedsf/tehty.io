@@ -20,7 +20,7 @@ const FLOW = [
 
 type RunningTimer = { projectId: number; startedAt: string };
 
-export function MyDay({ session, focusId }: { session: Session; focusId: number | null }) {
+export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId: number | null; isAdmin: boolean }) {
   const technicians = useData<Technician[]>("/technicians");
   const projects = useData<Project[]>("/projects");
   const customers = useData<Customer[]>("/customers");
@@ -39,7 +39,7 @@ export function MyDay({ session, focusId }: { session: Session; focusId: number 
   }, [techs, techId]);
 
   if (openId) {
-    return <FieldSheet projectId={openId} technicianId={techId} onBack={() => setOpenId(null)} onChanged={() => void projects.reload()} />;
+    return <FieldSheet projectId={openId} technicianId={techId} isAdmin={isAdmin} onBack={() => setOpenId(null)} onChanged={() => void projects.reload()} />;
   }
 
   const jobs = (projects.data ?? [])
@@ -86,7 +86,7 @@ export function MyDay({ session, focusId }: { session: Session; focusId: number 
   );
 }
 
-function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId: number; technicianId: number; onBack: () => void; onChanged: () => void }) {
+function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { projectId: number; technicianId: number; isAdmin: boolean; onBack: () => void; onChanged: () => void }) {
   const projectQuery = useData<Project>(`/projects/${projectId}`);
   const customers = useData<Customer[]>("/customers");
   const materials = useData<JobMaterial[]>(`/projects/${projectId}/materials`);
@@ -103,6 +103,12 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
     await Promise.all([projectQuery.reload(), materials.reload(), timesheets.reload()]);
     onChanged();
   });
+  /** The timer logs hours as the company's first work type. */
+  const timerWorkType = () => {
+    const first = workTypes.data?.[0];
+    if (!first) throw new Error("Lisää ensin työlaji asetuksiin, niin tunnit voi kirjata.");
+    return first.id;
+  };
   const project = projectQuery.data;
   const customer = customers.data?.find((item) => item.id === project?.customerId) ?? null;
   const address = project?.siteAddress || customer?.address || "";
@@ -154,13 +160,14 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
   const stopTimer = () => save.run(async () => {
     const current = readTimer();
     if (!current || current.projectId !== projectId) return;
+    const workTypeId = timerWorkType();
     const logged = elapsedHours(current.startedAt, new Date().toISOString());
     sessionStorage.removeItem(TIMER_KEY);
     setTimer(null);
     await request("POST", "/timesheets", {
       projectId,
       userId: technicianId,
-      workTypeId: workTypes.data?.[0]?.id ?? 1,
+      workTypeId,
       workDate: logged.workDate,
       startTime: logged.startTime,
       endTime: logged.endTime,
@@ -188,13 +195,14 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
       if (running) {
         const current = readTimer();
         if (current) {
+          const workTypeId = timerWorkType();
           const logged = elapsedHours(current.startedAt, new Date().toISOString());
           sessionStorage.removeItem(TIMER_KEY);
           setTimer(null);
           await request("POST", "/timesheets", {
             projectId,
             userId: technicianId,
-            workTypeId: workTypes.data?.[0]?.id ?? 1,
+            workTypeId,
             workDate: logged.workDate,
             startTime: logged.startTime,
             endTime: logged.endTime,
@@ -356,7 +364,7 @@ function FieldSheet({ projectId, technicianId, onBack, onChanged }: { projectId:
           {invoiceNote && <p className="subheading">{invoiceNote}</p>}
           <div className="sheet-dock">
             {project.visitStatus !== "DONE" && <button className="tap primary" type="button" disabled={save.saving || !ink || !signatureName.trim()} onClick={signOff}>Kuittaa työ valmiiksi</button>}
-            <button className="tap" type="button" disabled={save.saving || ((timesheets.data ?? []).length === 0 && (materials.data ?? []).length === 0)} onClick={() => void save.run(async () => { await request("POST", `/projects/${projectId}/invoices`); setInvoiceNote("Lasku luotu tunneista ja materiaaleista."); })}>Luo lasku</button>
+            {isAdmin && <button className="tap" type="button" disabled={save.saving || ((timesheets.data ?? []).length === 0 && (materials.data ?? []).length === 0)} onClick={() => void save.run(async () => { await request("POST", `/projects/${projectId}/invoices`); setInvoiceNote("Lasku luotu tunneista ja materiaaleista."); })}>Luo lasku</button>}
           </div>
         </article>
       )}

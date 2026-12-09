@@ -38,7 +38,7 @@ class PortalFlowTest {
 
         mockMvc.perform(get("/api/quotes")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.quoteNumber == 'TAR-2408')].status", hasItem("ACCEPTED")));
     }

@@ -110,6 +110,12 @@ class AuthControllerTest {
         mockMvc.perform(get("/api/customers").header("Authorization", "Bearer " + session.get("token").asText()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(0));
+
+        // It starts with work types, so hours can be logged and quotes priced straight away.
+        mockMvc.perform(get("/api/worktypes").header("Authorization", "Bearer " + session.get("token").asText()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(3))
+            .andExpect(jsonPath("$[0].name").value("Asennustyö"));
     }
 
     @Test

@@ -60,18 +60,18 @@ public class TaskService {
                           String description,
                           String priority,
                           LocalDate dueDate) {
+        return createTask(tenantId, projectId, assigneeId, title, description, priority, null, dueDate);
+    }
+
+    @Transactional
+    public Task createTask(Long tenantId, Long projectId, Long assigneeId, String title, String description,
+                           String priority, String status, LocalDate dueDate) {
         Tenant tenant = tenantRepository.findById(tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
-
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
+        if (projectId == null) throw new IllegalArgumentException("Valitse työ");
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Project not found for tenant: " + tenantId));
-
-        User assignee = userRepository.findById(assigneeId)
-            .orElseThrow(() -> new IllegalArgumentException("User not found: " + assigneeId));
-
-        if (!assignee.getTenant().getId().equals(tenantId)) {
-            throw new IllegalArgumentException("User does not belong to this tenant");
-        }
+            .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
+        User assignee = assignee(tenantId, assigneeId);
 
         Task task = new Task();
         task.setTenant(tenant);
@@ -79,7 +79,7 @@ public class TaskService {
         task.setAssignee(assignee);
         task.setTitle(title == null || title.isBlank() ? "Nimeämätön tehtävä" : title.trim());
         task.setDescription(description);
-        task.setStatus(TaskStatus.NOT_STARTED);
+        task.setStatus(status == null || status.isBlank() ? TaskStatus.NOT_STARTED : TaskStatus.valueOf(status.trim().toUpperCase()));
         task.setPriority(TaskPriority.valueOf(priority == null ? "NORMAL" : priority.trim().toUpperCase()));
         task.setDueDate(dueDate == null ? LocalDate.now().plusDays(7) : dueDate);
         task.setEstimatedHours(BigDecimal.ZERO);
@@ -92,8 +92,15 @@ public class TaskService {
 
     @Transactional
     public Task updateTask(Long tenantId, Long taskId, String title, String description, String status, String priority, LocalDate dueDate) {
+        return updateTask(tenantId, taskId, title, description, status, priority, dueDate, null);
+    }
+
+    @Transactional
+    public Task updateTask(Long tenantId, Long taskId, String title, String description, String status, String priority,
+                           LocalDate dueDate, Long assigneeId) {
         Task task = findById(tenantId, taskId)
             .orElseThrow(() -> new IllegalArgumentException("Tehtävää ei löydy"));
+        if (assigneeId != null) task.setAssignee(assignee(tenantId, assigneeId));
         if (title != null && !title.isBlank()) task.setTitle(title.trim());
         if (description != null) task.setDescription(description);
         if (status != null && !status.isBlank()) task.setStatus(TaskStatus.valueOf(status.trim().toUpperCase()));
@@ -101,5 +108,11 @@ public class TaskService {
         if (dueDate != null) task.setDueDate(dueDate);
         task.setUpdatedAt(LocalDateTime.now());
         return taskRepository.save(task);
+    }
+
+    private User assignee(Long tenantId, Long assigneeId) {
+        if (assigneeId == null) throw new IllegalArgumentException("Valitse vastuuhenkilö");
+        return userRepository.findByIdAndTenantId(assigneeId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Vastuuhenkilöä ei löydy"));
     }
 }

@@ -23,15 +23,14 @@ class WorkTypeControllerTest {
     void shouldCreateAndListWorkTypesForTenant() throws Exception {
         mockMvc.perform(post("/api/worktypes")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Asennustyö\",\"hourlyRate\":\"58.50\",\"billable\":true}"))
+                .content("{\"name\":\"Asennustyö\",\"hourlyRate\":\"58.50\",\"costRate\":\"36.00\",\"billable\":true}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Asennustyö"));
 
         mockMvc.perform(get("/api/worktypes")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
-                .header("X-Tenant-Id", "1"))
+                )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].name").exists());
     }

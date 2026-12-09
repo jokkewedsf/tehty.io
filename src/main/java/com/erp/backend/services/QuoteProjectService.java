@@ -26,9 +26,12 @@ public class QuoteProjectService {
     @Transactional
     public Project convertAcceptedQuote(Long tenantId, Long quoteId, String requestedName) {
         Quote quote = quoteRepository.findByIdAndTenantId(quoteId, tenantId)
-            .orElseThrow(() -> new IllegalArgumentException("Quote not found for tenant: " + tenantId));
+            .orElseThrow(() -> new IllegalArgumentException("Tarjousta ei löydy"));
         if (quote.getStatus() != QuoteStatus.ACCEPTED) {
-            throw new IllegalStateException("Only accepted quotes can be converted to projects");
+            throw new IllegalStateException("Vain hyväksytystä tarjouksesta voi luoda työn");
+        }
+        if (quote.getConvertedProjectId() != null) {
+            throw new IllegalStateException("Tarjouksesta on jo luotu työ");
         }
 
         Project project = new Project();
@@ -43,7 +46,9 @@ public class QuoteProjectService {
         project.setRealizedCost(BigDecimal.ZERO);
         project.setProgressPercent(BigDecimal.ZERO);
         project.setDescription("Luotu tarjouksesta " + quote.getQuoteNumber());
-        project.setCode("TY-" + (2400 + projectRepository.findByTenantId(tenantId).size() + 1));
+        project.setCode(ProjectNumbers.next(projectRepository.findByTenantId(tenantId)));
+        String address = quote.getCustomer().getAddress();
+        if (address != null && !address.isBlank()) project.setSiteAddress(address.trim());
         Project saved = projectRepository.save(project);
         quote.setConvertedProjectId(saved.getId());
         quoteRepository.save(quote);
