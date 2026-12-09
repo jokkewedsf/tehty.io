@@ -58,6 +58,11 @@ public class PurchaseInvoiceController {
         return PurchaseInvoiceSummary.from(service.allocate(tenantId(), id, request));
     }
 
+    @PatchMapping("/{id}/allocations/{allocationId}")
+    public PurchaseInvoiceSummary setBilling(@PathVariable Long id, @PathVariable Long allocationId, @RequestBody BillingRequest request) {
+        return PurchaseInvoiceSummary.from(service.setBilling(tenantId(), id, allocationId, request.billable(), request.markupPercent()));
+    }
+
     @DeleteMapping("/{id}/allocations/{allocationId}")
     public PurchaseInvoiceSummary removeAllocation(@PathVariable Long id, @PathVariable Long allocationId) {
         return PurchaseInvoiceSummary.from(service.removeAllocation(tenantId(), id, allocationId));
@@ -67,13 +72,19 @@ public class PurchaseInvoiceController {
         return currentTenant.requireUser().getTenant().getId();
     }
 
+    public record BillingRequest(Boolean billable, BigDecimal markupPercent) {
+    }
+
     public record AllocationSummary(Long id, Long projectId, String projectCode, String projectName, Long budgetLineId,
-                                    String budgetLineCode, String budgetLineName, BigDecimal amount, String description) {
+                                    String budgetLineCode, String budgetLineName, BigDecimal amount, String description,
+                                    boolean billable, BigDecimal markupPercent, String billedOnInvoice) {
         static AllocationSummary from(PurchaseAllocation allocation) {
             var line = allocation.getBudgetLine();
             return new AllocationSummary(allocation.getId(), allocation.getProject().getId(), allocation.getProject().getCode(),
                 allocation.getProject().getName(), line == null ? null : line.getId(), line == null ? null : line.getCode(),
-                line == null ? null : line.getName(), allocation.getAmount(), allocation.getDescription());
+                line == null ? null : line.getName(), allocation.getAmount(), allocation.getDescription(),
+                allocation.isBillable(), allocation.getMarkupPercent(),
+                allocation.getInvoice() == null ? null : allocation.getInvoice().getNumber());
         }
     }
 

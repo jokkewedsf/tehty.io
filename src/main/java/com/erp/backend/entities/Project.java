@@ -110,4 +110,11 @@ public class Project {
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private com.erp.backend.enums.BillingMode billingMode = com.erp.backend.enums.BillingMode.TIME_AND_MATERIAL;
+
+    /** For fixed-price jobs: share of the price that is work, for the household tax credit. */
+    private Integer workSharePercent;
 }

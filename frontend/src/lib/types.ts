@@ -81,6 +81,8 @@ export type Project = {
   signatureName: string | null;
   signatureData: string | null;
   signedAt: string | null;
+  billingMode?: BillingMode;
+  workSharePercent?: number | null;
 };
 
 export type Task = {
@@ -182,6 +184,11 @@ export type PurchaseAllocation = {
   budgetLineName: string | null;
   amount: number;
   description: string | null;
+  billable?: boolean;
+  markupPercent?: number;
+  billedOnInvoice?: string | null;
+  /** Demo store: the sales invoice that billed this on to the customer. */
+  invoiceId?: number | null;
 };
 
 /** A supplier's invoice (ostolasku). Amounts are euros; netAmount and allocations are without VAT. */
@@ -254,6 +261,59 @@ export type Invoice = {
   sellerPhone?: string | null;
   sellerIban?: string | null;
   sellerBic?: string | null;
+  /** Invoice rows; older invoices have none and show labour and materials as two rows. */
+  lines?: InvoiceLine[];
+};
+
+export type InvoiceLineKind = "LABOUR" | "MATERIAL" | "PURCHASE" | "INSTALMENT" | "EXTRA_WORK";
+
+/** One row of a sales invoice; amounts without VAT. */
+export type InvoiceLine = {
+  kind: InvoiceLineKind;
+  description: string;
+  quantity: number;
+  unit: string | null;
+  unitPrice: number;
+  amount: number;
+  workShare?: number;
+};
+
+export type BillingMode = "TIME_AND_MATERIAL" | "FIXED_PRICE";
+
+export type Instalment = {
+  id: number;
+  position: number;
+  name: string;
+  amount: number;
+  plannedDate: string | null;
+  invoiceId: number | null;
+  invoiceNumber: string | null;
+};
+
+export type ExtraWork = {
+  id: number;
+  title: string;
+  description: string | null;
+  amount: number | null;
+  workSharePercent: number;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  shared: boolean;
+  decisionName: string | null;
+  decidedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  invoiceNumber: string | null;
+};
+
+/** A job's billing as GET /projects/{id}/billing returns it. */
+export type BillingSummary = {
+  mode: BillingMode;
+  workSharePercent: number | null;
+  instalments: Instalment[];
+  contractTotal: number;
+  instalmentsInvoiced: number;
+  nextInvoice: InvoiceLine[];
+  nextInvoiceNet: number;
 };
 
 /** The company's own details, as shown on its quotes and invoices. */
@@ -317,6 +377,8 @@ export type DemoDb = {
   invoices: Invoice[];
   budgetLines?: BudgetLine[];
   purchaseInvoices?: PurchaseInvoice[];
+  instalments?: (Instalment & { projectId: number })[];
+  extraWorks?: (ExtraWork & { projectId: number; approvalToken?: string | null })[];
   /** Company details edited in demo mode; the seed company when absent. */
   company?: Company;
 };

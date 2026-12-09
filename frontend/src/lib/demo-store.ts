@@ -1,9 +1,9 @@
-import { COMPANY, LABOR_RATE, addDays, householdCredit, money, paymentTermsText, quoteTotals, todayIso, viitenumero } from "./money";
+import { COMPANY, addDays, householdCredit, money, paymentTermsText, quoteTotals, todayIso, viitenumero } from "./money";
 import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
 import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
-import type { BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
+import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -102,6 +102,7 @@ function purchaseView(db: DemoDb, invoice: PurchaseInvoice): PurchaseInvoice {
       projectName: project?.name ?? "",
       budgetLineCode: line?.code ?? null,
       budgetLineName: line?.name ?? null,
+      billedOnInvoice: allocation.invoiceId ? db.invoices.find((item) => item.id === allocation.invoiceId)?.number ?? null : null,
     };
   });
   const allocated = money(allocations.reduce((sum, item) => sum + item.amount, 0));
@@ -269,11 +270,49 @@ function updateCompany(db: DemoDb, record: Record<string, unknown>): Company {
   return company;
 }
 
-function buildInvoice(db: DemoDb, project: Project, labourNet: number, materialNet: number): Invoice {
+function lineOf(kind: InvoiceLineKind, description: string, quantity: number, unit: string | null, unitPrice: number, workShare: number): InvoiceLine {
+  return { kind, description, quantity, unit, unitPrice: money(unitPrice), amount: money(quantity * unitPrice), workShare: money(workShare) };
+}
+
+/** Same rule as the backend's InvoiceService.pendingForProject. */
+function pendingFor(db: DemoDb, project: Project) {
+  const timeAndMaterial = project.billingMode !== "FIXED_PRICE";
+  const hours = timeAndMaterial ? db.timesheets.filter((item) => item.projectId === project.id && !item.invoiceId) : [];
+  const materials = timeAndMaterial ? db.jobMaterials.filter((item) => item.projectId === project.id && !item.invoiceId) : [];
+  const purchases = (db.purchaseInvoices ?? []).flatMap((invoice) => invoice.allocations
+    .filter((allocation) => allocation.projectId === project.id && allocation.billable && !allocation.invoiceId)
+    .map((allocation) => ({ invoice, allocation })));
+  const extras = (db.extraWorks ?? []).filter((work) => work.projectId === project.id && work.status === "APPROVED" && !work.invoiceNumber && work.amount != null);
+  const lines: InvoiceLine[] = [];
+  const byType = new Map<number, typeof hours>();
+  hours.forEach((entry) => byType.set(entry.workTypeId, [...(byType.get(entry.workTypeId) ?? []), entry]));
+  byType.forEach((group, workTypeId) => {
+    const type = db.workTypes.find((item) => item.id === workTypeId);
+    const total = group.reduce((sum, entry) => sum + entry.totalHours, 0);
+    const rate = type?.hourlyRate ?? 0;
+    lines.push(lineOf("LABOUR", type ? `Työ: ${type.name}` : "Työ", total, "h", rate, total * rate));
+  });
+  const byMaterial = new Map<string, typeof materials>();
+  materials.forEach((line) => { const key = `${line.materialId}|${line.unitPrice}`; byMaterial.set(key, [...(byMaterial.get(key) ?? []), line]); });
+  byMaterial.forEach((group) => {
+    const quantity = group.reduce((sum, line) => sum + line.quantity, 0);
+    lines.push(lineOf("MATERIAL", `${group[0].name} (${group[0].sku})`, quantity, "kpl", group[0].unitPrice, 0));
+  });
+  purchases.forEach(({ invoice, allocation }) => {
+    const price = money(allocation.amount * (1 + (allocation.markupPercent ?? 0) / 100));
+    const text = `${invoice.supplierName} ${invoice.invoiceNumber}${allocation.description ? `: ${allocation.description}` : invoice.description ? `: ${invoice.description}` : ""}`;
+    lines.push(lineOf("PURCHASE", text, 1, "erä", price, 0));
+  });
+  extras.forEach((work) => lines.push(lineOf("EXTRA_WORK", `Lisätyö: ${work.title}`, 1, "erä", work.amount ?? 0, (work.amount ?? 0) * work.workSharePercent / 100)));
+  return { hours, materials, purchases, extras, lines };
+}
+
+function buildInvoice(db: DemoDb, project: Project, lines: InvoiceLine[]): Invoice {
   const company = companyOf(db);
   if (!company.iban) throw new DemoError("Lisää yrityksen tilinumero asetuksiin ennen laskutusta", 409);
   const customer = db.customers.find((item) => item.id === project.customerId) ?? null;
-  const subtotal = money(labourNet + materialNet);
+  const subtotal = money(lines.reduce((sum, line) => sum + line.amount, 0));
+  const labourNet = money(lines.reduce((sum, line) => sum + (line.workShare ?? 0), 0));
   const vat = money(subtotal * 0.255);
   const total = money(subtotal + vat);
   const credit = householdCredit(labourNet, customer?.type === "PRIVATE");
@@ -292,8 +331,8 @@ function buildInvoice(db: DemoDb, project: Project, labourNet: number, materialN
     customerType: customer?.type ?? null,
     projectId: project.id,
     projectName: project.name,
-    labourNet: money(labourNet),
-    materialNet: money(materialNet),
+    labourNet,
+    materialNet: money(subtotal - labourNet),
     subtotal,
     vat,
     total,
@@ -305,7 +344,33 @@ function buildInvoice(db: DemoDb, project: Project, labourNet: number, materialN
     sellerPhone: company.phone,
     sellerIban: company.iban,
     sellerBic: company.bic,
+    lines,
   };
+}
+
+/** Where the site is served from, so links work on GitHub Pages (/tehty.io) too. */
+function siteBase(): string {
+  if (typeof window === "undefined") return "";
+  return `${window.location.origin}${window.location.pathname.startsWith("/tehty.io") ? "/tehty.io" : ""}`;
+}
+
+function billingOf(db: DemoDb, project: Project): BillingSummary {
+  const instalments = (db.instalments ?? []).filter((item) => item.projectId === project.id).sort((a, b) => a.position - b.position);
+  const pending = pendingFor(db, project);
+  return {
+    mode: project.billingMode ?? "TIME_AND_MATERIAL",
+    workSharePercent: project.workSharePercent ?? null,
+    instalments,
+    contractTotal: money(instalments.reduce((sum, item) => sum + item.amount, 0)),
+    instalmentsInvoiced: money(instalments.filter((item) => item.invoiceId).reduce((sum, item) => sum + item.amount, 0)),
+    nextInvoice: pending.lines,
+    nextInvoiceNet: money(pending.lines.reduce((sum, line) => sum + line.amount, 0)),
+  };
+}
+
+function extraView(work: ExtraWork & { approvalToken?: string | null }): ExtraWork {
+  const { approvalToken, ...rest } = work as ExtraWork & { approvalToken?: string | null; projectId?: number };
+  return { ...rest, shared: Boolean(approvalToken) };
 }
 
 function portalView(db: DemoDb, token: string) {
@@ -633,14 +698,28 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       if (money(amount) > remaining) {
         throw new DemoError(`Kohdistus ylittää laskun summan. Kohdistamatta on ${remaining.toFixed(2).replace(".", ",")} €.`);
       }
+      const markup = Number(record.markupPercent ?? 0);
+      if (markup < 0 || markup > 500) throw new DemoError("Katteen on oltava 0–500 %");
       invoice.allocations.push({
         id: nextId(db), projectId, budgetLineId: line?.id ?? null, amount: money(amount),
+        billable: record.billable === true, markupPercent: markup, invoiceId: null,
         description: typeof record.description === "string" && record.description.trim() ? record.description.trim() : null,
         projectCode: "", projectName: "", budgetLineCode: null, budgetLineName: null,
       });
       return purchaseView(db, invoice);
     }
+    if (onAllocations && purchase[2] && method === "PATCH") {
+      const allocation = must(invoice.allocations.find((item) => item.id === Number(purchase[2])), "Kohdistusta ei löydy");
+      if (allocation.invoiceId) throw new DemoError("Rivi on jo laskutettu asiakkaalta", 409);
+      const markup = Number(record.markupPercent ?? 0);
+      if (markup < 0 || markup > 500) throw new DemoError("Katteen on oltava 0–500 %");
+      allocation.billable = record.billable === true;
+      allocation.markupPercent = markup;
+      return purchaseView(db, invoice);
+    }
     if (onAllocations && purchase[2] && method === "DELETE") {
+      const target = invoice.allocations.find((item) => item.id === Number(purchase[2]));
+      if (target?.invoiceId) throw new DemoError("Rivi on jo laskutettu asiakkaalta", 409);
       const before = invoice.allocations.length;
       invoice.allocations = invoice.allocations.filter((item) => item.id !== Number(purchase[2]));
       if (invoice.allocations.length === before) throw new DemoError("Kohdistusta ei löydy");
@@ -690,22 +769,141 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (projectInvoice && method === "POST") {
     const project = must(db.projects.find((item) => item.id === Number(projectInvoice[1])), "Työtä ei löydy");
     // Same rule as the backend: only what has not been invoiced yet.
-    const hours = db.timesheets.filter((item) => item.projectId === project.id && !item.invoiceId);
-    const lines = db.jobMaterials.filter((item) => item.projectId === project.id && !item.invoiceId);
-    if (hours.length === 0 && lines.length === 0) {
-      throw new DemoError("Työllä ei ole laskuttamattomia tunteja tai materiaaleja", 409);
+    const pending = pendingFor(db, project);
+    if (pending.lines.length === 0) {
+      throw new DemoError(project.billingMode === "FIXED_PRICE"
+        ? "Urakalla ei ole laskutettavia lisätöitä tai ostoja. Laskuta urakka maksuerinä."
+        : "Työllä ei ole laskuttamattomia tunteja tai materiaaleja", 409);
     }
-    const labour = hours.reduce((sum, entry) => {
-      const rate = db.workTypes.find((item) => item.id === entry.workTypeId)?.hourlyRate ?? LABOR_RATE;
-      return sum + entry.totalHours * rate;
-    }, 0);
-    const materials = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
-    const invoice = buildInvoice(db, project, labour, materials);
+    const invoice = buildInvoice(db, project, pending.lines);
     db.invoices.unshift(invoice);
-    hours.forEach((entry) => { entry.invoiceId = invoice.id; });
-    lines.forEach((line) => { line.invoiceId = invoice.id; });
+    pending.hours.forEach((entry) => { entry.invoiceId = invoice.id; });
+    pending.materials.forEach((line) => { line.invoiceId = invoice.id; });
+    pending.purchases.forEach(({ allocation }) => { allocation.invoiceId = invoice.id; });
+    pending.extras.forEach((work) => { work.invoiceNumber = invoice.number; });
     return invoice;
   }
+
+  const billing = path.match(/^\/projects\/(\d+)\/billing$/);
+  if (billing) {
+    const project = must(db.projects.find((item) => item.id === Number(billing[1])), "Työtä ei löydy");
+    if (method === "GET") return billingOf(db, project);
+    if (method === "PUT") {
+      const mode = record.mode as BillingMode;
+      if (mode !== "TIME_AND_MATERIAL" && mode !== "FIXED_PRICE") throw new DemoError("Valitse laskutustapa");
+      const share = record.workSharePercent === null || record.workSharePercent === undefined || record.workSharePercent === "" ? null : Number(record.workSharePercent);
+      if (share !== null && (share < 0 || share > 100)) throw new DemoError("Työn osuuden on oltava 0–100 %");
+      if (mode === "TIME_AND_MATERIAL" && (db.instalments ?? []).some((item) => item.projectId === project.id && item.invoiceId)) {
+        throw new DemoError("Urakan maksueriä on jo laskutettu, joten laskutustapaa ei voi vaihtaa", 409);
+      }
+      project.billingMode = mode;
+      project.workSharePercent = share;
+      return { mode };
+    }
+  }
+
+  const instalment = path.match(/^\/projects\/(\d+)\/instalments(?:\/(\d+))?(\/invoice)?$/);
+  if (instalment) {
+    const project = must(db.projects.find((item) => item.id === Number(instalment[1])), "Työtä ei löydy");
+    const list = () => (db.instalments ?? []).filter((item) => item.projectId === project.id).sort((a, b) => a.position - b.position);
+    const validate = () => {
+      const name = text(record.name, "");
+      const amount = Number(record.amount);
+      if (!name) throw new DemoError("Kirjoita maksuerän nimi");
+      if (!(amount > 0)) throw new DemoError("Maksuerän summan on oltava yli 0 €");
+      return { name, amount: money(amount), plannedDate: optional(record.plannedDate) };
+    };
+    if (!instalment[2] && method === "POST") {
+      if (project.billingMode !== "FIXED_PRICE") throw new DemoError("Maksuerätaulukko kuuluu urakkaan. Vaihda työn laskutustavaksi urakka.", 409);
+      const created = { id: nextId(db), projectId: project.id, position: list().length + 1, invoiceId: null, invoiceNumber: null, ...validate() };
+      db.instalments = [...(db.instalments ?? []), created];
+      return created;
+    }
+    const item = must(list().find((entry) => entry.id === Number(instalment[2])), "Maksuerää ei löydy");
+    if (instalment[3] && method === "POST") {
+      if (item.invoiceId) throw new DemoError(`Maksuerä on jo laskutettu laskulla ${item.invoiceNumber}`, 409);
+      const all = list();
+      const share = (project.workSharePercent ?? 0) / 100;
+      const invoice = buildInvoice(db, project, [lineOf("INSTALMENT", `Maksuerä ${all.indexOf(item) + 1}/${all.length}: ${item.name}`, 1, "erä", item.amount, item.amount * share)]);
+      db.invoices.unshift(invoice);
+      item.invoiceId = invoice.id;
+      item.invoiceNumber = invoice.number;
+      return invoice;
+    }
+    if (item.invoiceId) throw new DemoError("Laskutettua maksuerää ei voi muuttaa tai poistaa", 409);
+    if (method === "PUT") return Object.assign(item, validate());
+    if (method === "DELETE") {
+      db.instalments = (db.instalments ?? []).filter((entry) => entry.id !== item.id);
+      list().forEach((entry, index) => { entry.position = index + 1; });
+      return undefined;
+    }
+  }
+
+  const extra = path.match(/^\/projects\/(\d+)\/extra-works(?:\/(\d+))?(\/share|\/decision)?$/);
+  if (extra) {
+    const project = must(db.projects.find((item) => item.id === Number(extra[1])), "Työtä ei löydy");
+    const list = () => (db.extraWorks ?? []).filter((item) => item.projectId === project.id);
+    const validate = () => {
+      const title = text(record.title, "");
+      if (!title) throw new DemoError("Kirjoita lisätyön otsikko");
+      const amount = record.amount === null || record.amount === undefined || record.amount === "" ? null : Number(record.amount);
+      if (amount !== null && !(amount > 0)) throw new DemoError("Lisätyön hinnan on oltava yli 0 €");
+      const share = record.workSharePercent === undefined || record.workSharePercent === null ? 100 : Number(record.workSharePercent);
+      if (share < 0 || share > 100) throw new DemoError("Työn osuuden on oltava 0–100 %");
+      return { title, description: optional(record.description), amount: amount === null ? null : money(amount), workSharePercent: share };
+    };
+    if (!extra[2] && method === "GET") return list().map(extraView);
+    if (!extra[2] && method === "POST") {
+      const created = { id: nextId(db), projectId: project.id, status: "PENDING" as const, shared: false, decisionName: null, decidedAt: null,
+        createdBy: "Demokäyttäjä", createdAt: new Date().toISOString(), invoiceNumber: null, approvalToken: null, ...validate() };
+      db.extraWorks = [...(db.extraWorks ?? []), created];
+      return extraView(created);
+    }
+    const work = must(list().find((item) => item.id === Number(extra[2])), "Lisätyötä ei löydy");
+    const requireOpen = () => {
+      if (work.status !== "PENDING") throw new DemoError("Lisätyöhön on jo vastattu", 409);
+      if (work.amount == null) throw new DemoError("Hinnoittele lisätyö ennen kuin asiakas hyväksyy sen", 409);
+    };
+    if (extra[3] === "/share" && method === "POST") {
+      requireOpen();
+      work.approvalToken = `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+      return { link: `${siteBase()}/lisatyo/?t=${work.approvalToken}` };
+    }
+    if (extra[3] === "/decision" && method === "POST") {
+      requireOpen();
+      const name = text(record.name, "");
+      if (!name) throw new DemoError("Kirjoita hyväksyjän nimi");
+      Object.assign(work, { status: record.decision === "APPROVED" ? "APPROVED" : "REJECTED", decisionName: name, decidedAt: new Date().toISOString() });
+      return extraView(work);
+    }
+    if (method === "PUT") {
+      if (work.status !== "PENDING") throw new DemoError("Asiakas on jo vastannut lisätyöhön, joten sitä ei voi muuttaa", 409);
+      Object.assign(work, validate(), { approvalToken: null });
+      return extraView(work);
+    }
+    if (method === "DELETE") {
+      if (work.invoiceNumber) throw new DemoError("Laskutettua lisätyötä ei voi poistaa", 409);
+      db.extraWorks = (db.extraWorks ?? []).filter((item) => item.id !== work.id);
+      return undefined;
+    }
+  }
+
+  const extraPortal = path.match(/^\/portal\/extra-work\/([^/]+)(\/respond)?$/);
+  if (extraPortal) {
+    const work = must((db.extraWorks ?? []).find((item) => item.approvalToken && item.approvalToken === decodeURIComponent(extraPortal[1])), "Linkki ei ole voimassa");
+    const project = must(db.projects.find((item) => item.id === work.projectId), "Työtä ei löydy");
+    if (extraPortal[2] && method === "POST") {
+      if (work.status !== "PENDING") throw new DemoError("Lisätyöhön on jo vastattu", 409);
+      const name = text(record.name, "");
+      if (!name) throw new DemoError("Kirjoita hyväksyjän nimi");
+      Object.assign(work, { status: record.decision === "ACCEPTED" || record.decision === "APPROVED" ? "APPROVED" : "REJECTED", decisionName: name, decidedAt: new Date().toISOString() });
+    }
+    const amount = work.amount ?? 0;
+    const vat = money(amount * 0.255);
+    return { title: work.title, description: work.description, amount, vat, total: money(amount + vat), status: work.status,
+      decisionName: work.decisionName, projectName: project.name, siteAddress: project.siteAddress, seller: companyOf(db) };
+  }
+
 
   const profitability = path.match(/^\/projects\/(\d+)\/profitability$/);
   if (profitability && method === "GET") {
