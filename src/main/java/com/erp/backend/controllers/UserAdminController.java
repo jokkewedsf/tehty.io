@@ -24,7 +24,7 @@ public class UserAdminController {
 
     public UserAdminController(AccountService accountService,
                                CurrentTenant currentTenant,
-                               @Value("${app.public-url:http://localhost:3000}") String appUrl) {
+                               @Value("${app.public-url:}") String appUrl) {
         this.accountService = accountService;
         this.currentTenant = currentTenant;
         this.appUrl = appUrl.replaceAll("/+$", "");
@@ -56,8 +56,14 @@ public class UserAdminController {
     @PostMapping("/invites")
     public ResponseEntity<Map<String, Object>> createInvite(@RequestBody AccountService.NewInvite request) {
         AccountService.CreatedInvite created = accountService.invite(currentTenant.requireUser(), request);
-        String link = appUrl + "/kutsu/?token=" + created.token();
+        String link = publicUrl() + "/kutsu/?token=" + created.token();
         return ResponseEntity.status(HttpStatus.CREATED).body(invite(created.invite(), link));
+    }
+
+    /** The configured address, or the one this request came to when the site is served by this server. */
+    private String publicUrl() {
+        if (!appUrl.isBlank()) return appUrl;
+        return org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
     }
 
     @DeleteMapping("/invites/{id}")

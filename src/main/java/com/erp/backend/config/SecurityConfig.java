@@ -45,7 +45,10 @@ public class SecurityConfig {
                     "/api/auth/health", "/api/auth/invites/**", "/api/portal/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/field/**").hasAnyRole("ADMIN", "FIELD_WORKER")
-                .anyRequest().authenticated())
+                .requestMatchers("/api/**").authenticated()
+                .requestMatchers("/actuator/**").hasRole("ADMIN")
+                // Everything else is the bundled website (HTML, scripts, fonts): public by design.
+                .anyRequest().permitAll())
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 
         return http.build();

@@ -1,16 +1,44 @@
+# Kenttä on Render, in Frankfurt (EU). In Render: New > Blueprint > pick this repository.
+# Creates a PostgreSQL database and one web service that serves both the website and the API
+# (see Dockerfile). The database schema is created by Flyway on first start.
+
+databases:
+  - name: kentta-db
+    region: frankfurt
+    plan: basic-256mb
+    databaseName: kentta
+    user: kentta
+
 services:
   - type: web
-    name: kentta-api-demo
+    name: kentta
     runtime: docker
-    plan: free
+    region: frankfurt
+    plan: starter
     healthCheckPath: /actuator/health
     envVars:
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false
-      - key: SERVER_PORT
-        value: 8080
-      # Keeps users logged in across restarts of the demo API.
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        fromDatabase:
+          name: kentta-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: kentta-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: kentta-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: kentta-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: kentta-db
+          property: password
+      # Signs login tokens. Changing it logs everyone out.
       - key: JWT_SECRET
         generateValue: true
-      - key: APP_PUBLIC_URL
-        sync: false
