@@ -1,6 +1,6 @@
 import { COMPANY, addDays, householdCredit, money, quoteTotals, todayIso, viitenumero } from "./money";
 import { addDaysIso, blankVisit, formatStamp } from "./schedule";
-import type { DemoDb, Invoice, Project, PurchaseInvoice, Quote } from "./types";
+import type { DemoDb, Invoice, InvoiceLine, Project, PurchaseInvoice, Quote } from "./types";
 
 function quoteRow(id: number, quoteNumber: string, title: string, status: string, customerId: number, customerName: string, customerType: string, totals: ReturnType<typeof quoteTotals>, validityDate: string, convertedProjectId: number | null, shareToken: string | null = null): Quote {
   return {
@@ -27,9 +27,17 @@ function quoteRow(id: number, quoteNumber: string, title: string, status: string
   };
 }
 
-const DEMO_VERSION = 10;
+const DEMO_VERSION = 11;
+
+const line = (kind: InvoiceLine["kind"], description: string, amount: number, workShare: number, quantity = 1, unit: string | null = "erä"): InvoiceLine =>
+  ({ kind, description, quantity, unit, unitPrice: money(amount / quantity), amount: money(amount), workShare: money(workShare) });
 
 function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusinessId" | "householdCredit" | "subtotal" | "vat" | "total"> & { subtotal?: number; vat?: number; total?: number }): Invoice {
+  // Invoices are built from lines, as the backend builds them.
+  const lines = partial.lines ?? [
+    ...(partial.labourNet > 0 ? [line("LABOUR", "Työ", partial.labourNet, partial.labourNet)] : []),
+    ...(partial.materialNet > 0 ? [line("MATERIAL", "Materiaalit", partial.materialNet, 0)] : []),
+  ];
   const subtotal = money(partial.labourNet + partial.materialNet);
   const vat = money(subtotal * 0.255);
   const total = money(subtotal + vat);
@@ -37,6 +45,7 @@ function invoice(partial: Omit<Invoice, "reference" | "sellerName" | "sellerBusi
   const digits = partial.number.replace(/\D/g, "");
   return {
     ...partial,
+    lines,
     subtotal,
     vat,
     total,
@@ -71,12 +80,12 @@ function project(id: number, code: string, name: string, clientName: string, cus
 
 /** A stored demo purchase invoice; the store fills in the derived fields when it is read. */
 function purchase(id: number, supplierName: string, invoiceNumber: string, invoiceDate: string, netAmount: number, vatAmount: number,
-                  reverseCharge: boolean, description: string, allocations: { id: number; projectId: number; budgetLineId: number | null; amount: number }[]): PurchaseInvoice {
+                  reverseCharge: boolean, description: string, allocations: { id: number; projectId: number; budgetLineId: number | null; amount: number; billable?: boolean; markupPercent?: number; description?: string }[]): PurchaseInvoice {
   return {
     id, supplierName, supplierBusinessId: null, invoiceNumber, invoiceDate, dueDate: addDays(invoiceDate, 14),
     netAmount, vatAmount, total: money(netAmount + vatAmount), reverseCharge, description,
     allocatedAmount: 0, unallocatedAmount: 0, status: "OPEN",
-    allocations: allocations.map((item) => ({ ...item, description: null, projectCode: "", projectName: "", budgetLineCode: null, budgetLineName: null })),
+    allocations: allocations.map((item) => ({ description: null, ...item, projectCode: "", projectName: "", budgetLineCode: null, budgetLineName: null })),
   };
 }
 
@@ -97,7 +106,7 @@ export function buildSeed(): DemoDb {
       { id: 4, name: "Helsingin Kiinteistöt Oy", type: "COMPANY", status: "ACTIVE", email: "projects@helsinginkiinteistot.example", phone: "09 681 220", city: "Helsinki", address: "Punavuorenkatu 2, 00120 Helsinki", businessId: "0832145-8" },
     ],
     projects: [
-      project(1, "TY-2408", "Ilmalämpöpumpun asennus", "Kallio & Co.", 1, "ACTIVE", heat.totalAmount, 72, "Agricolankatu 12, 00530 Helsinki", "Ilma-vesilämpöpumpun asennus ja käyttöönotto.", addDays(today, -20), addDays(today, 14), 2, formatStamp(today, 8 * 60), formatStamp(today, 11 * 60 + 30), "SCHEDULED"),
+      { ...project(1, "TY-2408", "Ilmalämpöpumpun asennus", "Kallio & Co.", 1, "ACTIVE", heat.totalAmount, 72, "Agricolankatu 12, 00530 Helsinki", "Ilma-vesilämpöpumpun asennus ja käyttöönotto.", addDays(today, -20), addDays(today, 14), 2, formatStamp(today, 8 * 60), formatStamp(today, 11 * 60 + 30), "SCHEDULED"), billingMode: "FIXED_PRICE" as const, workSharePercent: null },
       project(2, "TY-2411", "Sähkötöiden vikakorjaus", "Pohjoinen Kulma Oy", 2, "PLANNING", electric.totalAmount, 34, "Pasilanraitio 5, 00240 Helsinki", "Vikavirtasuojien ja pistorasioiden korjaus.", addDays(today, -4), addDays(today, 21), null, null, null, null),
       project(3, "TY-2397", "Terassin vesieristys", "Mira Salonen", 3, "ACTIVE", terrace.totalAmount, 58, "Suvelantie 8, 02760 Espoo", "Terassin vedeneristys ja kaadot.", addDays(today, -12), addDays(today, 10), 3, formatStamp(today, 13 * 60), formatStamp(today, 16 * 60), "SCHEDULED"),
       project(4, "TY-2389", "Toimistokiinteistön huolto", "Helsingin Kiinteistöt Oy", 4, "COMPLETED", office.totalAmount, 100, "Punavuorenkatu 2, 00120 Helsinki", "Ilmanvaihdon kausihuolto.", addDays(today, -40), addDays(today, -2), 4, formatStamp(addDaysIso(today, -1), 8 * 60), formatStamp(addDaysIso(today, -1), 11 * 60), "DONE"),
@@ -146,10 +155,26 @@ export function buildSeed(): DemoDb {
     purchaseInvoices: [
       purchase(111, "Rakennustarvike Oy", "RT-88412", addDays(today, -6), 142.4, 36.31, false, "Pohjuste ja saumanauha",
         [{ id: 112, projectId: 3, budgetLineId: 102, amount: 142.4 }]),
+      purchase(114, "Sähkö-Tukku Oy", "ST-55120", addDays(today, -3), 186, 47.43, false, "Lämpöpumpun syöttökaapeli ja suojakytkin",
+        [{ id: 115, projectId: 1, budgetLineId: null, amount: 186, billable: true, markupPercent: 15, description: "Syöttökaapeli ja suojakytkin" }]),
       purchase(113, "Pinnoitus Laine Oy", "PL-2026-118", addDays(today, -2), 480, 0, true, "Terassin pinnoitus, aliurakka", []),
     ],
+    instalments: [
+      { id: 121, projectId: 1, position: 1, name: "Laitteet toimitettu työmaalle", amount: 6060, plannedDate: addDays(today, -3), invoiceId: 1, invoiceNumber: "L-1048" },
+      { id: 122, projectId: 1, position: 2, name: "Asennus valmis", amount: 5600, plannedDate: addDays(today, 7), invoiceId: null, invoiceNumber: null },
+      { id: 123, projectId: 1, position: 3, name: "Käyttöönotto ja luovutus", amount: 3000, plannedDate: addDays(today, 14), invoiceId: null, invoiceNumber: null },
+    ],
+    extraWorks: [
+      { id: 131, projectId: 1, title: "Lisäputkitus 6 m", description: "Ulkoyksikön paikka siirtyi asiakkaan pyynnöstä.", amount: 380, workSharePercent: 70,
+        status: "APPROVED", shared: true, approvalToken: null, decisionName: "Jari Kallio", decidedAt: addDays(today, -1) + "T10:15:00", createdBy: "Mika Korhonen", createdAt: addDays(today, -2) + "T14:20:00", invoiceNumber: null },
+      { id: 132, projectId: 1, title: "Kondenssiveden lämmityskaapeli", description: "Estää poistoputken jäätymisen talvella.", amount: 240, workSharePercent: 50,
+        status: "PENDING", shared: true, approvalToken: "demo-lisatyo", decisionName: null, decidedAt: null, createdBy: "Mika Korhonen", createdAt: addDays(today, -1) + "T11:05:00", invoiceNumber: null },
+      { id: 133, projectId: 3, title: "Lattiakaivon korotus", description: "Kaato ei riitä nykyisellä kaivon korkeudella.", amount: null, workSharePercent: 100,
+        status: "PENDING", shared: false, approvalToken: null, decisionName: null, decidedAt: null, createdBy: "Mika Korhonen", createdAt: today + "T09:40:00", invoiceNumber: null },
+    ],
     invoices: [
-      invoice({ id: 1, number: "L-1048", status: "SENT", issueDate: addDays(today, -3), dueDate: addDays(today, 11), paymentTerms: COMPANY.paymentTerms, customerId: 1, customerName: "Kallio & Co.", customerType: "COMPANY", projectId: 1, projectName: "Ilmalämpöpumpun asennus", labourNet: 4200, materialNet: 1860 }),
+      invoice({ id: 1, number: "L-1048", status: "SENT", issueDate: addDays(today, -3), dueDate: addDays(today, 11), paymentTerms: COMPANY.paymentTerms, customerId: 1, customerName: "Kallio & Co.", customerType: "COMPANY", projectId: 1, projectName: "Ilmalämpöpumpun asennus", labourNet: 0, materialNet: 6060,
+        lines: [line("INSTALMENT", "Maksuerä 1/3: Laitteet toimitettu työmaalle", 6060, 0)] }),
       invoice({ id: 2, number: "L-1047", status: "OVERDUE", issueDate: addDays(today, -30), dueDate: addDays(today, -9), paymentTerms: COMPANY.paymentTerms, customerId: 2, customerName: "Pohjoinen Kulma Oy", customerType: "COMPANY", projectId: 2, projectName: "Sähkötöiden vikakorjaus", labourNet: 960, materialNet: 240 }),
       invoice({ id: 3, number: "L-1046", status: "PAID", issueDate: addDays(today, -12), dueDate: addDays(today, 2), paymentTerms: COMPANY.paymentTerms, customerId: 3, customerName: "Mira Salonen", customerType: "PRIVATE", projectId: 3, projectName: "Terassin vesieristys", labourNet: 1680, materialNet: 399.2 }),
       invoice({ id: 4, number: "L-1045", status: "DRAFT", issueDate: today, dueDate: addDays(today, 14), paymentTerms: COMPANY.paymentTerms, customerId: 4, customerName: "Helsingin Kiinteistöt Oy", customerType: "COMPANY", projectId: 4, projectName: "Toimistokiinteistön huolto", labourNet: 780, materialNet: 120 }),
