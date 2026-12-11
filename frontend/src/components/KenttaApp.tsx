@@ -136,9 +136,9 @@ export function KenttaApp() {
 function Logo() {
   return (
     <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="3" fill="#1f4d3a" />
-      <path d="M8.5 24V8h8a5.2 5.2 0 0 1 0 10.4H8.5" fill="none" stroke="#f4f1ea" strokeWidth="2.2" />
-      <path d="M15.5 16.2 23.5 24" stroke="#f4f1ea" strokeWidth="2.2" />
+      <rect width="32" height="32" rx="8" fill="#127a52" />
+      <path d="M8.5 24V8h8a5.2 5.2 0 0 1 0 10.4H8.5" fill="none" stroke="#ffffff" strokeWidth="2.2" />
+      <path d="M15.5 16.2 23.5 24" stroke="#ffffff" strokeWidth="2.2" />
     </svg>
   );
 }
