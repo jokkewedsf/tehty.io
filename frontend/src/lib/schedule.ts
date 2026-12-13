@@ -264,28 +264,98 @@ export function holidayName(iso: string): string | null {
   return finnishHolidays(year).find((item) => item.date === iso)?.name ?? null;
 }
 
+/** Hours between two clock times on one work day; an end of 00:00 means midnight at the end of the day. */
 export function hoursFromClock(startTime: string, endTime: string): number {
   const [sh, sm] = startTime.split(":").map(Number);
   const [eh, em] = endTime.split(":").map(Number);
-  const minutes = eh * 60 + em - (sh * 60 + sm);
+  const endMinutes = eh === 0 && em === 0 ? 24 * 60 : eh * 60 + em;
+  const minutes = endMinutes - (sh * 60 + sm);
   return Math.round((minutes / 60) * 100) / 100;
 }
 
-export function elapsedHours(startedAt: string, endedAt: string): { workDate: string; startTime: string; endTime: string; totalHours: number } {
-  const start = new Date(startedAt);
-  const end = new Date(endedAt);
-  const minutes = Math.round((end.getTime() - start.getTime()) / 60000);
-  if (minutes <= 0) throw new Error("Lopetusajan pitää olla aloituksen jälkeen");
-  const clock = (value: Date) => ({
-    workDate: `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`,
-    time: `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`,
-  });
-  return {
-    workDate: clock(start).workDate,
-    startTime: clock(start).time,
-    endTime: clock(end).time,
-    totalHours: Math.round((minutes / 60) * 100) / 100,
-  };
+export type TimerEntry = {
+  workDate: string;
+  startTime: string;
+  endTime: string;
+  totalHours: number;
+  /** The moment this entry ends, as ISO; a retry after a failed save resumes the timer from here. */
+  endsAt: string;
+};
+
+/**
+ * Turns a running timer into timesheet entries, one per calendar day. Hours are stored to
+ * the minute, so the start is floored to its minute and the end is the minute it was stopped
+ * in, but never less than one minute after the start: a timer stopped within the minute it
+ * started logs one minute instead of a zero-length entry that the backend (and the browser
+ * demo) would reject. Work that crosses midnight is split there; the first day's entry ends
+ * at "00:00", which the backend reads as midnight at the end of that day.
+ */
+export function timerEntries(startedAt: string, endedAt: string): TimerEntry[] {
+  const startMs = Date.parse(startedAt);
+  const endMs = Date.parse(endedAt);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) throw new Error("Lopetusajan pitää olla aloituksen jälkeen");
+  const start = new Date(startMs);
+  start.setSeconds(0, 0);
+  const end = new Date(endMs);
+  end.setSeconds(0, 0);
+  if (end.getTime() <= start.getTime()) end.setTime(start.getTime() + 60000);
+  const entries: TimerEntry[] = [];
+  let cursor = start;
+  while (cursor.getTime() < end.getTime()) {
+    const midnight = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    const segmentEnd = midnight.getTime() < end.getTime() ? midnight : end;
+    const startTime = localClock(cursor);
+    const endTime = localClock(segmentEnd);
+    entries.push({
+      workDate: localDate(cursor),
+      startTime,
+      endTime,
+      totalHours: hoursFromClock(startTime, endTime),
+      endsAt: segmentEnd.toISOString(),
+    });
+    cursor = segmentEnd;
+  }
+  return entries;
+}
+
+/** Timer readout: "mm:ss" under an hour, "h:mm:ss" from an hour up. */
+export function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const mmss = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  return hours > 0 ? `${hours}:${mmss}` : mmss;
+}
+
+/**
+ * A moment as local wall-clock time without a zone ("2026-12-13T08:51:00"), the same
+ * shape as the schedule's stamps. The backend stores these as LocalDateTime, so sending
+ * toISOString() (UTC) would store and show the UTC clock.
+ */
+export function localStamp(value: Date = new Date()): string {
+  return `${localDate(value)}T${localClock(value)}:${String(value.getSeconds()).padStart(2, "0")}`;
+}
+
+/**
+ * "YYYY-MM-DD HH:mm" for a stored stamp. A stamp with a zone (Z or an offset) is
+ * converted to the viewer's local time; a zone-less stamp is already local wall time.
+ */
+export function displayStamp(value: string | null | undefined): string {
+  if (!value) return "";
+  if (/(Z|[+-]\d{2}:?\d{2})$/.test(value)) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return `${localDate(parsed)} ${localClock(parsed)}`;
+  }
+  return value.slice(0, 16).replace("T", " ");
+}
+
+function localDate(value: Date): string {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+}
+
+function localClock(value: Date): string {
+  return `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`;
 }
 
 export function blockGeometry(start: string, end: string): { left: number; width: number } {

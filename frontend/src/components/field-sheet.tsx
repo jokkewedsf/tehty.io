@@ -5,8 +5,8 @@ import type { MessageKey } from "@/lib/messages";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react";
 import { request } from "@/lib/api";
-import { formatEuro } from "@/lib/money";
-import { defaultChecklist, elapsedHours, type JobPhoto, type Technician } from "@/lib/schedule";
+import { formatEuro, todayIso } from "@/lib/money";
+import { defaultChecklist, displayStamp, formatElapsed, timerEntries, localStamp, type JobPhoto, type Technician } from "@/lib/schedule";
 import type { BudgetLineOption, ChecklistItem, ExtraWork, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { useSave } from "@/lib/use-save";
@@ -28,7 +28,7 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
   const projects = useData<Project[]>("/projects");
   const customers = useData<Customer[]>("/customers");
   const [techId, setTechId] = useState(session.userId);
-  const [day] = useState(() => new Date().toISOString().slice(0, 10));
+  const [day] = useState(() => todayIso());
   const [openId, setOpenId] = useState<number | null>(focusId);
   const techs = useMemo(() => technicians.data ?? [], [technicians.data]);
 
@@ -167,25 +167,38 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
     setTimer(next);
   };
 
-  const stopTimer = () => save.run(async () => {
+  /**
+   * Stops the running timer and logs its time: one entry per day if it ran past midnight,
+   * and at least one minute if it was stopped right after starting.
+   */
+  const logTimer = async () => {
     const current = readTimer();
     if (!current || current.projectId !== projectId) return;
     const workTypeId = timerWorkType();
-    const logged = elapsedHours(current.startedAt, new Date().toISOString());
+    for (const entry of timerEntries(current.startedAt, new Date().toISOString())) {
+      await request("POST", "/timesheets", {
+        projectId,
+        userId: technicianId,
+        workTypeId,
+        workDate: entry.workDate,
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+        breakMinutes: 0,
+        description: "Työmaakirjaus",
+        budgetLineId: hoursLine,
+      }, {}, "Tunnit");
+      // Move the saved start past what is logged, so a retry after a failed save
+      // does not log the same day twice.
+      const rest = { projectId, startedAt: entry.endsAt };
+      sessionStorage.setItem(TIMER_KEY, JSON.stringify(rest));
+      setTimer(rest);
+    }
+    // Clear the timer only once all hours are saved, so a failed save can be retried.
     sessionStorage.removeItem(TIMER_KEY);
     setTimer(null);
-    await request("POST", "/timesheets", {
-      projectId,
-      userId: technicianId,
-      workTypeId,
-      workDate: logged.workDate,
-      startTime: logged.startTime,
-      endTime: logged.endTime,
-      breakMinutes: 0,
-      description: "Työmaakirjaus",
-      budgetLineId: hoursLine,
-    }, {}, "Tunnit");
-  });
+  };
+
+  const stopTimer = () => save.run(logTimer);
 
   const addPhoto = async (file: File, kind: JobPhoto["kind"]) => {
     const dataUrl = await compressImage(file);
@@ -202,33 +215,14 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
     const canvas = canvasRef.current;
     if (!canvas || !signatureName.trim() || !ink) return;
     void save.run(async () => {
-      if (running) {
-        const current = readTimer();
-        if (current) {
-          const workTypeId = timerWorkType();
-          const logged = elapsedHours(current.startedAt, new Date().toISOString());
-          sessionStorage.removeItem(TIMER_KEY);
-          setTimer(null);
-          await request("POST", "/timesheets", {
-            projectId,
-            userId: technicianId,
-            workTypeId,
-            workDate: logged.workDate,
-            startTime: logged.startTime,
-            endTime: logged.endTime,
-            breakMinutes: 0,
-            description: "Työmaakirjaus",
-            budgetLineId: hoursLine,
-          }, {}, "Tunnit");
-        }
-      }
+      if (running) await logTimer();
       await request("PUT", `/projects/${projectId}/sheet`, {
         visitStatus: "DONE",
         status: "COMPLETED",
         progressPercent: 100,
         signatureName: signatureName.trim(),
         signatureData: canvas.toDataURL("image/png"),
-        signedAt: new Date().toISOString(),
+        signedAt: localStamp(),
         fieldNotes: notes,
         checklist,
       }, {}, "Asiakkaan kuittaus");
@@ -347,7 +341,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               <figure className="sig-done">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={project.signatureData} alt={t("sheet.signatureCanvas")} />
-                <figcaption>{project.signatureName} · {project.signedAt?.slice(0, 16).replace("T", " ")}</figcaption>
+                <figcaption>{project.signatureName} · {displayStamp(project.signedAt)}</figcaption>
               </figure>
             ) : (
               <>
@@ -420,13 +414,6 @@ function readTimer(): RunningTimer | null {
   } catch {
     return null;
   }
-}
-
-function formatElapsed(ms: number) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
 async function compressImage(file: File): Promise<string> {
