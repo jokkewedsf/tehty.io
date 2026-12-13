@@ -17,6 +17,7 @@ import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
+import { HomeExtras } from "./getting-started";
 import { ReportsView } from "./reports-view";
 
 const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
@@ -177,7 +178,12 @@ function App() {
             </nav>
           )}
           <div key={`${session.mode}-${demoVersion}`} id="sisalto" tabIndex={-1}>
-            {section === "Koti" && <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin} />}
+            {section === "Koti" && (
+              <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin}>
+                <HomeExtras userId={session.userId} role={session.role} demo={session.mode === "demo" || Boolean(session.demo)}
+                  onOpen={(page) => setSection(page as Section)} />
+              </Overview>
+            )}
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} />}

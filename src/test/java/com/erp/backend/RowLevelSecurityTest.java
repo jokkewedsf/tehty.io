@@ -70,6 +70,15 @@ class RowLevelSecurityTest {
     }
 
     @Test
+    void aCompanyReadsButCannotChangePlatformSwitches() {
+        TenantScope.set(TenantScope.tenant(companyA));
+        assertThat(inTransaction(() -> jdbc.queryForObject("select count(*) from platform_feature_flags", Integer.class))).isNotNull();
+        assertThatThrownBy(() -> inTransaction(() -> jdbc.update(
+                "insert into platform_feature_flags (flag_key, enabled, updated_at) values ('RLS_TEST', true, now())")))
+            .rootCause().hasMessageContaining("row-level security");
+    }
+
+    @Test
     void aCompanyCannotWriteRowsForAnotherCompany() {
         TenantScope.set(TenantScope.tenant(companyA));
         assertThatThrownBy(() -> inTransaction(() -> jdbc.update(

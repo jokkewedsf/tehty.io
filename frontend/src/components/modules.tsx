@@ -57,7 +57,7 @@ function Breakdown({ labour, material, marginPercent, vat, total, customerType }
   );
 }
 
-export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: string) => void; userName: string; isAdmin: boolean }) {
+export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (section: string) => void; userName: string; isAdmin: boolean; children?: React.ReactNode }) {
   const dashboard = useData<import("@/lib/types").DashboardSummary>("/dashboard");
   const projects = useData<Project[]>("/projects");
   const tasks = useData<Task[]>("/tasks");
@@ -82,6 +82,7 @@ export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: stri
         </div>
       </div>
       <StateMessage loading={dashboard.loading} error={dashboard.error} onRetry={() => void dashboard.reload()} />
+      {children}
       <div className="jobber-summary">
         <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><CalendarCheck className="card-icon" size={22} /><span>Käynnissä tänään</span><strong>{dashboard.data?.todayJobCount ?? (projects.data ?? []).filter((item) => item.status === "ACTIVE").length}</strong><small>Aktiiviset työmaat</small></button>
         {isAdmin ? (
