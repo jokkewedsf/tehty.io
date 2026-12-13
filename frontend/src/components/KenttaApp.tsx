@@ -18,6 +18,7 @@ import { PurchasesView } from "./purchases-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
 import { HomeExtras } from "./getting-started";
+import { BoardsView } from "./boards-view";
 import { ReportsView } from "./reports-view";
 
 const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
@@ -187,6 +188,7 @@ function App() {
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} />}
+            {section === "Taulut" && <BoardsView search={search} userId={session.userId} canManage={session.role === "OWNER" || session.role === "OFFICE"} readOnly={isReadOnly(session.role)} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}

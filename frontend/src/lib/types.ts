@@ -391,6 +391,8 @@ export type DemoDb = {
   extraWorks?: (ExtraWork & { projectId: number; approvalToken?: string | null })[];
   /** Company details edited in demo mode; the seed company when absent. */
   company?: Company;
+  /** Work boards; filled from the jobs the first time the board page is opened. */
+  boards?: Board[];
 };
 
 /** One logged entry in the hours list, across jobs and people. */
@@ -423,4 +425,46 @@ export type JobReport = {
   marginToDate: number;
   usedPercent: number | null;
   hours: number;
+};
+
+/** Work boards (see BoardService on the server). */
+export type BoardChecklistItem = { text: string; done: boolean };
+
+export type BoardCard = {
+  id: number;
+  columnId: number;
+  position: number;
+  title: string;
+  description: string | null;
+  labels: string[];
+  dueDate: string | null;
+  assigneeId: number | null;
+  assigneeName: string | null;
+  projectId: number | null;
+  projectName: string | null;
+  projectCode: string | null;
+  customerId: number | null;
+  customerName: string | null;
+  checklist: BoardChecklistItem[];
+  createdById: number | null;
+};
+
+export type BoardColumn = { id: number; name: string; position: number; cards: BoardCard[] };
+
+export type Board = { id: number; name: string; columns: BoardColumn[] };
+
+export type BoardSummary = { id: number; name: string; cards: number };
+
+export type BoardTemplate = "TYOT" | "HUOLTO" | "MYYNTI" | "TYHJA";
+
+/** A card's editable fields; on update every field is replaced. */
+export type CardInput = {
+  title: string;
+  description: string | null;
+  labels: string[];
+  dueDate: string | null;
+  assigneeId: number | null;
+  projectId: number | null;
+  customerId: number | null;
+  checklist: BoardChecklistItem[];
 };

@@ -3,6 +3,7 @@ import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
 import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
+import { boardRequest } from "./demo-boards";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -395,6 +396,9 @@ export function demoRequest(method: string, path: string, body?: unknown): unkno
 
 function route(db: DemoDb, method: string, path: string, body: unknown, query: URLSearchParams): unknown {
   const record = (body ?? {}) as Record<string, unknown>;
+
+  const boards = boardRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
+  if (boards.handled) return boards.result;
 
   if (method === "GET" && path === "/dashboard") {
     const open = db.projects.filter((project) => project.status !== "COMPLETED" && project.status !== "CANCELLED").length;
