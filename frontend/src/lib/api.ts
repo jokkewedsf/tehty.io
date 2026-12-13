@@ -11,7 +11,7 @@ const SESSION_KEY = "kentta-session";
  * "/api/v1" when the backend serves this site itself (the Render deployment builds with
  * NEXT_PUBLIC_API_BASE=/api/v1, the versioned API; plain /api is kept as an alias).
  */
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/backend";
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/backend";
 
 let memorySession: Session | null = null;
 

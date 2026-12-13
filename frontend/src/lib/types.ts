@@ -29,6 +29,8 @@ export type Customer = {
   city: string | null;
   address: string | null;
   businessId: string | null;
+  einvoiceAddress?: string | null;
+  einvoiceOperator?: string | null;
 };
 
 export type Quote = {

@@ -24,6 +24,7 @@ import { FormTemplatesView } from "./form-templates-view";
 import { AiUsageView } from "./ai-usage-view";
 import { ImportView } from "./import-view";
 import { MapView } from "./map-view";
+import { IntegrationsView } from "./integrations-view";
 import { BillingView } from "./billing-view";
 import { TrialBanner } from "./trial-banner";
 import { QuotesPipeline } from "./quotes-pipeline";
@@ -34,7 +35,7 @@ const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
 };
 
 /** Pages that show the company's sales and finances: owner, office and read-only users. */
-const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti", "Paketti", "Kartta"];
+const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti", "Paketti", "Kartta", "Integraatiot"];
 
 export function KenttaApp() {
   return <I18nProvider><App /></I18nProvider>;
@@ -97,7 +98,7 @@ function App() {
   const readOnly = isReadOnly(session.role);
   // Field workers get their work tools; sales and finances are for the office.
   const allowed = (page: Section) => {
-    if ((page === "Paketti" || page === "Tuonti") && session.mode !== "api") return false;
+    if ((page === "Paketti" || page === "Tuonti" || page === "Integraatiot") && session.mode !== "api") return false;
     if (OFFICE_ONLY.includes(page)) return isAdmin;
     if (page === "Käyttäjät") return canManageUsers;
     if (page === "Ylläpito") return Boolean(session.platformAdmin);
@@ -216,6 +217,7 @@ function App() {
             {section === "Tekoäly" && <AiUsageView />}
             {section === "Tuonti" && <ImportView />}
             {section === "Paketti" && <BillingView />}
+            {section === "Integraatiot" && <IntegrationsView isOwner={session.role === "OWNER"} />}
             {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
             {section === "Kartta" && <MapView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}

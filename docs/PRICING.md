@@ -63,7 +63,8 @@ Yritys looks expensive on AI, but large companies rarely use all of it, and the 
 | Map view (Kartta, roadmap) | – | ✓ | ✓ |
 | Native iPhone and Android apps (roadmap) | – | ✓ | ✓ |
 | Own domain (for example tyot.yritys.fi) | – | – | ✓ |
-| Accounting and e-invoice integrations (roadmap) | – | – | ✓ |
+| Invoices to accounting and Maventa as Finvoice files; supplier e-invoices in | ✓ | ✓ | ✓ |
+| Live API connections to Procountor, Netvisor, Fennoa, Easor, Fivaldi, Maventa (as vendor access arrives) | – | – | ✓ |
 | Public API and webhooks (roadmap) | – | – | ✓ |
 | Audit log export, priority support by phone | – | – | ✓ |
 

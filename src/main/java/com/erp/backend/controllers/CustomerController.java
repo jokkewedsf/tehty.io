@@ -52,6 +52,9 @@ public class CustomerController {
             customer = customerService.updateCustomer(tenantId, customer.getId(), request.name(), request.email(),
                 request.phone(), request.city(), request.address(), request.businessId(), request.type());
         }
+        if (request.einvoiceAddress() != null || request.einvoiceOperator() != null) {
+            customer = customerService.setEinvoice(tenantId, customer.getId(), request.einvoiceAddress(), request.einvoiceOperator());
+        }
         return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
@@ -61,13 +64,18 @@ public class CustomerController {
                                                           @RequestBody CreateCustomerRequest request) {
         Customer customer = customerService.updateCustomer(tenantId, customerId, request.name(), request.email(),
             request.phone(), request.city(), request.address(), request.businessId(), request.type());
+        if (request.einvoiceAddress() != null || request.einvoiceOperator() != null) {
+            customer = customerService.setEinvoice(tenantId, customerId, request.einvoiceAddress(), request.einvoiceOperator());
+        }
         return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
-    public record CreateCustomerRequest(String name, String email, String phone, String city, String address, String businessId, String type) {
+    public record CreateCustomerRequest(String name, String email, String phone, String city, String address, String businessId, String type,
+                                        String einvoiceAddress, String einvoiceOperator) {
     }
 
-    public record CustomerSummary(Long id, String name, String type, String status, String email, String phone, String city, String address, String businessId) {
+    public record CustomerSummary(Long id, String name, String type, String status, String email, String phone, String city, String address, String businessId,
+                                  String einvoiceAddress, String einvoiceOperator) {
         static CustomerSummary from(Customer customer) {
             return new CustomerSummary(
                 customer.getId(),
@@ -78,7 +86,9 @@ public class CustomerController {
                 customer.getPhone(),
                 customer.getCity(),
                 customer.getAddress(),
-                customer.getBusinessId()
+                customer.getBusinessId(),
+                customer.getEinvoiceAddress(),
+                customer.getEinvoiceOperator()
             );
         }
     }

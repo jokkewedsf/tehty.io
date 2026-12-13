@@ -15,7 +15,7 @@ type Summary = { plan: string; planLabel: string; interval: "MONTHLY" | "YEARLY"
   includedUsers: number; features: PlanFeature[]; ai: Balance; aiPackPrice: number; aiPackCredits: number; aiTopupPricePerCredit: number;
   nextInvoice: { description: string; amount: number }[]; nextInvoiceTotal: number; plans: PlanView[]; canChange: boolean };
 
-const ALL_FEATURES: PlanFeature[] = ["PURCHASES", "PURCHASE_ORDERS", "CONTRACT_BILLING", "OWN_FORMS", "CALENDAR_SYNC", "BOARDS", "MAP", "CUSTOM_DOMAIN"];
+const ALL_FEATURES: PlanFeature[] = ["PURCHASES", "PURCHASE_ORDERS", "CONTRACT_BILLING", "OWN_FORMS", "CALENDAR_SYNC", "BOARDS", "MAP", "INTEGRATIONS", "CUSTOM_DOMAIN"];
 
 /** Asetukset > Paketti: the plan, users, AI drafts left this month, packs and top-up, and the next invoice. */
 export function BillingView() {
