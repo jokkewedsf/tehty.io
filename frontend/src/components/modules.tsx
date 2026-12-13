@@ -3,17 +3,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
-import { portalHref } from "@/lib/portal-link";
-import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
-import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
+import { downloadInvoicePdf } from "@/lib/pdf";
+import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Task, Timesheet, WorkType } from "@/lib/types";
 import type { Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
-import { QuoteEditor } from "./quote-editor";
 import { BillingPanel } from "./billing-panel";
 import { WorkTypesPanel } from "./work-types-panel";
 import { AddressPanel } from "./address-panel";
@@ -207,83 +205,6 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
       <div className="kv"><span>Y-tunnus</span><b>{customer.businessId || "—"}</b></div>
       <button className="ghost-button" type="button" onClick={onEdit}>Muokkaa</button>
     </>
-  );
-}
-
-export function Quotes({ search }: { search: string }) {
-  const query = useData<Quote[]>("/quotes");
-  const company = useData<Company>("/company");
-  const rows = (query.data ?? []).filter((item) => `${item.quoteNumber} ${item.title} ${item.customerName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
-  const [selected, setSelected] = useState<Quote | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [notice, setNotice] = useState("");
-  const reloadQuotes = query.reload;
-  const save = useSave(async () => { await reloadQuotes(); });
-  const approved = (query.data ?? []).filter((item) => item.respondedAt && item.status === "ACCEPTED");
-  useEffect(() => {
-    const refresh = () => void reloadQuotes();
-    window.addEventListener("focus", refresh);
-    window.addEventListener("storage", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("storage", refresh);
-    };
-  }, [reloadQuotes]);
-  return (
-    <ModuleFrame title="Tarjoukset" kicker="Myynti" text="Laske työ ja materiaalit, hyväksy tarjous ja siirrä se työksi." action="Laske tarjous" onAction={() => setCreating(true)}>
-      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
-      {approved.length > 0 && <p className="form-error">Asiakas hyväksyi: {approved.map((item) => item.quoteNumber).join(", ")}. Luo työ hyväksytystä tarjouksesta.</p>}
-      {save.error && <p className="form-error">{save.error}</p>}
-      {notice && <p className="subheading">{notice}</p>}
-      <div className="split">
-        <section className="panel module-panel">
-          <div className="module-list">
-            {rows.map((quote) => (
-              <button className="module-row row-button" type="button" key={quote.id} onClick={() => setSelected(quote)}>
-                <div><b>{quote.quoteNumber} · {quote.title}</b><span>{quote.customerName} · {formatEuro(quote.totalAmount)}</span></div>
-                <StatusBadge status={quote.status} /><ArrowUpRight size={16} />
-              </button>
-            ))}
-          </div>
-        </section>
-        <aside className="panel">
-          {selected ? (
-            <>
-              <p className="section-kicker">{selected.quoteNumber}</p>
-              <h2>{selected.title}</h2>
-              <p className="subheading">{selected.customerName} · voimassa {selected.validityDate} · {selected.paymentTerms}</p>
-              <Breakdown labour={selected.labourAmount} material={selected.materialAmount} marginPercent={selected.marginPercent} vat={selected.vat} total={selected.totalAmount} customerType={selected.customerType} />
-              {selected.responseName && <p className="subheading">Allekirjoitus: {selected.responseName}{selected.respondedAt ? ` · ${selected.respondedAt.slice(0, 16).replace("T", " ")}` : ""}{selected.responseComment ? ` · ${selected.responseComment}` : ""}</p>}
-              <div className="modal-actions">
-                <button className="ghost-button" type="button" disabled={!company.data} onClick={() => company.data && void downloadQuotePdf(quoteSheet(selected, sellerFromCompany(company.data)))}>Lataa PDF</button>
-                <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {
-                  const updated = await request<Quote>("POST", `/quotes/${selected.id}/share`);
-                  setSelected(updated);
-                  const link = portalHref(updated.shareToken || "");
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    setNotice("Asiakaslinkki kopioitu");
-                  } catch {
-                    setNotice(link);
-                  }
-                })}>Kopioi asiakaslinkki</button>
-                <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {
-                  const updated = selected.shareToken ? selected : await request<Quote>("POST", `/quotes/${selected.id}/share`);
-                  setSelected(updated);
-                  window.open(portalHref(updated.shareToken || ""), "_blank", "noopener");
-                })}>Avaa asiakkaan näkymä</button>
-                {selected.status !== "ACCEPTED" && selected.status !== "REJECTED" && <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const updated = await request<Quote>("POST", `/quotes/${selected.id}/accept`); setSelected(updated); })}>Hyväksy</button>}
-                {selected.status === "ACCEPTED" && !selected.convertedProjectId && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const project = await request<Project>("POST", `/quotes/${selected.id}/convert-to-project`, { name: selected.title }); setSelected({ ...selected, convertedProjectId: project.id }); })}>Luo työ</button>}
-                {selected.convertedProjectId && <p className="subheading">Työ on luotu tästä tarjouksesta.</p>}
-              </div>
-            </>
-          ) : <div className="empty-state">Valitse tarjous nähdäksesi ALV-erittelyn.</div>}
-        </aside>
-      </div>
-      {creating && (
-        <QuoteEditor onClose={() => setCreating(false)} onCreated={(created) => { setCreating(false); setSelected(created); void query.reload(); }} />
-      )}
-    </ModuleFrame>
   );
 }
 

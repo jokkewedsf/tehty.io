@@ -15,12 +15,13 @@ import { OfflineStatus, useServiceWorker } from "./offline-status";
 import { useData } from "@/lib/use-data";
 import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
-import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
+import { Customers, Invoices, Jobs, Materials, Overview, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
 import { HomeExtras } from "./getting-started";
 import { BoardsView } from "./boards-view";
 import { CalendarView } from "./calendar-view";
 import { FormTemplatesView } from "./form-templates-view";
+import { QuotesPipeline } from "./quotes-pipeline";
 import { ReportsView } from "./reports-view";
 
 const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
@@ -201,7 +202,7 @@ function App() {
               </Overview>
             )}
             {section === "Asiakkaat" && <Customers search={search} />}
-            {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
+            {section === "Tarjoukset" && isAdmin && <QuotesPipeline search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} role={session.role} userName={session.name} />}
             {section === "Taulut" && <BoardsView search={search} userId={session.userId} canManage={session.role === "OWNER" || session.role === "OFFICE"} readOnly={isReadOnly(session.role)} />}
             {section === "Lomakepohjat" && <FormTemplatesView canEdit={session.role === "OWNER" || session.role === "OFFICE"} />}

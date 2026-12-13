@@ -90,6 +90,31 @@ public class Quote {
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
+    /** Who in the company follows this quote up. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    private User owner;
+
+    /** When to contact the customer next. */
+    @Column(name = "follow_up_date")
+    private LocalDate followUpDate;
+
+    /** Where the request came from, e.g. Puhelin, Verkkosivut, Urakkamaailma. */
+    @Column(length = 60)
+    private String source;
+
+    /** What the customer asked for, in their words. */
+    @Column(name = "request_description", length = 4000)
+    private String requestDescription;
+
+    /** Why the quote was lost (required when marking it lost). */
+    @Column(name = "lost_reason", length = 300)
+    private String lostReason;
+
+    /** When it was won or lost. */
+    @Column(name = "decided_at")
+    private LocalDateTime decidedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tenant_id", nullable = false)
     private Tenant tenant;

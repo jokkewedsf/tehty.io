@@ -14,7 +14,8 @@ type Line = { key: number; materialId: number | null; quantity: string };
  * New quote: labour at a work type's hourly rate plus materials from the company's own catalogue.
  * The server does the final calculation; the preview here uses the same formula.
  */
-export function QuoteEditor({ onClose, onCreated }: { onClose: () => void; onCreated: (quote: Quote) => void }) {
+/** With {@code fromRequest}, prices that request (tarjouspyyntö) instead of making a new quote. */
+export function QuoteEditor({ onClose, onCreated, fromRequest = null }: { onClose: () => void; onCreated: (quote: Quote) => void; fromRequest?: Quote | null }) {
   const customers = useData<Customer[]>("/customers");
   const materials = useData<Material[]>("/materials");
   const workTypes = useData<WorkType[]>("/worktypes");
@@ -56,7 +57,7 @@ export function QuoteEditor({ onClose, onCreated }: { onClose: () => void; onCre
     setError("");
     void (async () => {
       try {
-        onCreated(await request<Quote>("POST", "/quotes/calculate", body));
+        onCreated(await request<Quote>("POST", fromRequest ? `/quotes/${fromRequest.id}/price` : "/quotes/calculate", body));
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Tarjouksen laskeminen epäonnistui");
         setSaving(false);
@@ -65,14 +66,15 @@ export function QuoteEditor({ onClose, onCreated }: { onClose: () => void; onCre
   };
 
   return (
-    <Editor title="Laske tarjous" kicker="Uusi tarjous" onClose={onClose} saving={saving} error={error} submitLabel="Laske tarjous" onSubmit={submit}>
+    <Editor title={fromRequest ? "Hinnoittele tarjouspyyntö" : "Laske tarjous"} kicker={fromRequest ? fromRequest.quoteNumber : "Uusi tarjous"} onClose={onClose} saving={saving} error={error} submitLabel="Laske tarjous" onSubmit={submit}>
+      {fromRequest?.requestDescription && <p className="hint pre">{fromRequest.requestDescription}</p>}
       <Field label="Asiakas">
-        <input name="clientName" required list="quote-customers" placeholder="Valitse tai kirjoita uusi" autoComplete="off" />
+        <input name="clientName" required list="quote-customers" placeholder="Valitse tai kirjoita uusi" autoComplete="off" defaultValue={fromRequest?.customerName ?? ""} />
       </Field>
       <datalist id="quote-customers">
         {(customers.data ?? []).map((customer) => <option key={customer.id} value={customer.name} />)}
       </datalist>
-      <Field label="Työn kuvaus"><input name="title" required placeholder="esim. Ilmalämpöpumpun asennus" /></Field>
+      <Field label="Työn kuvaus"><input name="title" required placeholder="esim. Ilmalämpöpumpun asennus" defaultValue={fromRequest?.title ?? ""} /></Field>
       <Field label="Työlaji">
         {types.length === 0
           ? <p className="form-error">Lisää työlaji asetuksiin.</p>

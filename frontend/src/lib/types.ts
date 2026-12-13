@@ -52,6 +52,14 @@ export type Quote = {
   responseName: string | null;
   responseComment: string | null;
   respondedAt: string | null;
+  ownerId?: number | null;
+  ownerName?: string | null;
+  followUpDate?: string | null;
+  source?: string | null;
+  requestDescription?: string | null;
+  lostReason?: string | null;
+  decidedAt?: string | null;
+  createdAt?: string | null;
 };
 
 export type ChecklistItem = {

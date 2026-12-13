@@ -34,11 +34,16 @@ public class DemoJobHub {
     private final JobComplaintRepository complaints;
     private final JobCostRepository costs;
     private final com.erp.backend.forms.Forms forms;
+    private final com.erp.backend.repositories.QuoteRepository quotes;
+    private final com.erp.backend.services.QuoteCalculationService calculation;
 
     public DemoJobHub(ProjectRepository projects, UserRepository users, JobContactRepository contacts, JobDiaryRepository diary,
                       JobSignoffRepository signoffs, JobComplaintRepository complaints, JobCostRepository costs,
-                      com.erp.backend.forms.Forms forms) {
+                      com.erp.backend.forms.Forms forms, com.erp.backend.repositories.QuoteRepository quotes,
+                      com.erp.backend.services.QuoteCalculationService calculation) {
         this.forms = forms;
+        this.quotes = quotes;
+        this.calculation = calculation;
         this.projects = projects;
         this.users = users;
         this.contacts = contacts;
@@ -49,6 +54,7 @@ public class DemoJobHub {
     }
 
     public void fill(long tenantId) {
+        fillPipeline(tenantId);
         List<Project> active = projects.findByTenantId(tenantId).stream()
             .filter((project) -> project.getStatus() == ProjectStatus.ACTIVE).limit(2).toList();
         List<User> technicians = users.findByTenant(tenantId).stream().filter((user) -> user.getRole() == Role.TECHNICIAN).toList();
@@ -111,6 +117,33 @@ public class DemoJobHub {
         handover.put("checked", "Kylpyhuoneen vesi- ja viemäriliitokset, lattiakaivo, hanat.");
         handover.put("defects", false);
         forms.createFilled(tenantId, first.getId(), "builtin:luovutus", handover, worker, false);
+    }
+
+    /** Owners and follow-up dates on the demo's quotes, and two fresh requests in the pipeline. */
+    private void fillPipeline(long tenantId) {
+        List<User> office = users.findByTenant(tenantId).stream().filter((user) -> user.getRole() == Role.OWNER || user.getRole() == Role.OFFICE).toList();
+        User owner = office.isEmpty() ? null : office.get(0);
+        LocalDate today = LocalDate.now();
+        int offset = -2;
+        for (var quote : quotes.findByTenantId(tenantId)) {
+            quote.setOwner(owner);
+            if (quote.getStatus() == com.erp.backend.enums.QuoteStatus.SENT || quote.getStatus() == com.erp.backend.enums.QuoteStatus.DRAFT) {
+                quote.setFollowUpDate(today.plusDays(offset));
+                offset += 3;
+            }
+            if (quote.getSource() == null) quote.setSource("Puhelin");
+        }
+        String[][] requests = {
+            {"As Oy Koivikko", "Linjasaneerauksen tarjouspyyntö", "Hallitus pyytää tarjousta 24 asunnon linjasaneerauksesta. Kokous ensi kuussa.", "Urakkamaailma"},
+            {"Mikko Laaksonen", "Saunan ja pesuhuoneen remontti", "Omakotitalo, noin 8 m². Toive aloittaa maaliskuussa.", "Verkkosivut"},
+        };
+        for (String[] item : requests) {
+            var quote = calculation.createRequest(tenantId,
+                new com.erp.backend.services.QuoteCalculationService.QuoteRequest(null, item[0], item[1], null, null, null, null), item[2]);
+            quote.setSource(item[3]);
+            quote.setOwner(owner);
+            quote.setFollowUpDate(today.plusDays(1));
+        }
     }
 
     private void contact(long tenantId, Project job, int position, String name, String role, String phone, String email) {

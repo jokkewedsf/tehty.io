@@ -50,6 +50,51 @@ public class QuoteCalculationService {
      */
     @Transactional
     public Quote createQuote(Long tenantId, QuoteRequest request) {
+        return price(tenantId, request, null);
+    }
+
+    /**
+     * Prices a quote request (tarjouspyyntö) in place: it keeps its number, owner, source and
+     * follow-up date, and becomes a draft quote.
+     */
+    @Transactional
+    public Quote priceRequest(Long tenantId, Long requestId, QuoteRequest request) {
+        Quote existing = quoteRepository.findByIdAndTenantId(requestId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Tarjouspyyntöä ei löydy"));
+        if (existing.getStatus() != QuoteStatus.REQUEST) throw new IllegalArgumentException("Tarjous on jo hinnoiteltu");
+        return price(tenantId, request, existing);
+    }
+
+    /** A request: no prices yet, just who asked for what. */
+    @Transactional
+    public Quote createRequest(Long tenantId, QuoteRequest request, String description) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
+        String title = request.title() == null || request.title().isBlank() ? null : request.title().trim();
+        if (title == null) throw new IllegalArgumentException("Kirjoita, mitä asiakas pyytää");
+        Quote quote = new Quote();
+        quote.setTenant(tenant);
+        quote.setCustomer(customerFor(tenant, request));
+        quote.setQuoteNumber(nextQuoteNumber(tenantId));
+        quote.setTitle(title);
+        quote.setRequestDescription(description == null || description.isBlank() ? null : description.trim());
+        quote.setSubtotal(BigDecimal.ZERO);
+        quote.setVat(BigDecimal.ZERO);
+        quote.setTotalAmount(BigDecimal.ZERO);
+        quote.setLabourAmount(BigDecimal.ZERO);
+        quote.setMaterialAmount(BigDecimal.ZERO);
+        quote.setTargetMargin(BigDecimal.ZERO);
+        quote.setMarginPercent(BigDecimal.ZERO);
+        quote.setValidityDate(LocalDate.now(ZoneId.systemDefault()).plusDays(30));
+        quote.setDeliveryTerms("Toimitus sovitun aikataulun mukaan");
+        quote.setStatus(QuoteStatus.REQUEST);
+        quote.setPaymentTerms(CompanyService.paymentTerms(tenant.getPaymentTermDays()));
+        quote.setCreatedAt(LocalDateTime.now(ZoneId.systemDefault()));
+        quote.setUpdatedAt(LocalDateTime.now(ZoneId.systemDefault()));
+        return quoteRepository.save(quote);
+    }
+
+    private Quote price(Long tenantId, QuoteRequest request, Quote existing) {
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         String title = request.title() == null || request.title().isBlank() ? null : request.title().trim();
@@ -89,10 +134,12 @@ public class QuoteCalculationService {
         BigDecimal vat = FinnishMoney.money(net.multiply(FinnishMoney.VAT_RATE));
         BigDecimal totalAmount = FinnishMoney.money(net.add(vat));
 
-        Quote quote = new Quote();
+        Quote quote = existing == null ? new Quote() : existing;
         quote.setTenant(tenant);
-        quote.setCustomer(customerFor(tenant, request));
-        quote.setQuoteNumber(nextQuoteNumber(tenantId));
+        if (existing == null || request.customerId() != null || (request.clientName() != null && !request.clientName().isBlank())) {
+            quote.setCustomer(customerFor(tenant, request));
+        }
+        if (existing == null) quote.setQuoteNumber(nextQuoteNumber(tenantId));
         quote.setTitle(title);
         quote.setSubtotal(subtotal);
         quote.setVat(vat);
@@ -105,7 +152,7 @@ public class QuoteCalculationService {
         quote.setStatus(QuoteStatus.DRAFT);
         quote.setPaymentTerms(CompanyService.paymentTerms(tenant.getPaymentTermDays()));
         quote.setDeliveryTerms("Toimitus sovitun aikataulun mukaan");
-        quote.setCreatedAt(LocalDateTime.now(ZoneId.systemDefault()));
+        if (existing == null) quote.setCreatedAt(LocalDateTime.now(ZoneId.systemDefault()));
         quote.setUpdatedAt(LocalDateTime.now(ZoneId.systemDefault()));
         return quoteRepository.save(quote);
     }
