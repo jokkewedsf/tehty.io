@@ -9,6 +9,7 @@ import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
 import { PlatformView } from "./platform-view";
 import { GuidedTour } from "./guided-tour";
+import { OfflineStatus, useServiceWorker } from "./offline-status";
 import { useData } from "@/lib/use-data";
 import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
@@ -44,6 +45,7 @@ export function KenttaApp() {
   const [demoVersion, setDemoVersion] = useState(0);
   const [focusJob, setFocusJob] = useState<number | null>(null);
   const [touring, setTouring] = useState(false);
+  useServiceWorker();
   const [resetting, setResetting] = useState(false);
   const company_ = useData<Company>(session?.mode === "api" ? "/company" : null);
   // A demo opens with the guided tour the first time.
@@ -99,6 +101,7 @@ export function KenttaApp() {
       {session.url && typeof window !== "undefined" && window.location.origin !== session.url && (
         <div className="readonly-banner" role="status">Yrityksesi oma osoite on <a href={session.url}>{session.url}</a>. Käytä sitä jatkossa.</div>
       )}
+      {session.mode === "api" && <OfflineStatus userId={session.userId} onSent={() => setDemoVersion((value) => value + 1)} />}
       {session.demo && (
         <div className="demo-company-banner" role="status">
           <span><b>DEMO</b> Esittelyympäristö: kaikki tiedot ovat keksittyjä.{session.demoExpiresAt ? ` Voimassa ${new Date(session.demoExpiresAt).toLocaleDateString("fi-FI")} asti.` : ""}</span>

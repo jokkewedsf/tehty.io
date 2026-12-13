@@ -487,3 +487,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .share-link { margin-top: 10px; }
 .share-link a.ghost-button { text-decoration: none; }
 .create-modal textarea { width: 100%; border: 1px solid #d5dce3; border-radius: var(--radius-sm); padding: 8px 12px; font: inherit; background: var(--surface); }
+
+/* Offline */
+.offline-bar { display: flex; flex-direction: column; gap: 4px; padding: 7px 16px; background: var(--warn-soft); color: var(--warn); font-size: 13px; border-bottom: 1px solid #f1d9a8; }
+.offline-bar.is-offline { background: #3d4752; color: #fff; border-bottom: 0; }
+.offline-bar button { margin-left: 8px; border: 1px solid currentColor; background: transparent; color: inherit; border-radius: var(--radius-sm); height: 26px; padding: 0 8px; font-size: 12px; }
+.offline-failed { color: var(--bad); }
+.is-offline .offline-failed { color: #ffd2cc; }

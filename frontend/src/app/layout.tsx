@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -10,9 +10,22 @@ const inter = localFont({
   display: "swap",
 });
 
+const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 export const metadata: Metadata = {
   title: "Kenttä - Kenttäpalvelut",
   description: "Suomalainen työnohjaus kenttäpalveluyrityksille",
+  applicationName: "Kenttä",
+  manifest: `${base}/manifest.webmanifest`,
+  icons: { icon: `${base}/icons/icon-192.png`, apple: `${base}/icons/apple-touch-icon.png` },
+  // Installed on an iPhone home screen, the app opens full screen like a native app.
+  appleWebApp: { capable: true, title: "Kenttä", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#127a52",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

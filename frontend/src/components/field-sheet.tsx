@@ -112,7 +112,9 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
     if (!first) throw new Error("Lisää ensin työlaji asetuksiin, niin tunnit voi kirjata.");
     return first.id;
   };
-  const project = projectQuery.data;
+  // Changes made here show at once, also offline while they wait in the queue (the cached job is older).
+  const [local, setLocal] = useState<Partial<Project>>({});
+  const project = useMemo(() => (projectQuery.data ? { ...projectQuery.data, ...local } as Project : undefined), [projectQuery.data, local]);
   const customer = customers.data?.find((item) => item.id === project?.customerId) ?? null;
   const address = project?.siteAddress || customer?.address || "";
   const [notes, setNotes] = useState("");
@@ -143,7 +145,10 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
 
   const checklist = project?.checklist?.length ? project.checklist : defaultChecklist();
   const running = timer?.projectId === projectId;
-  const patch = (body: Record<string, unknown>) => save.run(async () => { await request("PUT", `/projects/${projectId}/sheet`, body); });
+  const patch = (body: Record<string, unknown>) => {
+    setLocal((current) => ({ ...current, ...body }));
+    return save.run(async () => { await request("PUT", `/projects/${projectId}/sheet`, body, {}, "Työkortin muutos"); });
+  };
 
   const setVisit = (visitStatus: string) => {
     if (visitStatus === "DONE") {
@@ -177,7 +182,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
       breakMinutes: 0,
       description: "Työmaakirjaus",
       budgetLineId: hoursLine,
-    });
+    }, {}, "Tunnit");
   });
 
   const addPhoto = async (file: File, kind: JobPhoto["kind"]) => {
@@ -212,7 +217,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
             breakMinutes: 0,
             description: "Työmaakirjaus",
             budgetLineId: hoursLine,
-          });
+          }, {}, "Tunnit");
         }
       }
       await request("PUT", `/projects/${projectId}/sheet`, {
@@ -224,7 +229,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
         signedAt: new Date().toISOString(),
         fieldNotes: notes,
         checklist,
-      });
+      }, {}, "Asiakkaan kuittaus");
     });
   };
 
@@ -277,7 +282,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               const form = event.currentTarget;
               const data = new FormData(form);
               void save.run(async () => {
-                await request("POST", `/projects/${projectId}/materials`, { materialId: Number(data.get("materialId")), quantity: Number(data.get("quantity") || 1), budgetLineId: readBudgetLine(data) });
+                await request("POST", `/projects/${projectId}/materials`, { materialId: Number(data.get("materialId")), quantity: Number(data.get("quantity") || 1), budgetLineId: readBudgetLine(data) }, {}, "Materiaali");
                 form.reset();
               });
             }}>
@@ -298,7 +303,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               const form = event.currentTarget;
               const data = new FormData(form);
               void save.run(async () => {
-                await request("POST", `/projects/${projectId}/extra-works`, { title: data.get("title"), description: data.get("description") });
+                await request("POST", `/projects/${projectId}/extra-works`, { title: data.get("title"), description: data.get("description") }, {}, "Lisätyö");
                 form.reset();
                 await extraWorks.reload();
               });

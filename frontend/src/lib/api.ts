@@ -2,6 +2,7 @@ import { DemoError, demoRequest, resetDemo } from "./demo-store";
 import { DEMO_USERS } from "./seed";
 import type { Session } from "./types";
 import { normalizeRole } from "./roles";
+import { enqueue, flushQueue, newKey, type QueuedWrite, type SendResult } from "./offline-queue";
 
 const SESSION_KEY = "kentta-session";
 
@@ -89,6 +90,29 @@ export function updateSessionCompany(company: string): Session | null {
 
 export function logout() {
   persist(null);
+  // Cached answers belong to the user who logged out.
+  if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) navigator.serviceWorker.controller.postMessage("clear-api");
+}
+
+/** Sends the offline queue of the logged-in user. Returns how many writes were sent. */
+export async function sendOfflineQueue(): Promise<number> {
+  const session = currentSession();
+  if (!session || session.mode !== "api" || !session.token || expired(session)) return 0;
+  return flushQueue(session.userId, async (item: QueuedWrite): Promise<SendResult> => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${item.path}`, {
+        method: item.method,
+        headers: { Authorization: `Bearer ${session.token}`, "Idempotency-Key": item.id, ...(item.body === undefined ? {} : { "Content-Type": "application/json" }) },
+        body: item.body === undefined ? undefined : JSON.stringify(item.body),
+      });
+    } catch {
+      return "offline";
+    }
+    if (response.ok) return "sent";
+    if (response.status === 401 || response.status >= 500) return "offline";
+    return { failed: await errorMessage(response, "Palvelin ei hyväksynyt kirjausta") };
+  });
 }
 
 export function resetDemoData() {
@@ -261,7 +285,13 @@ export async function publicRequest<T>(method: string, path: string, body?: unkn
   return response.json() as Promise<T>;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<T> {
+/**
+ * Calls the API. With {@code offlineLabel}, a write that cannot reach the server is kept in the
+ * offline queue and sent when the connection returns (it resolves without an answer); such writes
+ * always carry an Idempotency-Key, so a resend never doubles them.
+ */
+export async function request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {},
+                                 offlineLabel?: string): Promise<T> {
   const session = currentSession();
   if (!session) throw new Error("Kirjaudu sisään");
   const [pathname, search = ""] = path.split("?");
@@ -276,6 +306,8 @@ export async function request<T>(method: string, path: string, body?: unknown, e
   }
 
   const headers: Record<string, string> = { ...extraHeaders };
+  const queueable = offlineLabel !== undefined && method !== "GET";
+  if (queueable && !headers["Idempotency-Key"]) headers["Idempotency-Key"] = newKey();
   if (expired(session)) {
     logout();
     throw new Error("Kirjautuminen vanheni. Kirjaudu uudelleen.");
@@ -291,6 +323,10 @@ export async function request<T>(method: string, path: string, body?: unknown, e
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    if (queueable) {
+      enqueue(session.userId, { id: headers["Idempotency-Key"], method, path, body, label: offlineLabel, createdAt: new Date().toISOString() });
+      return undefined as T;
+    }
     throw new Error("Palvelimeen ei saada yhteyttä");
   }
 
