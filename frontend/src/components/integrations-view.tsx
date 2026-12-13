@@ -13,7 +13,8 @@ import { Editor, Field, StateMessage } from "./ui";
  * live connection each vendor's partner access will enable.
  */
 
-type Card = { provider: string; label: string; kind: "ACCOUNTING" | "EINVOICE"; description: string; transfers: string[]; connected: boolean;
+type Card = { provider: string; label: string; kind: "ACCOUNTING" | "EINVOICE" | "PAYROLL"; description: string; transfers: string[];
+  salesInvoices: boolean; purchaseInvoices: boolean; payroll: boolean; connected: boolean;
   mode: "FILE" | "API" | null; hasCredentials: boolean; connectedByName: string | null; connectedAt: string | null; lastTransferAt: string | null;
   waitingInvoices: number; apiStatus: string };
 type Transfer = { id: number; provider: string; direction: "IN" | "OUT"; entityType: string; documentNumber: string | null; status: string;
@@ -21,6 +22,7 @@ type Transfer = { id: number; provider: string; direction: "IN" | "OUT"; entityT
 
 const HOW: Record<string, string> = {
   ACCOUNTING: "Kentän laskut siirretään kirjanpitoon Finvoice-verkkolaskuaineistona: lataa siirtotiedosto ja tuo se ohjelman verkkolaskujen tai myyntilaskujen tuonnilla. Kukin lasku siirtyy kerran. Ohjelmasta saadut ostolaskut voi tuoda Kenttään Finvoice-tiedostona.",
+  PAYROLL: "Hyväksytyt tunnit siirtyvät palkanlaskentaan palkka-aineistona: valitse jakso ja lataa CSV, ja tuo se palkanlaskennan tuntien tuonnilla. Sarakkeet yhdistetään palkanlaskennassa kerran. Henkilönumerona on Kentän käyttäjänumero.",
   EINVOICE: "Kentän laskut lähetetään verkkolaskuina Maventan kautta: lataa siirtotiedosto ja lähetä se Maventaan. Ostolaskut vastaanotetaan Maventan kautta ja tuodaan Kenttään Finvoice-tiedostona; tilausnumero yhdistää laskun tilaukseen.",
 };
 
@@ -83,7 +85,28 @@ export function IntegrationsView({ isOwner }: { isOwner: boolean }) {
     return `Ostolasku ${read.invoiceNumber} (${read.supplierName}) tuotu. ${read.message}.`;
   }
 
-  const groups: [string, Card["kind"]][] = [["Tuetut taloushallinto-ohjelmistot", "ACCOUNTING"], ["Laskutus- ja verkkolaskupalvelut", "EINVOICE"]];
+  const groups: [string, Card["kind"]][] = [["Tuetut taloushallinto-ohjelmistot", "ACCOUNTING"], ["Laskutus- ja rahoituspalvelut", "EINVOICE"], ["Palkanlaskenta", "PAYROLL"]];
+  const lastMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const [from, setFrom] = useState(iso(lastMonth));
+  const [to, setTo] = useState(iso(new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)));
+
+  async function payroll(card: Card) {
+    const session = currentSession();
+    const response = await fetch(`${API_BASE}/integrations/${card.provider.toLowerCase()}/payroll.csv?from=${from}&to=${to}`,
+      { method: "POST", headers: { Authorization: `Bearer ${session?.token ?? ""}` } });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error((body as { message?: string }).message ?? "Palkka-aineistoa ei voitu tehdä");
+    }
+    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "palkka-aineisto.csv";
+    const unapproved = Number(response.headers.get("X-Unapproved") ?? 0);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = name;
+    link.click();
+    return `${response.headers.get("X-Rows")} hyväksyttyä kirjausta tiedostossa ${name}.${unapproved ? ` Hyväksymättä ${unapproved} kirjausta: hyväksy ne kohdassa Tunnit ja lataa uudelleen.` : ""}`;
+  }
   return (
     <div className="page-content integrations-page">
       <div className="module-heading">
@@ -108,7 +131,7 @@ export function IntegrationsView({ isOwner }: { isOwner: boolean }) {
                     onClick={() => setOpen(expanded ? null : card.provider)}>
                     <b>{card.label}</b>
                     {card.connected && <span className="state-pill good">{card.mode === "API" ? "Tunnukset tallennettu" : "Käytössä"}</span>}
-                    {card.connected && card.waitingInvoices > 0 && <span className="state-pill warn">{card.waitingInvoices} laskua siirtämättä</span>}
+                    {card.connected && card.salesInvoices && card.waitingInvoices > 0 && <span className="state-pill warn">{card.waitingInvoices} laskua siirtämättä</span>}
                     {expanded ? <Minus size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}
                   </button>
                   {expanded && (
@@ -127,14 +150,23 @@ export function IntegrationsView({ isOwner }: { isOwner: boolean }) {
                           </button>
                         )}
                         {!card.connected && !isOwner && <p className="hint">Integraation ottaa käyttöön yrityksen omistaja.</p>}
-                        {card.connected && (
+                        {card.connected && card.salesInvoices && (
                           <button type="button" className="primary-button" disabled={busy || card.waitingInvoices === 0}
                             onClick={() => void run(() => download(card, false))}>Lataa uudet laskut ({card.waitingInvoices})</button>
                         )}
-                        {card.connected && (
+                        {card.connected && card.salesInvoices && (
                           <button type="button" className="ghost-button" disabled={busy} onClick={() => void run(() => download(card, true))}>Lataa kaikki laskut</button>
                         )}
-                        {card.connected && (
+                        {card.connected && card.payroll && (
+                          <span className="payroll-period">
+                            <label htmlFor={`from-${card.provider}`}>Jakso</label>
+                            <input id={`from-${card.provider}`} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                            <label htmlFor={`to-${card.provider}`} className="sr-only">Jakso päättyy</label>
+                            <input id={`to-${card.provider}`} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+                            <button type="button" className="primary-button" disabled={busy} onClick={() => void run(() => payroll(card))}>Lataa palkka-aineisto</button>
+                          </span>
+                        )}
+                        {card.connected && card.purchaseInvoices && (
                           <label className="ghost-button file-pick">
                             <Upload size={15} aria-hidden="true" /> Tuo ostolasku (Finvoice)
                             <input type="file" className="sr-only" accept=".xml,application/xml,text/xml" onChange={(event) => {

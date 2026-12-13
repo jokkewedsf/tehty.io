@@ -140,6 +140,31 @@ class IntegrationTest {
             .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void approvedHoursGoToPayrollAsCsv() throws Exception {
+        String owner = TestAuth.login(mockMvc, "admin@demo.local", "admin123");
+        long job = json(call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Palkka " + unique(), "clientName", "Asiakas Oy"), owner)).get("id").asLong();
+        long workType = json(call(HttpMethod.GET, "/api/v1/worktypes", null, owner)).get(0).get("id").asLong();
+        long approved = json(call(HttpMethod.POST, "/api/v1/timesheets", Map.of("projectId", job, "workTypeId", workType, "workDate", "2027-03-02",
+            "startTime", "08:00", "endTime", "10:30", "breakMinutes", 0), owner).andExpect(status().isOk())).get("id").asLong();
+        call(HttpMethod.POST, "/api/v1/timesheets", Map.of("projectId", job, "workTypeId", workType, "workDate", "2027-03-03",
+            "startTime", "08:00", "endTime", "09:00", "breakMinutes", 0), owner).andExpect(status().isOk());
+        call(HttpMethod.POST, "/api/v1/timesheets/approve", Map.of("ids", List.of(approved)), owner).andExpect(status().isOk());
+
+        call(HttpMethod.POST, "/api/v1/integrations/mepco/payroll.csv?from=2027-03-01&to=2027-03-31", null, owner).andExpect(status().isConflict());
+        call(HttpMethod.PUT, "/api/v1/integrations/mepco", Map.of("mode", "FILE"), owner).andExpect(status().isOk());
+        call(HttpMethod.POST, "/api/v1/integrations/mepco/payroll.csv?from=2027-03-01&to=2027-06-30", null, owner).andExpect(status().isBadRequest());
+        call(HttpMethod.POST, "/api/v1/integrations/mepco/invoices.zip", null, owner).andExpect(status().isBadRequest());
+        var response = call(HttpMethod.POST, "/api/v1/integrations/mepco/payroll.csv?from=2027-03-01&to=2027-03-31", null, owner)
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String csv = new String(response.getContentAsByteArray(), StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("\ufeffHenkilönumero;Henkilö;");
+        assertThat(csv).contains("2.3.2027;2,50;").doesNotContain("3.3.2027");
+        assertThat(response.getHeader("X-Rows")).isEqualTo("1");
+        assertThat(response.getHeader("X-Unapproved")).isEqualTo("1");
+        assertThat(json(call(HttpMethod.GET, "/api/v1/integrations/transfers", null, owner)).toString()).contains("\"entityType\":\"PAYROLL\"", "hyväksymättä 1");
+    }
+
     // ---- helpers ----
 
     private static String finvoice(String number, String order) {

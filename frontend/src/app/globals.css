@@ -941,3 +941,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .integration-body p { margin: 0; }
 .integration-body ul { margin: 0; padding-left: 22px; }
 .integrations-page label.file-pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.stars { display: inline-flex; gap: 1px; vertical-align: middle; color: var(--line); }
+.stars .on { color: #c58a00; fill: #e5a400; }
+.survey-answer { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.survey-answer small { color: var(--muted); }
+.star-pick, .scale-pick { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.star-pick legend, .scale-pick legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.star-pick button { background: none; border: 0; padding: 4px; color: #8a96a3; cursor: pointer; min-width: 44px; min-height: 44px; }
+.star-pick button.on { color: #c58a00; }
+.star-pick button.on svg { fill: #e5a400; }
+.scale-pick button { min-width: 40px; min-height: 44px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-sm); font: inherit; cursor: pointer; }
+.scale-pick button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.payroll-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.payroll-period input { min-height: 40px; }

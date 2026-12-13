@@ -4,6 +4,7 @@ import { formatEuro, money, todayIso } from "@/lib/money";
 import type { Invoice, JobReport } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { StateMessage, StatusBadge } from "./ui";
+import { SurveySummary } from "./survey-card";
 
 /** Company figures: invoicing status and every job's costs against budget and invoicing. Admins only. */
 export function ReportsView({ onOpenJob }: { onOpenJob: (projectId: number) => void }) {
@@ -42,6 +43,7 @@ export function ReportsView({ onOpenJob }: { onOpenJob: (projectId: number) => v
         <div className="summary-card"><span>Kate tähän asti</span><strong className={totals.margin < 0 ? "over" : undefined}>{formatEuro(totals.margin)}</strong><small>Laskutettu miinus kustannukset</small></div>
       </div>
 
+      <SurveySummary onOpenJob={onOpenJob} />
       <section className="panel">
         <div className="panel-heading"><div><p className="section-kicker">Kannattavuus</p><h2>Työt</h2></div></div>
         <StateMessage loading={jobs.loading && !jobs.data} error={jobs.error} empty={!!jobs.data && rows.length === 0} onRetry={() => void jobs.reload()} />

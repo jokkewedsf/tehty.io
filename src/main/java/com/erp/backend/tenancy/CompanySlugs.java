@@ -24,7 +24,7 @@ public final class CompanySlugs {
         "static", "assets", "cdn", "media", "files", "img", "images", "status", "health", "metrics",
         "help", "support", "docs", "blog", "news", "about", "contact", "legal", "privacy", "terms",
         "auth", "login", "logout", "signup", "register", "account", "accounts", "billing", "pay", "payments",
-        "dashboard", "portal", "portaali", "kutsu", "lisatyo", "platform", "system", "root", "superadmin",
+        "dashboard", "portal", "portaali", "kutsu", "lisatyo", "palaute", "reklamaatio", "platform", "system", "root", "superadmin",
         "demo", "test", "testing", "staging", "dev", "development", "prod", "production", "sandbox",
         "tehty", "kentta", "internal", "localhost", "null", "undefined");
 
