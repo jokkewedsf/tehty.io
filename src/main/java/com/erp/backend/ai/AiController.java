@@ -174,6 +174,11 @@ public class AiController {
         return ai.runForPlatform(currentTenant.requireUser().getEmail(), AiFeature.DEMO_COMPANY, Map.of(), body.text());
     }
 
+    @PostMapping("/api/platform/ai/runs/{runId}/decision")
+    public void decidePlatform(@PathVariable long runId, @RequestBody Decision decision) {
+        ai.decidePlatform(currentTenant.requireUser().getEmail(), runId, decision.decision());
+    }
+
     private static AiFeature parse(String key) {
         try {
             return AiFeature.valueOf(key.toUpperCase().replace('-', '_'));

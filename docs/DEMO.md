@@ -4,6 +4,9 @@ A demo is its own company filled with realistic Finnish sample data for one indu
 
 ## Preparing a demo (2 minutes)
 
+Tip: in *Uusi demo*, open *Täytä yrityksen tiedoista tekoälyllä* and paste the prospect's website text; the form fills itself and you check it.
+
+
 1. Log in as a platform admin and open **Ylläpito > Uusi demo**.
 2. Choose the industry: LVI ja putkityöt, Sähkötyöt, Rakentaminen ja remontit or Kiinteistöhuolto.
 3. Optional, to make it feel like the prospect's own system:
@@ -31,6 +34,14 @@ The demo opens with **Esittelykierros**, a guided tour that moves through these 
 | 7–8 | Tunnit | Approve the week's hours | "Hyväksytyt tunnit menevät laskulle ja palkanlaskentaan." |
 | 8–9 | Laskut | Open an invoice: reference number, bank barcode, VAT 25.5 %, household credit; download the PDF | "Lasku on valmis lähetettäväksi suoraan työstä." |
 | 9–10 | Raportit | Job margins | "Näet jokaisen työn katteen ja sen, missä budjetti ylittyy." |
+
+If the prospect asks about AI (or there is time left), show three drafts. Each takes 10–60 seconds; in the browser-only demo they are sample drafts:
+
+- *Päiväkirja > Kirjoita muistiinpanoista*: dictate a sentence or two and attach a photo. "Asentaja sanelee pari lausetta autossa, ja päiväkirja on valmis tarkistettavaksi."
+- *Laskutus > Tarkista ennen laskutusta*: "Ennen laskua tekoäly kertoo, onko jotain jäänyt laskuttamatta."
+- *Tarjoukset > Pyyntö tekstistä*: paste an email or an Urakkamaailma listing. "Tarjouspyyntö on valmiina sekunneissa, kysymyksineen."
+
+Always point at the *Tekoälyn luonnos* label: "Tekoäly ehdottaa, ihminen päättää."
 
 Finish with: "Kokeile vapaasti. *Palauta alkutilanne* tuo demon takaisin alkuperäiseen tilaan."
 

@@ -190,6 +190,7 @@ class AiTest {
         assertThat(read.get("links").get("purchaseOrderId").asLong()).isEqualTo(created.get("id").asLong());
         assertThat(read.get("links").get("projectId").asLong()).isEqualTo(job);
         assertThat(read.get("links").get("orderDifferences").toString()).contains("Määrä eroaa");
+        assertThat(read.get("links").get("businessIdValid").asBoolean()).isFalse();
         assertThat(CLAUDE.requests.getLast().get("messages").get(0).get("content").get(0).get("type").asText()).isEqualTo("document");
         ai("supplier-invoice", null, null, null, technician).andExpect(status().isForbidden());
     }

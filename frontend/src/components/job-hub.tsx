@@ -7,6 +7,8 @@ import { formatEuro } from "@/lib/money";
 import { useData } from "@/lib/use-data";
 import type { Complaint, DiaryEntry, DiarySuggestion, JobBillingStatus, JobContact, JobCost, JobEconomy, JobFile, JobPhoto, Signoff, SubJob, Task } from "@/lib/types";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
+import { AiButton, useAi } from "./ai";
+import { ChecklistDialog, ComplaintTriageDialog, InvoiceCheckDialog, JobInsightDialog, JobReportDialog, WorkDescriptionDialog } from "./ai-features";
 
 /**
  * The sections of a job's hub page (see JobDetail): contacts and job info, tasks, files, site diary,
@@ -114,6 +116,8 @@ export function BillingStatusCard({ projectId, canMark, version, onChanged, onCr
   const status = useData<JobBillingStatus>(`/projects/${projectId}/billing-status?v=${version}`);
   const action = useAction(async () => { await status.reload(); onChanged(); });
   const data = status.data;
+  const ai = useAi();
+  const [aiOpen, setAiOpen] = useState<"check" | "text" | null>(null);
   return (
     <section className="panel hub-card" aria-labelledby={`billing-${projectId}`}>
       <div className="hub-card-head"><h2 id={`billing-${projectId}`}>Laskutuksen tila</h2></div>
@@ -140,9 +144,18 @@ export function BillingStatusCard({ projectId, canMark, version, onChanged, onCr
             )}
           </div>
           {canMark && data.state === "TO_BILL" && <p className="hint">&quot;Merkitse laskutetuksi&quot; on töille, jotka laskutettiin muualla.</p>}
+          {(ai.can("INVOICE_CHECK") || ai.can("WORK_DESCRIPTION")) && (
+            <div className="hub-actions">
+              {ai.can("INVOICE_CHECK") && <AiButton label="Tarkista ennen laskutusta" onClick={() => setAiOpen("check")} />}
+              {ai.can("WORK_DESCRIPTION") && <AiButton label="Kuvaus laskulle" onClick={() => setAiOpen("text")} />}
+            </div>
+          )}
           {action.error && <p className="form-error">{action.error}</p>}
         </>
       )}
+      {aiOpen === "check" && <InvoiceCheckDialog projectId={projectId} onChanged={() => { void status.reload(); onChanged(); }}
+        onCreateInvoice={onCreateInvoice && data?.state === "TO_BILL" ? onCreateInvoice : undefined} onClose={() => setAiOpen(null)} />}
+      {aiOpen === "text" && <WorkDescriptionDialog projectId={projectId} purpose="INVOICE" onClose={() => setAiOpen(null)} />}
     </section>
   );
 }
@@ -170,12 +183,18 @@ export function EconomyPanel({ projectId, version, onChanged }: { projectId: num
   const costs = useData<JobCost[]>(`/projects/${projectId}/costs?v=${version}`);
   const action = useAction(async () => { await Promise.all([economy.reload(), costs.reload()]); onChanged(); });
   const [adding, setAdding] = useState(false);
+  const ai = useAi();
+  const [insight, setInsight] = useState(false);
   const data = economy.data;
   const marginCss = data && data.margin < 0 ? "bad" : data && (data.marginPercent ?? 100) < 15 ? "warn" : "good";
   return (
     <>
       <section className="panel hub-card" aria-labelledby={`economy-${projectId}`}>
-        <div className="hub-card-head"><h2 id={`economy-${projectId}`}>Kannattavuus</h2></div>
+        <div className="hub-card-head">
+          <h2 id={`economy-${projectId}`}>Kannattavuus</h2>
+          {ai.can("JOB_INSIGHT") && <AiButton label="Tilannekatsaus" onClick={() => setInsight(true)} />}
+        </div>
+        {insight && <JobInsightDialog projectId={projectId} onClose={() => setInsight(false)} />}
         <StateMessage loading={economy.loading && !data} error={economy.error} onRetry={() => void economy.reload()} />
         {data && (
           <>
@@ -251,11 +270,17 @@ export function TasksPanel({ projectId, canEdit, onChanged }: { projectId: numbe
   const tasks = useData<Task[]>("/tasks");
   const action = useAction(async () => { await tasks.reload(); onChanged(); });
   const [title, setTitle] = useState("");
+  const ai = useAi();
+  const [suggesting, setSuggesting] = useState(false);
   const rows = (tasks.data ?? []).filter((task) => task.projectId === projectId && task.status !== "CANCELLED");
   const done = rows.filter((task) => task.status === "COMPLETED").length;
   return (
     <section className="panel hub-card" aria-labelledby={`tasks-${projectId}`}>
-      <div className="hub-card-head"><h2 id={`tasks-${projectId}`}>Tehtävät</h2>{rows.length > 0 && <span className="count">{done}/{rows.length}</span>}</div>
+      <div className="hub-card-head">
+        <h2 id={`tasks-${projectId}`}>Tehtävät</h2>{rows.length > 0 && <span className="count">{done}/{rows.length}</span>}
+        {canEdit && ai.can("CHECKLIST") && <AiButton label="Ehdota tehtävät" onClick={() => setSuggesting(true)} />}
+      </div>
+      {suggesting && <ChecklistDialog projectId={projectId} onAdded={() => { void tasks.reload(); onChanged(); }} onClose={() => setSuggesting(false)} />}
       <StateMessage loading={tasks.loading && !tasks.data} error={tasks.error} onRetry={() => void tasks.reload()} />
       <ul className="check-list">
         {rows.map((task) => {
@@ -394,6 +419,8 @@ export function DiaryPanel({ projectId, canEdit, canDeleteOthers, userName, onCh
   const diary = useData<DiaryEntry[]>(`/projects/${projectId}/diary`);
   const action = useAction(async () => { await diary.reload(); onChanged(); });
   const [editing, setEditing] = useState<Partial<DiaryEntry> | null>(null);
+  const ai = useAi();
+  const [dictating, setDictating] = useState(false);
 
   async function startToday() {
     const today = new Date().toISOString().slice(0, 10);
@@ -411,8 +438,13 @@ export function DiaryPanel({ projectId, canEdit, canDeleteOthers, userName, onCh
     <section className="panel hub-card" aria-labelledby={`diary-${projectId}`}>
       <div className="hub-card-head">
         <h2 id={`diary-${projectId}`}>Päiväkirja</h2>
-        {canEdit && <button className="primary-button" type="button" onClick={() => void startToday()}><Plus size={15} aria-hidden="true" /> Tämän päivän merkintä</button>}
+        <div className="hub-actions">
+          {canEdit && ai.can("JOB_REPORT") && <AiButton label="Kirjoita muistiinpanoista" onClick={() => setDictating(true)} />}
+          {canEdit && <button className="primary-button" type="button" onClick={() => void startToday()}><Plus size={15} aria-hidden="true" /> Tämän päivän merkintä</button>}
+        </div>
       </div>
+      {dictating && <JobReportDialog projectId={projectId} onClose={() => setDictating(false)}
+        onUse={(entry) => setEditing({ ...(diary.data?.find((e) => e.date === new Date().toISOString().slice(0, 10)) ?? {}), date: new Date().toISOString().slice(0, 10), ...entry })} />}
       <p className="hint">Kirjaa päivittäin sää, paikalla olleet, tehdyt työt ja poikkeamat. Merkintä täyttyy valmiiksi päivän tunneista ja materiaaleista.</p>
       <StateMessage loading={diary.loading && !diary.data} error={diary.error} onRetry={() => void diary.reload()} />
       <ol className="diary-list">
@@ -437,7 +469,7 @@ export function DiaryPanel({ projectId, canEdit, canDeleteOthers, userName, onCh
       {diary.data?.length === 0 && <p className="hint">Ei vielä merkintöjä.</p>}
       {action.error && !editing && <p className="form-error">{action.error}</p>}
       {editing && (
-        <Editor title="Päiväkirjamerkintä" kicker={shortDate(editing.date)} submitLabel="Tallenna" saving={action.busy} error={action.error} onClose={() => setEditing(null)}
+        <Editor key={`${editing.date}-${editing.workDone?.length ?? 0}`} title="Päiväkirjamerkintä" kicker={shortDate(editing.date)} submitLabel="Tallenna" saving={action.busy} error={action.error} onClose={() => setEditing(null)}
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -559,6 +591,8 @@ export function ComplaintsPanel({ projectId, canEdit, office, onChanged }: { pro
   const [adding, setAdding] = useState(false);
   const [handling, setHandling] = useState<Complaint | null>(null);
   const [link, setLink] = useState("");
+  const ai = useAi();
+  const [triage, setTriage] = useState<Complaint | null>(null);
   return (
     <section className="panel hub-card" aria-labelledby={`complaints-${projectId}`}>
       <div className="hub-card-head">
@@ -593,7 +627,12 @@ export function ComplaintsPanel({ projectId, canEdit, office, onChanged }: { pro
             {item.description && <p className="pre">{item.description}</p>}
             {item.files.length > 0 && <div className="photo-strip">{item.files.map((file) => <FileThumb key={file.id} projectId={projectId} file={file} />)}</div>}
             {item.resolution && <p className="pre"><span className="label">Ratkaisu:</span> {item.resolution}</p>}
-            {office && <button className="link-button" type="button" onClick={() => setHandling(item)}>Käsittele</button>}
+            {office && (
+              <div className="hub-actions">
+                <button className="link-button" type="button" onClick={() => setHandling(item)}>Käsittele</button>
+                {ai.can("COMPLAINT_TRIAGE") && (item.status === "OPEN" || item.status === "IN_PROGRESS") && <AiButton label="Ehdota käsittely" onClick={() => setTriage(item)} />}
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -614,8 +653,10 @@ export function ComplaintsPanel({ projectId, canEdit, office, onChanged }: { pro
           <Field label="Ilmoittajan puhelin tai sähköposti"><input name="reporterContact" maxLength={320} /></Field>
         </Editor>
       )}
+      {triage && <ComplaintTriageDialog projectId={projectId} complaintId={triage.id} title={triage.title} onClose={() => setTriage(null)}
+        onUse={(resolution) => setHandling({ ...triage, status: "IN_PROGRESS", resolution: [triage.resolution, resolution].filter(Boolean).join("\n\n") })} />}
       {handling && (
-        <Editor title={handling.title} kicker="Käsittele reklamaatio" submitLabel="Tallenna" saving={action.busy} error={action.error} onClose={() => setHandling(null)}
+        <Editor key={`${handling.id}-${handling.resolution?.length ?? 0}`} title={handling.title} kicker="Käsittele reklamaatio" submitLabel="Tallenna" saving={action.busy} error={action.error} onClose={() => setHandling(null)}
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);

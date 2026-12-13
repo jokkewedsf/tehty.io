@@ -47,6 +47,8 @@ Optional:
 | `DB_URL` | A full JDBC URL instead of the separate `DB_*` parts. |
 | `DB_SSL_MODE` | `require` to insist on SSL to the database. Default `prefer`. |
 | `JWT_LIFETIME_HOURS` | Login lifetime. Default 12. |
+| `ANTHROPIC_API_KEY` | Turns on the AI assistant (below). Without it, AI buttons are hidden and Ylläpito > Tekoäly says AI is not configured. |
+| `AI_MODEL`, `AI_MONTHLY_LIMIT_EUR`, `AI_DEMO_MONTHLY_LIMIT_EUR` | Default model (`claude-opus-5-5`), and the default monthly AI limit per company (20 €) and per demo (3 €). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Lets users connect Google Calendar (below). Without them, Google shows as "not available yet". |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Lets users connect Outlook / Microsoft 365 (below). |
 
@@ -91,6 +93,14 @@ the sign-in always returns there.
 4. Put the application (client) id and the secret value in `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`.
 
 Visits are sent every 10 minutes and right after connecting. Tokens are encrypted with `APP_SECRET_KEY`.
+
+### AI assistant
+
+1. Create an API key in the Claude Console (console.anthropic.com > API keys), in an organization with billing set up.
+2. Set it as `ANTHROPIC_API_KEY` on the Render service and redeploy.
+3. Open Ylläpito > Tekoäly: it should say AI is in use. There you can switch features off, change a feature's model, effort or prompt, and see each company's monthly cost; change a company's limit from its row.
+
+Each company's owner and office see their own use and every draft in Asetukset > Tekoäly. Cost per draft is typically 1–5 cents.
 
 ### Customers' own domains
 

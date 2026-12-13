@@ -1,12 +1,13 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
 import { ROLE_LABEL, normalizeRole } from "@/lib/roles";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, Modal, StateMessage } from "./ui";
+import { DraftNotice } from "./ai";
 
 type Usage = { users: number; activeUsers30d: number; jobs: number; invoicesThisMonth: number; invoicedThisMonth: number; photoBytes: number; lastActivity: string | null };
 type TenantSummary = {
@@ -62,7 +63,7 @@ const megabytes = (bytes: number) => bytes < 100_000 ? "< 0,1 Mt" : `${(bytes / 
 /** Platform administration: every customer company. Platform admins only. */
 export function PlatformView() {
   const tenants = useData<TenantSummary[]>("/platform/tenants");
-  const [tab, setTab] = useState<"tenants" | "features" | "log">("tenants");
+  const [tab, setTab] = useState<"tenants" | "features" | "ai" | "log">("tenants");
   const [filter, setFilter] = useState<"ALL" | "DEMO" | TenantSummary["status"]>("ALL");
   const [creatingDemo, setCreatingDemo] = useState(false);
   const [search, setSearch] = useState("");
@@ -90,10 +91,11 @@ export function PlatformView() {
       <nav className="invoice-filters" aria-label="Näkymä">
         <button type="button" className={tab === "tenants" ? "active" : ""} onClick={() => setTab("tenants")}>Asiakkaat</button>
         <button type="button" className={tab === "features" ? "active" : ""} onClick={() => setTab("features")}>Ominaisuudet</button>
+        <button type="button" className={tab === "ai" ? "active" : ""} onClick={() => setTab("ai")}>Tekoäly</button>
         <button type="button" className={tab === "log" ? "active" : ""} onClick={() => setTab("log")}>Tapahtumaloki</button>
       </nav>
 
-      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "log" ? <PlatformLog /> : (
+      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "ai" ? <PlatformAi /> : tab === "log" ? <PlatformLog /> : (
         <>
           <div className="platform-toolbar">
             <div className="invoice-filters" role="group" aria-label="Tila">
@@ -390,7 +392,24 @@ function NewDemo({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
   const [error, setError] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [created, setCreated] = useState<DemoCreated | null>(null);
+  const [aiText, setAiText] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [filled, setFilled] = useState<DemoCompanyDraft | null>(null);
+  const [aiRun, setAiRun] = useState<number | null>(null);
   const lines = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean);
+  async function fillFromText() {
+    setAiBusy(true);
+    setError("");
+    try {
+      const result = await request<{ runId: number; draft: DemoCompanyDraft }>("POST", "/platform/ai/demo-company", { text: aiText });
+      setFilled(result.draft);
+      setAiRun(result.runId);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Tietoja ei saatu luettua");
+    } finally {
+      setAiBusy(false);
+    }
+  }
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -403,7 +422,7 @@ function NewDemo({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
       services: lines(value("services")), sampleCustomers: lines(value("customers")), priceLevel: value("priceLevel"),
       logoDataUrl: logo,
     })
-      .then((result) => { setCreated(result); onCreated(result.tenantId); })
+      .then((result) => { setCreated(result); onCreated(result.tenantId); if (aiRun) void request("POST", `/platform/ai/runs/${aiRun}/decision`, { decision: "ACCEPTED" }).catch(() => undefined); })
       .catch((reason) => setError(reason instanceof Error ? reason.message : "Demon luonti epäonnistui"))
       .finally(() => setSaving(false));
   };
@@ -419,18 +438,28 @@ function NewDemo({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
   return (
     <Editor title="Uusi demo" kicker="Myynti" submitLabel={saving ? "Luodaan demoa…" : "Luo demo"} saving={saving} error={error} onClose={onClose} onSubmit={submit}>
       <p className="subheading">Demo rakennetaan toimialan esimerkkiaineistosta. Täytä yrityksen tiedot, niin demo näyttää asiakkaan omalta – kaikki kentät ovat valinnaisia.</p>
+      <details className="ai-section">
+        <summary><Sparkles size={14} aria-hidden="true" /> Täytä yrityksen tiedoista tekoälyllä</summary>
+        <Field label="Liitä yrityksen verkkosivun teksti, esite tai muistiinpanot">
+          <textarea rows={5} maxLength={30000} value={aiText} onChange={(event) => setAiText(event.target.value)} />
+        </Field>
+        <button type="button" className="ai-button" disabled={aiBusy || !aiText.trim()} onClick={() => void fillFromText()}>
+          <Sparkles size={15} aria-hidden="true" /> {aiBusy ? "Luetaan…" : "Täytä kentät"}
+        </button>
+        {filled && <DraftNotice>{filled.sampleCustomersInvented ? "Esimerkkiasiakkaat ovat keksittyjä." : ""} {filled.notes}</DraftNotice>}
+      </details>
       <Field label="Toimiala">
-        <select name="industry" required defaultValue="LVI">
+        <select key={`industry-${aiRun ?? 0}`} name="industry" required defaultValue={filled?.industry ?? "LVI"}>
           {(industries.data ?? []).map((industry) => <option key={industry.code} value={industry.code}>{industry.name}</option>)}
         </select>
       </Field>
-      <Field label="Yrityksen nimi"><input name="companyName" placeholder="esim. Putki Pro Oy" /></Field>
-      <Field label="Y-tunnus"><input name="businessId" placeholder="1234567-8" pattern="\d{7}-\d" /></Field>
-      <Field label="Paikkakunta"><input name="city" placeholder="esim. Lahti" /></Field>
-      <Field label="Palvelut (yksi per rivi, tulevat työlajeiksi)"><textarea name="services" rows={3} placeholder={"Putkiremontit\nLämpöpumput"} /></Field>
-      <Field label="Esimerkkiasiakkaat (yksi per rivi)"><textarea name="customers" rows={3} placeholder={"As Oy Esimerkki\nMatti Meikäläinen"} /></Field>
+      <Field label="Yrityksen nimi"><input key={`name-${aiRun ?? 0}`} name="companyName" placeholder="esim. Putki Pro Oy" defaultValue={filled?.companyName ?? ""} /></Field>
+      <Field label="Y-tunnus"><input key={`bid-${aiRun ?? 0}`} name="businessId" placeholder="1234567-8" pattern="\d{7}-\d" defaultValue={filled?.businessId ?? ""} /></Field>
+      <Field label="Paikkakunta"><input key={`city-${aiRun ?? 0}`} name="city" placeholder="esim. Lahti" defaultValue={filled?.city ?? ""} /></Field>
+      <Field label="Palvelut (yksi per rivi, tulevat työlajeiksi)"><textarea key={`services-${aiRun ?? 0}`} name="services" rows={3} placeholder={"Putkiremontit\nLämpöpumput"} defaultValue={filled?.services.join("\n") ?? ""} /></Field>
+      <Field label="Esimerkkiasiakkaat (yksi per rivi)"><textarea key={`customers-${aiRun ?? 0}`} name="customers" rows={3} placeholder={"As Oy Esimerkki\nMatti Meikäläinen"} defaultValue={filled?.sampleCustomers.join("\n") ?? ""} /></Field>
       <Field label="Hintataso">
-        <select name="priceLevel" defaultValue="NORMAL"><option value="LOW">Edullinen (−10 %)</option><option value="NORMAL">Tavallinen</option><option value="HIGH">Korkea (+15 %)</option></select>
+        <select key={`price-${aiRun ?? 0}`} name="priceLevel" defaultValue={filled?.priceLevel ?? "NORMAL"}><option value="LOW">Edullinen (−10 %)</option><option value="NORMAL">Tavallinen</option><option value="HIGH">Korkea (+15 %)</option></select>
       </Field>
       <Field label="Logo (PNG, JPG tai SVG, enintään 300 kt)">
         <input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(event) => {
@@ -483,6 +512,133 @@ function FeatureSwitches({ path, scope }: { path: string; scope: "platform" | "c
           </label>
         );
       })}
+    </div>
+  );
+}
+
+type DemoCompanyDraft = { industry: string; companyName: string; businessId: string; city: string; services: string[]; sampleCustomers: string[];
+  sampleCustomersInvented: boolean; priceLevel: string; notes: string };
+
+type AiFeatureSetting = { feature: string; enabled: boolean; model: string; effort: string; prompt: string; customModel: boolean; customEffort: boolean;
+  customPrompt: boolean; updatedBy: string | null; updatedAt: string | null };
+type AiUsageRow = { tenantId: number | null; companyName: string; runs: number; costEur: number; limitEur: number | null; accepted: number; rejected: number };
+type PlatformAi = { configured: boolean; provider: string; features: AiFeatureSetting[]; usage: AiUsageRow[] };
+
+const AI_FEATURE_LABEL: Record<string, string> = {
+  JOB_REPORT: "Työraportti muistiinpanoista", FORM_FILL: "Lomakkeen täyttö kuvista", CHECKLIST: "Tehtävälistan ehdotus", WORK_DESCRIPTION: "Työn kuvaus asiakkaalle",
+  QUOTE_FROM_REQUEST: "Tarjous tarjouspyynnöstä", INVOICE_CHECK: "Laskun tarkistus", JOB_INSIGHT: "Työn tilannekatsaus", COMPLAINT_TRIAGE: "Reklamaation käsittely",
+  SUPPLIER_INVOICE: "Ostolaskun luku", DEMO_COMPANY: "Demo yrityksen tiedoista",
+};
+
+/** AI: whether a key is set, each feature's model, effort and prompt, and this month's use per company. */
+function PlatformAi() {
+  const data = useData<PlatformAi>("/platform/ai");
+  const [editing, setEditing] = useState<AiFeatureSetting | null>(null);
+  const [limitFor, setLimitFor] = useState<AiUsageRow | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function save(feature: string, body: Record<string, unknown>) {
+    setSaving(true);
+    setError("");
+    try {
+      await request("PUT", `/platform/ai/features/${feature}`, body);
+      setEditing(null);
+      await data.reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Tallennus epäonnistui");
+    } finally {
+      setSaving(false);
+    }
+  }
+  const d = data.data;
+  const total = (d?.usage ?? []).reduce((sum, row) => sum + row.costEur, 0);
+  return (
+    <div className="platform-ai">
+      <StateMessage loading={data.loading && !d} error={data.error} onRetry={() => void data.reload()} />
+      {d && (
+        <>
+          <section className="panel">
+            <h2>Tila</h2>
+            {d.configured
+              ? <p>Tekoäly on käytössä ({d.provider}). Tämän kuun kulut yhteensä {formatEuro(total)}.</p>
+              : <p className="form-error">Tekoäly ei ole käytössä: palvelimelta puuttuu ANTHROPIC_API_KEY. Ohjeet ovat tiedostossa DEPLOYMENT.md.</p>}
+            <p className="hint">Asiakkaiden tietoja ei käytetä mallien koulutukseen (Anthropicin kaupalliset ehdot). Jokainen kutsu kirjataan yrityksen tekoälylokiin.</p>
+          </section>
+          <section className="panel">
+            <h2>Toiminnot</h2>
+            <table className="platform-table">
+              <thead><tr><th>Toiminto</th><th>Malli</th><th>Tarkkuus</th><th>Ohje</th><th>Käytössä</th><th></th></tr></thead>
+              <tbody>
+                {d.features.map((f) => (
+                  <tr key={f.feature}>
+                    <td>{AI_FEATURE_LABEL[f.feature] ?? f.feature}</td>
+                    <td>{f.model}{f.customModel ? " *" : ""}</td>
+                    <td>{f.effort}{f.customEffort ? " *" : ""}</td>
+                    <td>{f.customPrompt ? "Muokattu" : "Oletus"}</td>
+                    <td>
+                      <label className="check-label"><input type="checkbox" checked={f.enabled} disabled={saving}
+                        onChange={(event) => void save(f.feature, { enabled: event.target.checked })} /> <span className="sr-only">{AI_FEATURE_LABEL[f.feature]} käytössä</span></label>
+                    </td>
+                    <td><button type="button" className="link-button" onClick={() => setEditing(f)}>Muokkaa</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="hint">* poikkeaa oletuksesta. Tyhjä kenttä palauttaa oletuksen.</p>
+          </section>
+          <section className="panel">
+            <h2>Käyttö tässä kuussa</h2>
+            {d.usage.length === 0 ? <p className="hint">Ei vielä käyttöä tässä kuussa.</p> : (
+              <table className="platform-table">
+                <thead><tr><th>Yritys</th><th>Kutsuja</th><th>Kulut</th><th>Kiintiö</th><th>Hyväksytty / hylätty</th><th></th></tr></thead>
+                <tbody>
+                  {d.usage.map((row) => (
+                    <tr key={row.tenantId ?? 0}>
+                      <td>{row.companyName}</td><td>{row.runs}</td><td>{formatEuro(row.costEur)}</td>
+                      <td>{row.limitEur == null ? "–" : formatEuro(row.limitEur)}</td><td>{row.accepted} / {row.rejected}</td>
+                      <td>{row.tenantId != null && <button type="button" className="link-button" onClick={() => setLimitFor(row)}>Muuta kiintiötä</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+          {error && !editing && <p className="form-error">{error}</p>}
+        </>
+      )}
+      {editing && (
+        <Editor title={AI_FEATURE_LABEL[editing.feature] ?? editing.feature} kicker="Tekoäly" submitLabel="Tallenna" saving={saving} error={error}
+          onClose={() => setEditing(null)} onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            void save(editing.feature, { model: String(form.get("model") ?? ""), effort: String(form.get("effort") ?? ""), prompt: String(form.get("prompt") ?? "") });
+          }}>
+          <Field label="Malli (tyhjä = oletus)"><input name="model" defaultValue={editing.customModel ? editing.model : ""} placeholder={editing.customModel ? "" : editing.model} /></Field>
+          <Field label="Tarkkuus">
+            <select name="effort" defaultValue={editing.customEffort ? editing.effort : ""}>
+              <option value="">Oletus ({editing.customEffort ? "" : editing.effort})</option>
+              {["low", "medium", "high", "xhigh", "max"].map((effort) => <option key={effort} value={effort}>{effort}</option>)}
+            </select>
+          </Field>
+          <Field label="Ohje mallille (tyhjä = oletus)"><textarea name="prompt" className="ai-prompt" defaultValue={editing.prompt} /></Field>
+          <p className="hint">Luonnoksen rakenne on kiinteä, koska sovellus lukee sen. Ohjeella voi muuttaa sävyä, pituutta ja painotuksia.</p>
+        </Editor>
+      )}
+      {limitFor && (
+        <Editor title={`Kiintiö: ${limitFor.companyName}`} kicker="Tekoäly" submitLabel="Tallenna" saving={saving} error={error}
+          onClose={() => setLimitFor(null)} onSubmit={(event) => {
+            event.preventDefault();
+            const raw = String(new FormData(event.currentTarget).get("limit") ?? "").trim().replace(",", ".");
+            setSaving(true);
+            setError("");
+            void request("PUT", `/platform/tenants/${limitFor.tenantId}/ai-limit`, { limitEur: raw === "" ? null : Number(raw) })
+              .then(async () => { setLimitFor(null); await data.reload(); })
+              .catch((reason) => setError(reason instanceof Error ? reason.message : "Tallennus epäonnistui"))
+              .finally(() => setSaving(false));
+          }}>
+          <Field label="Kuukausikiintiö euroina (tyhjä = oletus)"><input name="limit" inputMode="decimal" defaultValue={limitFor.limitEur ?? ""} /></Field>
+        </Editor>
+      )}
     </div>
   );
 }

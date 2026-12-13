@@ -296,6 +296,8 @@ public class AiFeatures {
             String code = draft.path("projectCode").asText("").strip();
             Long projectId = order != null ? order.getProjectId()
                 : jobs.stream().filter((j) -> !code.isEmpty() && code.equalsIgnoreCase(j.getCode())).map(Project::getId).findFirst().orElse(null);
+            String businessId = draft.path("supplierBusinessId").asText("").strip();
+            links.put("businessIdValid", businessId.isEmpty() || com.erp.backend.services.FinnishBusinessId.isValid(businessId));
             links.put("purchaseOrderId", order == null ? null : order.getId());
             links.put("projectId", projectId);
             if (order != null) links.put("orderDifferences", differences(lines.getOrDefault(order.getId(), List.of()), draft.path("lines")));

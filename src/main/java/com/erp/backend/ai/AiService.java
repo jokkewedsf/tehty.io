@@ -171,6 +171,16 @@ public class AiService {
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Luonnosta ei löydy.");
     }
 
+    /** A platform admin's decision on a platform draft (demo from company info). Caller runs in system scope. */
+    public void decidePlatform(String adminEmail, long runId, String decision) {
+        if (!List.of("ACCEPTED", "EDITED", "REJECTED").contains(decision)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Päätöksen pitää olla ACCEPTED, EDITED tai REJECTED.");
+        }
+        int updated = jdbc.update("update ai_runs set decision = ?, decided_by = ?, decided_at = ? where id = ? and tenant_id is null and status = 'OK'",
+            decision, adminEmail, Timestamp.from(Instant.now()), runId);
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Luonnosta ei löydy.");
+    }
+
     /** The company's AI log for the owner: newest first. */
     public List<RunView> runs(User user, int limit) {
         if (!user.getRole().seesOfficeData()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tekoälyloki näkyy vain toimistolle.");

@@ -8,6 +8,8 @@ import { sellerFromCompany } from "@/lib/payments";
 import { useData } from "@/lib/use-data";
 import type { Company, FormField, FormTemplate, JobFile, JobForm, Project } from "@/lib/types";
 import { Modal, StateMessage } from "./ui";
+import { AiButton, useAi } from "./ai";
+import { FormFillDialog } from "./ai-features";
 
 /** Forms on a job (Lomakkeet tile): start from a template, fill on site field by field, mark done, PDF. */
 
@@ -89,6 +91,22 @@ function FormFiller({ project, form, canEdit, office, onBack, onReplace, onDelet
   const [pdfBusy, setPdfBusy] = useState(false);
   const locked = !canEdit || (form.status === "DONE" && !office);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const ai = useAi();
+  const [aiFill, setAiFill] = useState(false);
+  const [filledVersion, setFilledVersion] = useState(0);
+
+  async function saveAll(values: Record<string, unknown>) {
+    setSaving((count) => count + 1);
+    setError("");
+    try {
+      onReplace(await request<JobForm>("PUT", `/projects/${project.id}/forms/${form.id}`, values));
+      setFilledVersion((v) => v + 1);
+    } catch (failure) {
+      setError(errorText(failure, "Tallennus epäonnistui"));
+    } finally {
+      setSaving((count) => count - 1);
+    }
+  }
 
   async function saveValue(key: string, value: unknown) {
     setSaving((count) => count + 1);
@@ -157,10 +175,14 @@ function FormFiller({ project, form, canEdit, office, onBack, onReplace, onDelet
         <h2 id={`form-${form.id}`}>{form.name}</h2>
         <span className={`state-pill ${form.status === "DONE" ? "good" : "warn"}`}>{form.status === "DONE" ? "Valmis" : "Kesken"}</span>
       </div>
+      {!locked && ai.can("FORM_FILL") && (
+        <div className="hub-actions"><AiButton label="Täytä kuvista" onClick={() => setAiFill(true)} /></div>
+      )}
+      {aiFill && <FormFillDialog projectId={project.id} formId={form.id} formName={form.name} onUse={(values) => void saveAll(values)} onClose={() => setAiFill(false)} />}
       <p className="hint" role="status" aria-live="polite">{saving > 0 ? "Tallennetaan…" : `Tallennettu${form.updatedByName ? ` · ${form.updatedByName}` : ""}`}</p>
       <div className="form-fields">
         {form.fields.map((field) => (
-          <FormInput key={field.key} field={field} value={form.values[field.key]} disabled={locked} projectId={project.id} files={files.data ?? []}
+          <FormInput key={`${field.key}-${filledVersion}`} field={field} value={form.values[field.key]} disabled={locked} projectId={project.id} files={files.data ?? []}
             onSave={(value) => void saveValue(field.key, value)} onSaveLater={(value) => saveLater(field.key, value)}
             onUploaded={() => void files.reload()} onError={setError} />
         ))}
