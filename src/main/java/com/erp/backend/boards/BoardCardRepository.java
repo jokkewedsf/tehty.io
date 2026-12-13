@@ -30,4 +30,7 @@ public interface BoardCardRepository extends JpaRepository<BoardCard, Long> {
     @Modifying
     @Query("delete from BoardCard c where c.board.id = :boardId")
     int deleteOnBoard(@Param("boardId") Long boardId);
+
+    @Query("select c from BoardCard c left join fetch c.assignee where c.tenant.id = :tenantId and c.dueDate is not null")
+    List<BoardCard> findDueOf(@Param("tenantId") Long tenantId);
 }

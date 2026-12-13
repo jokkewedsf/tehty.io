@@ -56,7 +56,8 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
-                    "/api/auth/health", "/api/auth/tenant", "/api/auth/demo", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
+                    "/api/auth/health", "/api/auth/tenant", "/api/auth/demo", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json",
+                    "/api/calendar/ics/**", "/api/calendar/oauth/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("OWNER")
                 .requestMatchers("/api/platform/**").hasAuthority(PlatformAdmins.ROLE)
                 // Read-only users may look but never change anything.
