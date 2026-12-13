@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.erp.backend.enums.Role;
+import com.erp.backend.tenancy.TenantScopeFilter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -53,7 +55,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
-                    "/api/auth/health", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
+                    "/api/auth/health", "/api/auth/tenant", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("OWNER")
                 // Read-only users may look but never change anything.
                 .requestMatchers(SecurityConfig::isWrite).access((authentication, context) ->
@@ -71,7 +73,9 @@ public class SecurityConfig {
                 response.setContentType("application/json;charset=UTF-8");
                 response.getWriter().write("{\"message\":\"" + message + "\"}");
             }))
-            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
+            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+            // Tells the database which company's rows this request may see (row-level security).
+            .addFilterAfter(new TenantScopeFilter(), BearerTokenAuthenticationFilter.class);
 
         return http.build();
     }

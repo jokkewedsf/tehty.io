@@ -38,6 +38,9 @@ Optional:
 
 | Variable | When |
 | --- | --- |
+| `APP_BASE_DOMAIN` | `tehty.io` to give every company its own address `<slug>.tehty.io` (needs wildcard DNS, below). Empty: everyone uses the service's one address. |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | An SMTP server for welcome and other emails (choose an EU provider). Without `SPRING_MAIL_HOST`, emails are only logged. |
+| `EMAIL_FROM` | Sender, default `Kenttä <noreply@tehty.io>`. The provider must allow it (SPF/DKIM for the domain). |
 | `APP_PUBLIC_URL` | Your own domain, e.g. `https://app.kentta.fi`, if invite links should use it. Without it, links use the address the request came to. |
 | `DB_URL` | A full JDBC URL instead of the separate `DB_*` parts. |
 | `DB_SSL_MODE` | `require` to insist on SSL to the database. Default `prefer`. |
@@ -45,19 +48,43 @@ Optional:
 
 Render sets `PORT`; the server listens on it.
 
-### Own domain
+### Company addresses: wildcard DNS and certificate
 
-In the service's **Settings > Custom Domains**, add e.g. `app.kentta.fi` and create the DNS record Render shows. Render issues the certificate. Then set `APP_PUBLIC_URL` to the new address.
+Every company gets `<slug>.tehty.io`. The server works out the company from the host name, so all of these names must reach the one web service over HTTPS:
+
+1. **DNS:** at the DNS provider of `tehty.io`, point both `tehty.io` and the wildcard `*.tehty.io` at the Render service (the records Render shows when you add the domains).
+2. **Render:** in the service's **Settings > Custom Domains**, add `tehty.io` and `*.tehty.io`, and create the extra record Render asks for to issue the wildcard certificate (certificate checks for wildcards are done over DNS). *Not verified from here:* check in Render's documentation that your plan supports wildcard domains.
+3. **If Render cannot serve the wildcard:** put Cloudflare in front. Move `tehty.io`'s DNS to Cloudflare, add a proxied `*` record and `tehty.io` pointing to the Render service address, and use Cloudflare's edge certificate (it covers one level of subdomains, `*.tehty.io`).
+4. Set `APP_BASE_DOMAIN=tehty.io` and redeploy. Until then, company addresses are off and everything works at the one address.
+
+Check: `https://tehty.io` shows the login with **Luo yritystili**; after signing up, `https://<slug>.tehty.io` shows the company's name on its login page; `https://ei-ole.tehty.io` says the address has no company.
+
+Reserved names (`www`, `app`, `api`, `admin`, `mail`, …) are never given to companies; see `CompanySlugs`.
+
+### Customers' own domains
+
+An owner adds e.g. `app.yritys.fi` in **Asetukset > Yrityksen osoite**. The app shows two DNS records for the customer to create: a TXT record `_kentta.app.yritys.fi` proving ownership, and a CNAME `app.yritys.fi → <slug>.tehty.io`. **Tarkista** looks the TXT record up; once found, the domain logs in to that company.
+
+The certificate for a customer's domain is not issued by the app. Either add the domain in Render's **Custom Domains** (one per customer domain), or, with Cloudflare in front, use Cloudflare for SaaS custom hostnames, which issues certificates automatically (paid above its free allowance).
 
 ### Backups
 
 Paid Render PostgreSQL plans take daily backups. Check the retention for your plan in the database's **Recovery** tab, and test a restore before customers depend on it.
 
+## Company isolation in the database
+
+PostgreSQL row-level security keeps companies apart even if application code forgets a filter (migration `V10__Row_level_security`). Each request's company is passed to the database in the session setting `app.tenant_id`; code that looks across companies on purpose (login, sign-up, invite and portal links, provisioning, startup seeding, background jobs) sets `app.bypass_rls`. See `TenantScope`.
+
+- The application must **not** connect as a database superuser: superusers skip row-level security. Render's database user is the owner, not a superuser, which is what we want.
+- A new table needs its policy in its migration (`RowLevelSecurity.byTenantColumn`); `RowLevelSecurityTest` fails otherwise.
+- Data migrations run with the bypass on (`spring.flyway.init-sqls`).
+- In `psql`, run `set app.bypass_rls = 'on';` before looking at data, or you will see no rows.
+
 ## Database migrations
 
 Production builds and changes its schema only with Flyway, from `src/main/resources/db/migration` (SQL files, plus Java migrations in `src/main/java/db/migration`). Hibernate then validates the entities against it (`ddl-auto=validate`). Development and tests build the schema from the entities.
 
-When you change an entity, add the next migration, e.g. `V10__site_diary.sql`. Never edit a migration that has run in production. `SchemaMigrationTest` fails if the entities and migrations disagree.
+When you change an entity, add the next migration, e.g. `V12__site_diary.sql`. Never edit a migration that has run in production. `SchemaMigrationTest` fails if the entities and migrations disagree.
 
 After renaming or deleting a migration locally, run `mvn clean`: stale copies in `target/` otherwise make Flyway refuse to start.
 
@@ -91,7 +118,8 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 
 ## Security notes
 
-- Login returns a signed bearer token (HS256, 12 hours). The company always comes from the token (controllers take a `@CompanyId` parameter), never from a header or the host name.
+- Login returns a signed bearer token (HS256, 12 hours). The company always comes from the token (controllers take a `@CompanyId` parameter). At a company's own address only its users can log in, and another company's token is refused.
+- New companies are created by `ProvisioningService` (sign-up uses it): one transaction, an idempotency key (`Idempotency-Key` header on sign-up), and a log in `provisioning_runs`.
 - Five failed logins lock an email address for 15 minutes. The counter is kept in memory, per server instance.
 - `/api/**` requires login, except login, sign-up, invite acceptance, the customer portal and the OpenAPI description. `/api/admin/**` and actuator endpoints other than `/actuator/health` are for owners. Everything else is the public website.
 - Roles: see the README. Read-only users are refused every change (any method other than GET) in one place, `SecurityConfig`.

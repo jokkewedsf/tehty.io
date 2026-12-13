@@ -45,3 +45,7 @@ services:
       # Encrypts stored secrets such as integration credentials. Changing it makes them unreadable.
       - key: APP_SECRET_KEY
         generateValue: true
+      # Company addresses <slug>.<domain>, e.g. tehty.io. Render asks for it when the Blueprint is applied;
+      # leave it empty until wildcard DNS works (see DEPLOYMENT.md).
+      - key: APP_BASE_DOMAIN
+        sync: false

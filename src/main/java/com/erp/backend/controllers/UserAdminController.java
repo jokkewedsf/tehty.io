@@ -1,11 +1,11 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.tenancy.TenantAddresses;
 import com.erp.backend.services.AuditService;
 import com.erp.backend.config.CurrentTenant;
 import com.erp.backend.entities.User;
 import com.erp.backend.entities.UserInvite;
 import com.erp.backend.services.AccountService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,16 +22,16 @@ public class UserAdminController {
     private final AccountService accountService;
     private final CurrentTenant currentTenant;
     private final AuditService audit;
-    private final String appUrl;
+    private final TenantAddresses addresses;
 
     public UserAdminController(AccountService accountService,
                                CurrentTenant currentTenant,
                                AuditService audit,
-                               @Value("${app.public-url:}") String appUrl) {
+                               TenantAddresses addresses) {
         this.accountService = accountService;
         this.currentTenant = currentTenant;
         this.audit = audit;
-        this.appUrl = appUrl.replaceAll("/+$", "");
+        this.addresses = addresses;
     }
 
     @GetMapping("/users")
@@ -62,16 +62,10 @@ public class UserAdminController {
     @PostMapping("/invites")
     public ResponseEntity<Map<String, Object>> createInvite(@RequestBody AccountService.NewInvite request) {
         AccountService.CreatedInvite created = accountService.invite(currentTenant.requireUser(), request);
-        String link = publicUrl() + "/kutsu/?token=" + created.token();
+        String link = addresses.linkBase(created.invite().getTenant()) + "/kutsu/?token=" + created.token();
         audit.record("invite.created", "UserInvite", created.invite().getId(),
             created.invite().getEmail() + ", rooli " + created.invite().getRole().name());
         return ResponseEntity.status(HttpStatus.CREATED).body(invite(created.invite(), link));
-    }
-
-    /** The configured address, or the one this request came to when the site is served by this server. */
-    private String publicUrl() {
-        if (!appUrl.isBlank()) return appUrl;
-        return org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
     }
 
     @DeleteMapping("/invites/{id}")

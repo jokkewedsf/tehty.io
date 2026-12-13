@@ -425,3 +425,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .tap { border-radius: var(--radius-sm); }
 }
 .readonly-banner { padding: 6px 16px; background: var(--info-soft); color: var(--info); font-size: 13px; text-align: center; }
+
+/* Company address */
+.address-current { display: grid; gap: 4px; margin: 4px 0 12px; }
+.address-current a { font-size: 18px; font-weight: 600; color: var(--accent); }
+.address-current span { color: var(--muted); font-size: 13px; }
+.slug-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.slug-input { display: flex; align-items: center; gap: 6px; }
+.slug-input em { font-style: normal; color: var(--muted); white-space: nowrap; }
+.domain-row { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; margin-top: 10px; display: grid; gap: 8px; }
+.domain-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dns-records { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+.dns-records dt { font-weight: 600; color: var(--muted); }
+.dns-records dd { margin: 0; overflow-wrap: anywhere; }
+.dns-records code { background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+.readonly-banner a { color: inherit; font-weight: 600; }

@@ -20,12 +20,11 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: kentta_test
-          POSTGRES_USER: kentta
-          POSTGRES_PASSWORD: kentta
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U kentta"
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -36,6 +35,14 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+      # Superusers skip row-level security, so the tests connect as an ordinary user that owns the
+      # database, as the application does in production.
+      - name: Create the test database and an ordinary user
+        run: |
+          psql -h localhost -U postgres -c "create role kentta login password 'kentta' nosuperuser"
+          psql -h localhost -U postgres -c "create database kentta_test owner kentta"
+        env:
+          PGPASSWORD: postgres
       - name: Run tests against PostgreSQL with the Flyway migrations
         run: mvn -B -ntp test -Dspring.profiles.active=pgtest
         env:

@@ -1,5 +1,15 @@
 package com.erp.backend.controllers;
 
+import java.util.UUID;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+import com.erp.backend.provisioning.ProvisioningService;
+import com.erp.backend.repositories.UserRepository;
+import com.erp.backend.tenancy.HostMatch;
+import com.erp.backend.tenancy.TenantAddresses;
+import com.erp.backend.tenancy.TenantScope;
+import org.springframework.web.bind.annotation.RequestHeader;
 import com.erp.backend.config.CurrentTenant;
 import com.erp.backend.entities.User;
 import com.erp.backend.entities.UserInvite;
@@ -28,23 +38,32 @@ public class AuthController {
     private final AccountService accountService;
     private final CurrentTenant currentTenant;
     private final AuditService audit;
+    private final ProvisioningService provisioning;
+    private final TenantAddresses addresses;
+    private final UserRepository users;
 
     public AuthController(AuthenticationManager authenticationManager,
                           TokenService tokenService,
                           LoginAttemptService loginAttempts,
                           AccountService accountService,
                           CurrentTenant currentTenant,
-                          AuditService audit) {
+                          AuditService audit,
+                          ProvisioningService provisioning,
+                          TenantAddresses addresses,
+                          UserRepository users) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
         this.loginAttempts = loginAttempts;
         this.accountService = accountService;
         this.currentTenant = currentTenant;
         this.audit = audit;
+        this.provisioning = provisioning;
+        this.addresses = addresses;
+        this.users = users;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request, HttpServletRequest http) {
         String email = request.email() == null ? "" : request.email().trim().toLowerCase(java.util.Locale.ROOT);
         if (loginAttempts.isLocked(email)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -55,6 +74,12 @@ public class AuthController {
                 new UsernamePasswordAuthenticationToken(email, request.password()));
             loginAttempts.succeeded(email);
             User user = (User) authentication.getPrincipal();
+            // At a company's own address only its users can log in; the answer is the same as for a
+            // wrong password, so the address does not reveal who has an account elsewhere.
+            HostMatch host = host(http);
+            if (host.isTenant() && !host.tenantId().equals(user.getTenant().getId())) {
+                throw new org.springframework.security.authentication.BadCredentialsException("other company");
+            }
             audit.recordFor(user, "auth.login", null);
             return ResponseEntity.ok(session(user));
         } catch (AuthenticationException e) {
@@ -65,12 +90,37 @@ public class AuthController {
         }
     }
 
-    /** Self-serve sign-up: creates the company and its first admin, and logs the admin in. */
+    /**
+     * Self-serve sign-up: provisions the company with its owner and logs the owner in. Send an
+     * Idempotency-Key header so a repeated submit returns the same company instead of an error.
+     */
     @PostMapping("/signup")
-    public ResponseEntity<Map<String, Object>> signUp(@RequestBody AccountService.SignUp request) {
-        User admin = accountService.signUp(request);
-        audit.recordFor(admin, "account.signup", "Yritys: " + admin.getTenant().getName());
-        return ResponseEntity.status(HttpStatus.CREATED).body(session(admin));
+    public ResponseEntity<Map<String, Object>> signUp(@RequestBody AccountService.SignUp request,
+                                                      @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                                      HttpServletRequest http) {
+        if (host(http).isTenant()) {
+            throw new IllegalArgumentException("Uuden yrityksen voi luoda vain palvelun pääosoitteessa");
+        }
+        ProvisioningService.Result result = provisioning.provision(new ProvisioningService.Request(
+            key == null || key.isBlank() ? "signup:" + UUID.randomUUID() : "signup:" + key,
+            request.companyName(), request.businessId(), null,
+            request.firstName(), request.lastName(), request.email(), request.password()));
+        User owner = TenantScope.asSystem(() -> users.findWithTenantById(result.ownerUserId())).orElseThrow();
+        if (!result.repeated()) audit.recordFor(owner, "account.signup", "Yritys: " + owner.getTenant().getName());
+        return ResponseEntity.status(result.repeated() ? HttpStatus.OK : HttpStatus.CREATED).body(session(owner));
+    }
+
+    /** The company whose address this is, for its login page. Empty at the service's own address. */
+    @GetMapping("/tenant")
+    public Map<String, Object> tenant(HttpServletRequest http) {
+        HostMatch host = host(http);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("kind", host.kind().name());
+        if (host.isTenant()) {
+            body.put("name", host.tenantName());
+            body.put("slug", host.slug());
+        }
+        return body;
     }
 
     @GetMapping("/me")
@@ -92,7 +142,11 @@ public class AuthController {
     }
 
     @PostMapping("/invites/accept")
-    public ResponseEntity<Map<String, Object>> acceptInvite(@RequestBody AcceptInviteRequest request) {
+    public ResponseEntity<Map<String, Object>> acceptInvite(@RequestBody AcceptInviteRequest request, HttpServletRequest http) {
+        HostMatch host = host(http);
+        if (host.isTenant() && !host.tenantId().equals(accountService.findUsableInvite(request.token()).getTenant().getId())) {
+            throw new IllegalArgumentException("Kutsu ei ole voimassa");
+        }
         User user = accountService.acceptInvite(request.token(), request.password());
         audit.recordFor(user, "invite.accepted", "Rooli: " + user.getRole().name());
         return ResponseEntity.status(HttpStatus.CREATED).body(session(user));
@@ -111,7 +165,11 @@ public class AuthController {
         return body;
     }
 
-    private static Map<String, Object> profile(User user) {
+    private static HostMatch host(HttpServletRequest http) {
+        return http.getAttribute(HostMatch.REQUEST_ATTRIBUTE) instanceof HostMatch host ? host : HostMatch.ROOT;
+    }
+
+    private Map<String, Object> profile(User user) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("userId", user.getId());
         body.put("email", user.getEmail());
@@ -119,6 +177,8 @@ public class AuthController {
         body.put("role", user.getRole().name());
         body.put("tenantId", user.getTenant().getId());
         body.put("company", user.getTenant().getName());
+        body.put("slug", user.getTenant().getSubdomain());
+        body.put("url", addresses.urlFor(user.getTenant()));
         return body;
     }
 

@@ -16,6 +16,7 @@ import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cos
 import { QuoteEditor } from "./quote-editor";
 import { BillingPanel } from "./billing-panel";
 import { WorkTypesPanel } from "./work-types-panel";
+import { AddressPanel } from "./address-panel";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
 
@@ -595,7 +596,7 @@ export function Invoices({ search }: { search: string }) {
   );
 }
 
-export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (company: Company) => void }) {
+export function Settings({ canEdit, showAddress = false, onSaved }: { canEdit: boolean; showAddress?: boolean; onSaved?: (company: Company) => void }) {
   const company = useData<Company>("/company");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -646,7 +647,7 @@ export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (co
           <div className="kv"><span>Puhelin</span><b>{data.phone ?? "–"}</b></div>
           <div className="kv"><span>Tilinumero</span><b>{data.iban ?? "–"}</b></div>
           <div className="kv"><span>Maksuehto</span><b>{data.paymentTerms}</b></div>
-          <p className="subheading">Vain ylläpitäjä voi muuttaa yrityksen tietoja.</p>
+          <p className="subheading">Vain omistaja voi muuttaa yrityksen tietoja.</p>
         </section>
       )}
       {data && canEdit && (
@@ -670,6 +671,7 @@ export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (co
           <div className="modal-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</button></div>
         </form>
       )}
+      {data && showAddress && <AddressPanel />}
       {data && <WorkTypesPanel canEdit={canEdit} />}
     </ModuleFrame>
   );

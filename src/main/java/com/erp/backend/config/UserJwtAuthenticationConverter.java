@@ -1,5 +1,6 @@
 package com.erp.backend.config;
 
+import com.erp.backend.tenancy.TenantScope;
 import com.erp.backend.entities.User;
 import com.erp.backend.repositories.UserRepository;
 import com.erp.backend.services.TokenService;
@@ -37,7 +38,9 @@ public class UserJwtAuthenticationConverter implements Converter<Jwt, AbstractAu
         } catch (NumberFormatException e) {
             throw invalid();
         }
-        User user = userRepository.findWithTenantById(userId).orElseThrow(UserJwtAuthenticationConverter::invalid);
+        // The company is not known until the user is loaded, so this one lookup looks across companies.
+        User user = TenantScope.asSystem(() -> userRepository.findWithTenantById(userId))
+            .orElseThrow(UserJwtAuthenticationConverter::invalid);
         Object tenantClaim = jwt.getClaims().get(TokenService.TENANT_CLAIM);
         if (!user.isEnabled() || tenantClaim == null
             || !Objects.equals(String.valueOf(tenantClaim), String.valueOf(user.getTenant().getId()))) {
