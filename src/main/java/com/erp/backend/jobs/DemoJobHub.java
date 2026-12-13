@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -31,9 +33,12 @@ public class DemoJobHub {
     private final JobSignoffRepository signoffs;
     private final JobComplaintRepository complaints;
     private final JobCostRepository costs;
+    private final com.erp.backend.forms.Forms forms;
 
     public DemoJobHub(ProjectRepository projects, UserRepository users, JobContactRepository contacts, JobDiaryRepository diary,
-                      JobSignoffRepository signoffs, JobComplaintRepository complaints, JobCostRepository costs) {
+                      JobSignoffRepository signoffs, JobComplaintRepository complaints, JobCostRepository costs,
+                      com.erp.backend.forms.Forms forms) {
+        this.forms = forms;
         this.projects = projects;
         this.users = users;
         this.contacts = contacts;
@@ -89,6 +94,23 @@ public class DemoJobHub {
         cost.setDescription("Kuivainvuokra 3 vrk");
         cost.setAmount(new BigDecimal("180.00"));
         costs.save(cost);
+        Map<String, Object> pressure = new LinkedHashMap<>();
+        pressure.put("system", "Käyttövesi");
+        pressure.put("pipe", "Komposiittiputki 16–32 mm");
+        pressure.put("medium", "Vesi");
+        pressure.put("testPressure", 10.0);
+        pressure.put("duration", 30.0);
+        pressure.put("pressureStart", 10.0);
+        pressure.put("pressureEnd", 9.9);
+        pressure.put("leaks", false);
+        pressure.put("approved", true);
+        pressure.put("notes", "Ei vuotoja. Painehäviö mittaustarkkuuden rajoissa.");
+        pressure.put("signature", SIGNATURE);
+        forms.createFilled(tenantId, first.getId(), "builtin:painekoe", pressure, worker, true);
+        Map<String, Object> handover = new LinkedHashMap<>();
+        handover.put("checked", "Kylpyhuoneen vesi- ja viemäriliitokset, lattiakaivo, hanat.");
+        handover.put("defects", false);
+        forms.createFilled(tenantId, first.getId(), "builtin:luovutus", handover, worker, false);
     }
 
     private void contact(long tenantId, Project job, int position, String name, String role, String phone, String email) {

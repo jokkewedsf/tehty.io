@@ -1,0 +1,20 @@
+{
+  "key": "painekoe",
+  "name": "Painekoepöytäkirja",
+  "industry": "LVI",
+  "description": "Käyttövesi-, lämmitys- ja jäähdytysputkistojen tiiviyskoe.",
+  "fields": [
+    {"key": "system", "type": "choice", "label": "Järjestelmä", "required": true, "options": ["Käyttövesi", "Lämmitys", "Jäähdytys", "Viemäri", "Muu"]},
+    {"key": "pipe", "type": "text", "label": "Putkimateriaali ja koko", "required": false},
+    {"key": "medium", "type": "choice", "label": "Koeaine", "required": true, "options": ["Vesi", "Paineilma"]},
+    {"key": "testPressure", "type": "number", "label": "Koepaine", "unit": "bar", "required": true},
+    {"key": "duration", "type": "number", "label": "Koeaika", "unit": "min", "required": true},
+    {"key": "pressureStart", "type": "number", "label": "Paine alussa", "unit": "bar", "required": true},
+    {"key": "pressureEnd", "type": "number", "label": "Paine lopussa", "unit": "bar", "required": true},
+    {"key": "leaks", "type": "yesno", "label": "Vuotoja havaittu", "required": true},
+    {"key": "notes", "type": "textarea", "label": "Huomiot", "required": false},
+    {"key": "approved", "type": "yesno", "label": "Koe hyväksytty", "required": true},
+    {"key": "photos", "type": "photo", "label": "Kuvat painemittarista", "required": false},
+    {"key": "signature", "type": "signature", "label": "Valvojan tai tilaajan kuittaus", "required": false}
+  ]
+}

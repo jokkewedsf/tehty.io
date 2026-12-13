@@ -1,5 +1,6 @@
 import { TECHNICIANS } from "./schedule";
-import type { BillingStatusPart, DemoDb, DemoJobHub, EconomyPart, JobBillingStatus, JobEconomy, Project } from "./types";
+import { BUILTIN_FORMS } from "./builtin-forms";
+import type { BillingStatusPart, DemoDb, DemoJobHub, EconomyPart, FormField, FormTemplate, JobBillingStatus, JobEconomy, JobForm, Project } from "./types";
 
 /** The browser demo's job hub: the same rules as JobHub on the server, kept in the demo data. */
 
@@ -119,7 +120,7 @@ function text(value: unknown, max: number, field: string, fail: Fail, required =
 
 /** Handles /projects/{id}/(hub|contacts|...) in the browser demo; other paths are left alone. */
 export function jobHubRequest(db: DemoDb, method: string, path: string, body: unknown, nextId: NextId, fail: Fail): { handled: boolean; result?: unknown } {
-  const match = path.match(/^\/projects\/(\d+)\/(hub|contacts|sub-jobs|diary|signoffs|complaints|complaint-link|costs|files|billing-status|mark-billed|economy)(?:\/([^/?]+))?(?:\/([^/?]+))?(?:\?(.*))?$/);
+  const match = path.match(/^\/projects\/(\d+)\/(hub|contacts|sub-jobs|diary|signoffs|complaints|complaint-link|costs|files|billing-status|mark-billed|economy|forms)(?:\/([^/?]+))?(?:\/([^/?]+))?(?:\?(.*))?$/);
   if (!match) return { handled: false };
   const projectId = Number(match[1]);
   const kind = match[2];
@@ -142,6 +143,8 @@ export function jobHubRequest(db: DemoDb, method: string, path: string, body: un
         complaintsOpen: mine(hub.complaints).filter((item) => item.status === "OPEN" || item.status === "IN_PROGRESS").length,
         tasksDone: tasks.filter((task) => task.status === "COMPLETED").length, tasksTotal: tasks.length,
         unbilled: status.unbilled, marginPercent: money.value === 0 ? null : money.marginPercent, billingState: status.state,
+        formsDone: (hub.forms ?? []).filter((form) => form.projectId === projectId && form.status === "DONE").length,
+        formsTotal: (hub.forms ?? []).filter((form) => form.projectId === projectId).length,
       } };
     }
     case "contacts": {
@@ -278,6 +281,78 @@ export function jobHubRequest(db: DemoDb, method: string, path: string, body: un
     }
     case "economy":
       return { handled: true, result: economy(db, hub, project, params.get("includeSubJobs") === "true") };
+    case "forms": {
+      hub.forms ??= [];
+      const action = match[4];
+      if (method === "GET") return { handled: true, result: hub.forms.filter((form) => form.projectId === projectId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
+      if (method === "POST" && itemId === null) {
+        const template = templates(hub).find((item) => item.key === input.templateKey) ?? fail("Lomakepohjaa ei löydy.", 404);
+        const form = { id: nextId(), projectId, templateKey: template.key, name: template.name, status: "DRAFT" as const, fields: template.fields, values: {},
+          createdByName: ME.name, updatedByName: ME.name, completedAt: null, updatedAt: new Date().toISOString(), missing: [] as string[] };
+        form.missing = missing(form.fields, form.values);
+        hub.forms.push(form);
+        return { handled: true, result: form };
+      }
+      const form = hub.forms.find((item) => item.id === itemId && item.projectId === projectId) ?? fail("Lomaketta ei löydy.", 404);
+      if (method === "PUT") {
+        for (const [key, value] of Object.entries(input)) {
+          if (!form.fields.some((field) => field.key === key)) fail(`Tuntematon kenttä: ${key}`);
+          const field = form.fields.find((item) => item.key === key)!;
+          if (value === null || value === "" || (Array.isArray(value) && value.length === 0)) { delete form.values[key]; continue; }
+          if (field.type === "number") {
+            const number = Number(String(value).replace(",", "."));
+            if (!Number.isFinite(number)) fail(`${field.label}: kirjoita luku.`);
+            form.values[key] = number;
+          } else if (field.type === "choice" && !(field.options ?? []).includes(String(value))) fail(`${field.label}: valitse jokin vaihtoehdoista.`);
+          else form.values[key] = value;
+        }
+        form.missing = missing(form.fields, form.values);
+        form.updatedAt = new Date().toISOString();
+        return { handled: true, result: form };
+      }
+      if (method === "POST" && action === "complete") {
+        if (form.missing.length) fail(`Täytä vielä: ${form.missing.join(", ")}.`);
+        form.status = "DONE"; form.completedAt = new Date().toISOString();
+        return { handled: true, result: form };
+      }
+      if (method === "POST" && action === "reopen") { form.status = "DRAFT"; form.completedAt = null; return { handled: true, result: form }; }
+      if (method === "DELETE") { hub.forms = hub.forms.filter((item) => item.id !== form.id); return { handled: true, result: undefined }; }
+      break;
+    }
   }
   return fail("Tuntematon pyyntö.", 404);
 }
+
+function missing(fields: FormField[], values: Record<string, unknown>) {
+  return fields.filter((field) => field.required && field.type !== "heading").filter((field) => {
+    const value = values[field.key];
+    return value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+  }).map((field) => field.label);
+}
+
+function templates(hub: DemoJobHub): FormTemplate[] {
+  return [...(hub.formTemplates ?? []), ...BUILTIN_FORMS];
+}
+
+/** /form-templates in the browser demo. */
+export function formTemplateRequest(db: DemoDb, method: string, path: string, body: unknown, nextId: NextId, fail: Fail): { handled: boolean; result?: unknown } {
+  const match = path.match(/^\/form-templates(?:\/(\d+))?$/);
+  if (!match) return { handled: false };
+  db.jobHub ??= seed(db, nextId);
+  const hub = db.jobHub;
+  hub.formTemplates ??= [];
+  const input = (body ?? {}) as { name?: string; description?: string; fields?: FormField[] };
+  if (method === "GET") return { handled: true, result: templates(hub) };
+  if (method === "DELETE") { hub.formTemplates = hub.formTemplates.filter((item) => item.key !== `company:${match[1]}`); return { handled: true, result: undefined }; }
+  const name = text(input.name, 120, "Lomakkeen nimi", fail, true)!;
+  const fields = (input.fields ?? []).map((field, index) => ({ ...field, key: field.key || `f${index + 1}`, label: (field.label ?? "").trim() }));
+  if (!fields.length) fail("Lisää lomakkeelle vähintään yksi kenttä.");
+  if (fields.some((field) => !field.label)) fail("Jokaisella kentällä pitää olla nimi.");
+  if (fields.some((field) => field.type === "choice" && (field.options ?? []).length < 2)) fail("Valintakentällä pitää olla vähintään kaksi vaihtoehtoa.");
+  const key = match[1] ? `company:${match[1]}` : `company:${nextId()}`;
+  const template: FormTemplate = { key, name, industry: "OMA", description: text(input.description, 500, "Kuvaus", fail), builtIn: false, fields };
+  hub.formTemplates = [...hub.formTemplates.filter((item) => item.key !== key), template];
+  return { handled: true, result: template };
+}
+
+export type { JobForm };

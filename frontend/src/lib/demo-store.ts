@@ -4,7 +4,7 @@ import { blankVisit, TECHNICIANS } from "./schedule";
 import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
 import { boardRequest } from "./demo-boards";
-import { jobHubRequest } from "./demo-jobhub";
+import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -402,6 +402,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (boards.handled) return boards.result;
   const hub = jobHubRequest(db, method, query.toString() ? `${path}?${query}` : path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (hub.handled) return hub.result;
+  const forms = formTemplateRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
+  if (forms.handled) return forms.result;
 
   if (method === "GET" && path === "/dashboard") {
     const open = db.projects.filter((project) => project.status !== "COMPLETED" && project.status !== "CANCELLED").length;

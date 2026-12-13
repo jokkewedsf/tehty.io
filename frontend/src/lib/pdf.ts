@@ -29,6 +29,19 @@ async function document() {
   return pdf;
 }
 
+/** Downloads with the given file name (jsPDF's own save does not always keep it). */
+function save(pdf: jsPDF, fileName: string) {
+  const url = URL.createObjectURL(pdf.output("blob"));
+  const link = window.document.createElement("a");
+  link.href = url;
+  // Plain ASCII: some browsers drop a download name with ä or ö and fall back to "download".
+  link.download = fileName.replace(/[äå]/g, "a").replace(/[ÄÅ]/g, "A").replace(/ö/g, "o").replace(/Ö/g, "O").replace(/[^A-Za-z0-9._-]+/g, "-");
+  window.document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 function euro(value: number) {
   return `${value.toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
@@ -117,7 +130,7 @@ export async function downloadQuotePdf(sheet: QuoteSheet) {
   pdf.setFontSize(8);
   const note = pdf.splitTextToSize(sheet.householdNote, 178);
   pdf.text(note, 16, y + 4);
-  pdf.save(`${sheet.number}.pdf`);
+  save(pdf, `${sheet.number}.pdf`);
 }
 
 export async function downloadInvoicePdf(sheet: InvoiceSheet) {
@@ -145,5 +158,76 @@ export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   pdf.setFontSize(8);
   const note = pdf.splitTextToSize(sheet.householdNote, 178);
   pdf.text(note, 16, y + 46);
-  pdf.save(`${sheet.number}.pdf`);
+  save(pdf, `${sheet.number}.pdf`);
+}
+
+/** A filled form as a PDF report: answers in order, photos and signatures as images. */
+export type FormSheet = {
+  seller: Seller;
+  formName: string;
+  jobCode: string;
+  jobName: string;
+  siteAddress: string | null;
+  status: string;
+  filledBy: string | null;
+  date: string;
+  rows: { type: string; label: string; text: string; images: string[] }[];
+};
+
+export async function downloadFormPdf(sheet: FormSheet) {
+  const pdf = await document();
+  header(pdf, sheet.seller, sheet.formName, sheet.jobCode);
+  let y = 38;
+  pdf.setFont("Kentta", "bold");
+  pdf.setFontSize(13);
+  pdf.text(sheet.jobName, 16, y);
+  pdf.setFont("Kentta", "normal");
+  pdf.setFontSize(9);
+  y += 6;
+  pdf.text([sheet.siteAddress, `${sheet.status} · ${sheet.date}${sheet.filledBy ? ` · ${sheet.filledBy}` : ""}`].filter(Boolean) as string[], 16, y);
+  y += 14;
+  const page = () => { if (y > 270) { pdf.addPage(); y = 20; } };
+  pdf.setDrawColor(225, 231, 228);
+  for (const row of sheet.rows) {
+    page();
+    if (row.type === "heading") {
+      y += 3;
+      pdf.setFont("Kentta", "bold");
+      pdf.setFontSize(11);
+      pdf.text(row.label, 16, y);
+      y += 7;
+      continue;
+    }
+    pdf.setFont("Kentta", "normal");
+    pdf.setFontSize(9);
+    pdf.setTextColor(95, 107, 119);
+    const label: string[] = pdf.splitTextToSize(row.label, 62);
+    pdf.text(label, 16, y);
+    pdf.setTextColor(31, 45, 42);
+    pdf.setFontSize(10);
+    const value: string[] = pdf.splitTextToSize(row.text || "–", 112);
+    pdf.text(value, 82, y);
+    y += Math.max(label.length * 4.2, value.length * 4.6) + 2;
+    if (row.images.length > 0) {
+      let x = 82;
+      const size = row.type === "signature" ? { w: 60, h: 20 } : { w: 50, h: 38 };
+      for (const image of row.images) {
+        if (x + size.w > 196) { x = 82; y += size.h + 3; }
+        if (y + size.h > 285) { pdf.addPage(); y = 20; x = 82; }
+        try {
+          pdf.addImage(image, image.startsWith("data:image/png") ? "PNG" : "JPEG", x, y, size.w, size.h, undefined, "FAST");
+        } catch {
+          pdf.text("(kuvaa ei voitu liittää)", x, y + 5);
+        }
+        x += size.w + 4;
+      }
+      y += size.h + 3;
+    }
+    pdf.line(16, y - 1, 194, y - 1);
+    y += 4;
+  }
+  pdf.setFontSize(8);
+  pdf.setTextColor(95, 107, 119);
+  pdf.text(`${sheet.seller.name} · Y-tunnus ${sheet.seller.businessId}`, 16, 290);
+  save(pdf, `${sheet.jobCode}-${sheet.formName.replace(/[^\p{L}\p{N}]+/gu, "-")}.pdf`);
 }

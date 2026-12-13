@@ -482,6 +482,7 @@ export type CardInput = {
 export type HubSummary = {
   contacts: number; subJobs: number; files: number; diaryEntries: number; signoffs: number; complaintsOpen: number;
   tasksDone: number; tasksTotal: number; unbilled: number | null; marginPercent: number | null; billingState: "NOTHING" | "TO_BILL" | "BILLED" | null;
+  formsDone: number; formsTotal: number;
 };
 export type JobContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null };
 export type SubJob = { id: number; code: string; name: string; status: string; progressPercent: number };
@@ -506,4 +507,14 @@ export type DemoJobHub = {
   complaints: (Complaint & { projectId: number })[];
   costs: (JobCost & { projectId: number })[];
   files: (JobFile & { dataUrl: string })[];
+  forms?: (JobForm & { projectId: number })[];
+  formTemplates?: FormTemplate[];
+};
+
+/** Forms on jobs (see Forms on the server). */
+export type FormField = { key: string; type: "heading" | "text" | "textarea" | "number" | "yesno" | "choice" | "date" | "photo" | "signature"; label: string; required: boolean; unit?: string | null; options?: string[] | null; help?: string | null };
+export type FormTemplate = { key: string; name: string; industry: string; description: string | null; builtIn: boolean; fields: FormField[] };
+export type JobForm = {
+  id: number; templateKey: string; name: string; status: "DRAFT" | "DONE"; fields: FormField[]; values: Record<string, unknown>;
+  createdByName: string | null; updatedByName: string | null; completedAt: string | null; updatedAt: string; missing: string[];
 };
