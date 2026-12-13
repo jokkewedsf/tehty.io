@@ -22,6 +22,7 @@ export type AiStatus = {
   usedEur: number;
   limitEur: number;
   runsThisMonth: number;
+  credits?: { included: number; used: number; packBalance: number; topupEnabled: boolean; topupCeilingEur: number | null; topupUsedEur: number; available: number };
   features: { key: AiFeatureKey; label: string; enabled: boolean }[];
 };
 

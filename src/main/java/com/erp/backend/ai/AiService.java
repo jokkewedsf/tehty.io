@@ -50,7 +50,7 @@ public class AiService {
     }
 
     public record RunView(Long id, String feature, String featureLabel, Long projectId, String userName, String model, String status,
-                          String error, long inputTokens, long outputTokens, BigDecimal costEur, long durationMs, String decision,
+                          String error, long inputTokens, long outputTokens, BigDecimal costEur, int credits, long durationMs, String decision,
                           String decidedBy, Instant createdAt) {
     }
 
@@ -199,9 +199,9 @@ public class AiService {
     public List<RunView> runs(User user, int limit) {
         if (!user.getRole().seesOfficeData()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tekoälyloki näkyy vain toimistolle.");
         return jdbc.query("select id, feature, project_id, user_name, model, status, error, input_tokens, output_tokens, cost_micro_usd, duration_ms,"
-            + " decision, decided_by, created_at from ai_runs where tenant_id = ? order by created_at desc, id desc limit ?",
+            + " decision, decided_by, created_at, credits from ai_runs where tenant_id = ? order by created_at desc, id desc limit ?",
             (rs, i) -> new RunView(rs.getLong(1), rs.getString(2), label(rs.getString(2)), (Long) rs.getObject(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), rs.getString(7), rs.getLong(8), rs.getLong(9), pricing.toEur(rs.getLong(10)), rs.getLong(11),
+                rs.getString(6), rs.getString(7), rs.getLong(8), rs.getLong(9), pricing.toEur(rs.getLong(10)), rs.getInt(15), rs.getLong(11),
                 rs.getString(12), rs.getString(13), rs.getTimestamp(14).toInstant()),
             user.getTenant().getId(), Math.max(1, Math.min(limit, 500)));
     }

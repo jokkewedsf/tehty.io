@@ -9,6 +9,7 @@ import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage } from "./ui";
 import { AiButton, useAi } from "./ai";
 import { SupplierInvoiceDialog } from "./ai-features";
+import { PlanNotice } from "./plan-notice";
 
 /** VAT choices for a purchase invoice. "custom" lets the amount be typed, e.g. for mixed rates. */
 const VAT_CHOICES = [
@@ -90,6 +91,7 @@ export function PurchasesView({ search }: { search: string }) {
       </div>
       <div className="invoice-layout">
         <section className="panel invoice-list-panel">
+          <PlanNotice feature="PURCHASES" />
           {rows.map((invoice) => (
             <button className={selected?.id === invoice.id ? "invoice-row active" : "invoice-row"} type="button" key={invoice.id} onClick={() => setSelectedId(invoice.id)}>
               <div><b>{invoice.supplierName}</b><span>{invoice.invoiceNumber}{invoice.description ? ` · ${invoice.description}` : ""}</span></div>

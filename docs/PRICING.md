@@ -52,9 +52,9 @@ Yritys looks expensive on AI, but large companies rarely use all of it, and the 
 | Import from Excel and CSV | ✓ | ✓ | ✓ |
 | Calendar link (iCal) | ✓ | ✓ | ✓ |
 | AI drafts | 50 | 400 | 1 200 |
-| Schedule and dispatch board | – | ✓ | ✓ |
+| Schedule and dispatch board | ✓ | ✓ | ✓ |
+| Quote pipeline with follow-ups and win rate | ✓ | ✓ | ✓ |
 | Work boards (Taulut) | 1 board | ✓ | ✓ |
-| Quote pipeline with follow-ups and win rate | – | ✓ | ✓ |
 | Budgets and cost tracking (Talo80), purchase invoices | – | ✓ | ✓ |
 | Purchase orders to suppliers | – | ✓ | ✓ |
 | Fixed-price contracts: payment schedules, extra work approval | – | ✓ | ✓ |
@@ -62,9 +62,9 @@ Yritys looks expensive on AI, but large companies rarely use all of it, and the 
 | Google and Outlook calendar sync | – | ✓ | ✓ |
 | Map view (Kartta, roadmap) | – | ✓ | ✓ |
 | Native iPhone and Android apps (roadmap) | – | ✓ | ✓ |
+| Own domain (for example tyot.yritys.fi) | – | – | ✓ |
 | Accounting and e-invoice integrations (roadmap) | – | – | ✓ |
 | Public API and webhooks (roadmap) | – | – | ✓ |
-| Own domain (laskutus.yritys.fi) | – | – | ✓ |
 | Audit log export, priority support by phone | – | – | ✓ |
 
 ## Paid extras
@@ -94,7 +94,16 @@ Fisas charged 69 € and 119 € a month when we looked earlier. Perus is below 
 
 Hosting (Render web service and PostgreSQL, email, file storage) is shared by all companies. It is about 60–120 € a month at first, so it is covered from the second or third customer.
 
-## What the app needs for this (roadmap: plans and billing)
+## How it works in the app (Phase 10)
+
+- **Plans** are in `billing/Plan.java`; change prices there and here together. The trial has Pro features and 100 credits for 30 days; when it ends, the company keeps Perus features without AI until the owner picks a plan.
+- **Locked features**: on a smaller plan, a feature's saved data stays readable, but changes are refused with a message that names the plan that has it, and the screen shows a "kuuluu Pro-pakettiin" note.
+- **AI credits**: the month's credits are used first, then bought packs (they do not expire), then automatic top-up up to the owner's monthly ceiling. Drafts that fail or are refused use no credits. Credit sizes per feature are set in Ylläpito > Tekoäly.
+- **Owner** (Asetukset > Paketti): plan and monthly or yearly billing, users, credits left, packs, top-up, next invoice.
+- **Platform admin** (Ylläpito > Laskutus): each company's month (plan, extra users, AI purchases, our AI cost, margin) and a CSV for invoicing. A company's plan or trial end can be set from its panel.
+- **Not yet**: card payments. Until a payment provider is connected, customers are invoiced monthly from the CSV. A yearly plan is shown and reported at its monthly-equivalent price; invoice it once a year as 12 months.
+
+## What the app needs for this (original plan)
 
 1. Plans on companies: trial, Perus, Pro, Yritys, with user limits and features switched on by plan. The feature switches built in Phase 4 do most of the work.
 2. AI credits instead of euros: each feature has a credit size, editable in Ylläpito > Tekoäly. The monthly counter, packs and automatic top-up with the owner's ceiling. The euro cost is still logged, so we see our margin per company.

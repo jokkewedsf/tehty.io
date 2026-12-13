@@ -8,6 +8,7 @@ import { lineRow } from "@/lib/payments";
 import type { BillingMode, BillingSummary, ExtraWork, Invoice } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, Modal, StateMessage } from "./ui";
+import { PlanNotice } from "./plan-notice";
 
 const EXTRA_STATUS: Record<ExtraWork["status"], string> = {
   PENDING: "Odottaa asiakasta",
@@ -99,7 +100,7 @@ export function BillingPanel({ projectId, version, onChanged }: { projectId: num
   return (
     <section className="panel billing-panel">
       <div className="panel-heading">
-        <div><p className="section-kicker">Laskutus</p><h2>{fixed ? "Urakka" : "Laskutustyö"}</h2></div>
+        <div><p className="section-kicker">Laskutus</p><h2>{fixed ? "Urakka" : "Laskutustyö"}</h2><PlanNotice feature="CONTRACT_BILLING" /></div>
         {data && (
           <div className="segmented" role="group" aria-label="Laskutustapa">
             <button type="button" className={!fixed ? "active" : ""} disabled={saving} onClick={() => setMode("TIME_AND_MATERIAL", data.workSharePercent)}>Laskutustyö</button>

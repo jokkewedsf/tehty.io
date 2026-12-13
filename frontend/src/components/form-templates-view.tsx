@@ -6,6 +6,7 @@ import { request } from "@/lib/api";
 import { useData } from "@/lib/use-data";
 import type { FormField, FormTemplate } from "@/lib/types";
 import { Modal, StateMessage } from "./ui";
+import { PlanNotice } from "./plan-notice";
 
 /** Asetukset > Lomakepohjat: the company's own forms, made from scratch or from a built-in one. */
 
@@ -38,6 +39,7 @@ export function FormTemplatesView({ canEdit }: { canEdit: boolean }) {
         <div>
           <p className="eyebrow">Asetukset</p>
           <h1>Lomakepohjat</h1>
+          <PlanNotice feature="OWN_FORMS" />
           <p className="subheading">Pöytäkirjat ja raportit, jotka täytetään töillä. Valmiit pohjat voi kopioida omiksi ja muokata.</p>
         </div>
         {canEdit && <div className="quick-create"><button className="primary-button" type="button" onClick={() => edit(null)}><Plus size={16} aria-hidden="true" /> Uusi lomakepohja</button></div>}

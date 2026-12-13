@@ -58,7 +58,7 @@ public class AiController {
     }
 
     public record StatusView(boolean available, String reason, BigDecimal usedEur, BigDecimal limitEur, int runsThisMonth,
-                             List<FeatureInfo> features) {
+                             List<FeatureInfo> features, AiCredits.Balance credits) {
     }
 
     /** Whether to show AI buttons, and which features this user can use. */
@@ -72,7 +72,7 @@ public class AiController {
             .map((f) -> new FeatureInfo(f.name(), f.label(), settings.get(f).enabled())).toList();
         return new StatusView(status.available() && user.getRole() != com.erp.backend.enums.Role.READ_ONLY,
             user.getRole() == com.erp.backend.enums.Role.READ_ONLY ? "Lukuoikeudella tekoäly ei ole käytössä." : status.reason(),
-            status.usedEur(), status.limitEur(), status.runsThisMonth(), list);
+            status.usedEur(), status.limitEur(), status.runsThisMonth(), list, status.credits());
     }
 
     /**

@@ -6,6 +6,7 @@ import { request } from "@/lib/api";
 import { useData } from "@/lib/use-data";
 import type { Board, BoardCard, BoardChecklistItem, BoardSummary, BoardTemplate, CardInput, Project } from "@/lib/types";
 import { Editor, Field, Modal, StateMessage } from "./ui";
+import { PlanNotice } from "./plan-notice";
 
 /**
  * Work boards (Trello-style). Cards are dragged between columns on a computer; on a phone, or with a
@@ -83,6 +84,7 @@ export function BoardsView({ search, userId, canManage, readOnly }: { search: st
           <div className="quick-create"><button className="ghost-button" type="button" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Uusi taulu</button></div>
         )}
       </div>
+      {creating && <PlanNotice feature="BOARDS" />}
       <StateMessage loading={list.loading && !list.data} error={list.error} onRetry={() => void list.reload()} />
       {list.data && list.data.length === 0 && (
         canManage && !readOnly

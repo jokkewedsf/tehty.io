@@ -5,6 +5,7 @@ import { CalendarCheck, Copy, Link2, RefreshCw, Unplug } from "lucide-react";
 import { request } from "@/lib/api";
 import { useData } from "@/lib/use-data";
 import { StateMessage } from "./ui";
+import { PlanNotice } from "./plan-notice";
 
 /** Calendar feed link and Google / Outlook connections for the signed-in user. */
 
@@ -75,6 +76,7 @@ export function CalendarView({ office, result }: { office: boolean; result: stri
         <>
           <section className="panel calendar-section" aria-labelledby="connect-title">
             <h2 id="connect-title">Yhdistä oma kalenteri</h2>
+            <PlanNotice feature="CALENDAR_SYNC" />
             <p className="subheading">Suositeltu. Käynnit siirtyvät kalenteriisi muutamassa minuutissa ja päivittyvät, kun aikataulu muuttuu.
               Kalenterisi varatut ajat näkyvät aikataulussa, jotta toimisto ei varaa päällekkäistä käyntiä. Tapahtumien nimiä ei näytetä.</p>
             <div className="provider-grid">

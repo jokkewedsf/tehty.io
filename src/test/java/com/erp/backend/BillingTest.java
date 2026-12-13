@@ -51,7 +51,7 @@ class BillingTest {
 
         Map<String, Object> invoice = Map.of("supplierName", "Tukku Oy", "invoiceNumber", "1", "invoiceDate", "2026-12-01", "netAmount", 10, "vatAmount", 2.55);
         String locked = call(HttpMethod.POST, "/api/v1/purchase-invoices", invoice, c.token()).andExpect(status().isPaymentRequired())
-            .andReturn().getResponse().getErrorMessage();
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(locked).contains("Pro-pakettiin");
         call(HttpMethod.GET, "/api/v1/purchase-invoices", null, c.token()).andExpect(status().isOk());
         call(HttpMethod.POST, "/api/v1/projects/" + job + "/purchase-orders", Map.of("supplierName", "Tukku", "lines", List.of()), c.token())
