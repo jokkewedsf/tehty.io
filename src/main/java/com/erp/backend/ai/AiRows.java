@@ -54,6 +54,8 @@ public final class AiRows {
         private long costMicroUsd;
         @Column(name = "duration_ms", nullable = false)
         private long durationMs;
+        @Column(nullable = false)
+        private int credits;
         @Column(name = "output_json", columnDefinition = "text")
         private String outputJson;
         @Column(length = 20)
@@ -62,6 +64,28 @@ public final class AiRows {
         private String decidedBy;
         @Column(name = "decided_at")
         private Instant decidedAt;
+        @Column(name = "created_at", nullable = false)
+        private Instant createdAt;
+    }
+
+    @Entity(name = "AiCreditEntry")
+    @Table(name = "ai_credit_ledger")
+    public static class CreditEntry {
+        @Id
+        @GeneratedValue(strategy = GenerationType.IDENTITY)
+        private Long id;
+        @Column(name = "tenant_id", nullable = false)
+        private Long tenantId;
+        @Column(nullable = false, length = 12)
+        private String kind;
+        @Column(nullable = false)
+        private int credits;
+        @Column(name = "amount_eur", nullable = false, precision = 10, scale = 2)
+        private java.math.BigDecimal amountEur;
+        @Column(name = "run_id")
+        private Long runId;
+        @Column(name = "created_by_name", length = 160)
+        private String createdByName;
         @Column(name = "created_at", nullable = false)
         private Instant createdAt;
     }
@@ -80,6 +104,7 @@ public final class AiRows {
         private String effort;
         @Column(columnDefinition = "text")
         private String prompt;
+        private Integer credits;
         @Column(name = "updated_by", length = 160)
         private String updatedBy;
         @Column(name = "updated_at", nullable = false)

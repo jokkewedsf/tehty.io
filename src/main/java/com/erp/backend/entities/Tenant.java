@@ -154,6 +154,28 @@ public class Tenant {
     @Setter
     private String demoSeed;
 
+    /** MONTHLY or YEARLY (docs/PRICING.md: yearly is ten months' price). */
+    @Column(name = "billing_interval", nullable = false, length = 10)
+    @Getter
+    @Setter
+    private String billingInterval = "MONTHLY";
+
+    /** Buy more AI credits automatically when the month's and the packs' credits run out, up to the ceiling. */
+    @Column(name = "ai_topup_enabled", nullable = false)
+    @Getter
+    @Setter
+    private boolean aiTopupEnabled;
+
+    @Column(name = "ai_topup_ceiling_eur", precision = 10, scale = 2)
+    @Getter
+    @Setter
+    private java.math.BigDecimal aiTopupCeilingEur;
+
+    @Column(name = "plan_changed_at")
+    @Getter
+    @Setter
+    private Instant planChangedAt;
+
     /** The company's AI spending limit per calendar month in euros; null uses the platform default. */
     @Column(name = "ai_monthly_limit_eur", precision = 10, scale = 2)
     @Getter

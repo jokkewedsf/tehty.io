@@ -138,7 +138,7 @@ class AiTest {
         Map<String, Object> clear = new HashMap<>();
         clear.put("limitEur", null);
         call(HttpMethod.PUT, "/api/v1/platform/tenants/" + company.tenantId() + "/ai-limit", clear, admin).andExpect(status().isOk());
-        assertThat(json(call(HttpMethod.GET, "/api/v1/ai/status", null, company.token())).get("limitEur").asDouble()).isEqualTo(20.0);
+        assertThat(json(call(HttpMethod.GET, "/api/v1/ai/status", null, company.token())).get("limitEur").asDouble()).isEqualTo(150.0);
     }
 
     @Test
@@ -193,6 +193,53 @@ class AiTest {
         assertThat(read.get("links").get("businessIdValid").asBoolean()).isFalse();
         assertThat(CLAUDE.requests.getLast().get("messages").get(0).get("content").get(0).get("type").asText()).isEqualTo("document");
         ai("supplier-invoice", null, null, null, technician).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void creditsRunOutThenPacksAndTopUpPayForDrafts() throws Exception {
+        String admin = TestAuth.login(mockMvc, "admin@demo.local", "admin123");
+        Company company = signUpCompany();
+        long job = newJob(company.token(), "Krediitit");
+        call(HttpMethod.PUT, "/api/v1/billing/plan", Map.of("plan", "PERUS"), company.token()).andExpect(status().isOk());
+        // Perus has 50 credits a month; make the task list cost 30 so the second draft does not fit.
+        call(HttpMethod.PUT, "/api/v1/platform/ai/features/checklist", Map.of("credits", 30), admin).andExpect(status().isOk());
+        try {
+            CLAUDE.reply(Map.of("tasks", List.of(Map.of("title", "Painekoe", "why", "Vaaditaan"))), 200, 50);
+            assertThat(json(ai("checklist", job, null, null, company.token()).andExpect(status().isOk())).get("credits").asInt()).isEqualTo(30);
+            ai("checklist", job, null, null, company.token()).andExpect(status().isPaymentRequired());
+            assertThat(CLAUDE.requests).hasSize(1);
+
+            call(HttpMethod.POST, "/api/v1/billing/ai-packs", null, company.token()).andExpect(status().isOk());
+            CLAUDE.reply(Map.of("tasks", List.of()), 200, 50);
+            ai("checklist", job, null, null, company.token()).andExpect(status().isOk());
+            JsonNode afterPack = json(call(HttpMethod.GET, "/api/v1/billing", null, company.token())).get("ai");
+            assertThat(afterPack.get("used").asInt()).isEqualTo(60);
+            assertThat(afterPack.get("packBalance").asInt()).isEqualTo(490);
+
+            // A failed call costs no credits.
+            ai("checklist", job, null, null, company.token()).andExpect(status().isBadGateway());
+            assertThat(json(call(HttpMethod.GET, "/api/v1/billing", null, company.token())).get("ai").get("packBalance").asInt()).isEqualTo(490);
+
+            // Top-up: with 3.60 € ceiling and 0.12 € a credit, exactly one more 30-credit draft fits once the pack is gone.
+            call(HttpMethod.PUT, "/api/v1/platform/ai/features/checklist", Map.of("credits", 49), admin).andExpect(status().isOk());
+            for (int i = 0; i < 10; i++) {
+                CLAUDE.reply(Map.of("tasks", List.of()), 10, 10);
+                ai("checklist", job, null, null, company.token()).andExpect(status().isOk());
+            }
+            ai("checklist", job, null, null, company.token()).andExpect(status().isPaymentRequired());
+            CLAUDE.replies.clear();
+            call(HttpMethod.PUT, "/api/v1/billing/ai-topup", Map.of("enabled", true, "ceilingEur", 3.6), company.token()).andExpect(status().isOk());
+            call(HttpMethod.PUT, "/api/v1/platform/ai/features/checklist", Map.of("credits", 30), admin).andExpect(status().isOk());
+            CLAUDE.reply(Map.of("tasks", List.of()), 10, 10);
+            ai("checklist", job, null, null, company.token()).andExpect(status().isOk());
+            ai("checklist", job, null, null, company.token()).andExpect(status().isPaymentRequired());
+            JsonNode billing = json(call(HttpMethod.GET, "/api/v1/billing", null, company.token()));
+            assertThat(billing.get("ai").get("topupUsedEur").asDouble()).isEqualTo(3.6);
+            assertThat(billing.get("nextInvoiceTotal").asDouble()).isEqualTo(59 + 49 + 3.6);
+        } finally {
+            CLAUDE.replies.clear();
+            call(HttpMethod.PUT, "/api/v1/platform/ai/features/checklist", Map.of("credits", 1), admin).andExpect(status().isOk());
+        }
     }
 
     @Test
