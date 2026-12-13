@@ -98,6 +98,12 @@ An owner adds e.g. `app.yritys.fi` in **Asetukset > Yrityksen osoite**. The app 
 
 The certificate for a customer's domain is not issued by the app. Either add the domain in Render's **Custom Domains** (one per customer domain), or, with Cloudflare in front, use Cloudflare for SaaS custom hostnames, which issues certificates automatically (paid above its free allowance).
 
+### Job files
+
+Files added to jobs (photos, PDFs, drawings, complaint photos) are stored in PostgreSQL, so the database backup covers
+them. Limits: 15 MB per file and `FILES_COMPANY_QUOTA_BYTES` per company (default 5 GB). Watch the database size on
+Render; when companies store many photos, the next step is object storage (for example an S3-compatible EU bucket).
+
 ### Backups
 
 Paid Render PostgreSQL plans take daily backups. Check the retention for your plan in the database's **Recovery** tab, and test a restore before customers depend on it.

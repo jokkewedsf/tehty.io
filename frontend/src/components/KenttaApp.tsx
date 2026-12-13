@@ -201,7 +201,7 @@ function App() {
             )}
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
-            {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} />}
+            {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} role={session.role} userName={session.name} />}
             {section === "Taulut" && <BoardsView search={search} userId={session.userId} canManage={session.role === "OWNER" || session.role === "OFFICE"} readOnly={isReadOnly(session.role)} />}
             {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
