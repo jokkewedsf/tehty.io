@@ -15,7 +15,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:migrationcheck;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
     "spring.flyway.enabled=true",
-    "spring.jpa.hibernate.ddl-auto=validate"
+    "spring.jpa.hibernate.ddl-auto=validate",
+    // Always H2 here, even when the suite runs with the pgtest profile.
+    "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
+    "spring.flyway.init-sqls=",
+    "spring.flyway.clean-disabled=true"
 })
 class SchemaMigrationTest {
 
