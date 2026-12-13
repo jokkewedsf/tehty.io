@@ -24,9 +24,9 @@ The demo opens with **Esittelykierros**, a guided tour that moves through these 
 | --- | --- | --- | --- |
 | 0–1 | Koti | Today's visits, unbilled hours, overdue invoices | "Aamulla näet yhdellä silmäyksellä, mitä tänään tapahtuu ja missä on rahaa kiinni." |
 | 1–2 | Asiakkaat | Housing companies, businesses, private customers | "Kotitalousvähennys lasketaan yksityisasiakkaille automaattisesti." |
-| 2–3 | Tarjoukset | Open the sent quote, then *Avaa asiakkaan näkymä* | "Asiakas hyväksyy tarjouksen omasta linkistään, ja siitä syntyy työ yhdellä napilla." |
-| 3–5 | Työt | Open the fixed-price job (urakka): tabs *Laskutus* (payment schedule, extra work waiting for approval) and *Kustannukset* (budget vs. actual) | "Maksuerät ja lisätyöt ovat samassa paikassa, eikä mitään unohdu laskuttamatta." |
-| 5–6 | Aikataulu | Drag a job to another technician | "Asentaja näkee muutoksen heti puhelimessaan." |
+| 2–3 | Tarjoukset | The pipeline: requests from the phone, web and Urakkamaailma, each with an owner and a follow-up date; price a request; open the sent quote with *Asiakkaan näkymä* | "Yhtään tarjouspyyntöä ei unohdu: jokaisella on vastuuhenkilö ja seuraava yhteydenottopäivä, ja näet voittoprosenttisi." |
+| 3–5 | Työt | Open the active job: the tiles show what needs attention. Show *Päiväkirja*, *Reklamaatiot* (a customer complaint with status), *Laskutus* (billing status) and *Kannattavuus* (value, costs, margin) | "Kaikki työn asiat ovat yhdessä paikassa, ja näet heti, mitä on laskuttamatta ja paljonko työ tuottaa." |
+| 5–6 | Taulut, then Aikataulu | On the board, drag a new request to *Sovittu*; then in the schedule drag a job to another technician | "Kaikki työt näkyvät taululla, ja asentaja näkee aikataulun muutoksen heti puhelimessaan ja omassa kalenterissaan." |
 | 6–7 | Oma päivä (or the `&rooli=asentaja` link on a phone) | Open today's visit: timer, checklist, photos, extra work, signature | "Asentaja kirjaa kaiken työmaalla, ja toimisto näkee sen saman tien." |
 | 7–8 | Tunnit | Approve the week's hours | "Hyväksytyt tunnit menevät laskulle ja palkanlaskentaan." |
 | 8–9 | Laskut | Open an invoice: reference number, bank barcode, VAT 25.5 %, household credit; download the PDF | "Lasku on valmis lähetettäväksi suoraan työstä." |

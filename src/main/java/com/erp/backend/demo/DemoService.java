@@ -53,6 +53,8 @@ public class DemoService {
     private final SeedImporter importer;
     private final ProvisioningService provisioning;
     private final TenantPurger purger;
+    private final com.erp.backend.boards.DemoBoards demoBoards;
+    private final com.erp.backend.jobs.DemoJobHub demoJobHub;
     private final TenantRepository tenants;
     private final UserRepository users;
     private final AccountService accounts;
@@ -62,7 +64,10 @@ public class DemoService {
 
     public DemoService(SeedTemplates templates, SeedImporter importer, ProvisioningService provisioning, TenantPurger purger,
                        TenantRepository tenants, UserRepository users, AccountService accounts, TenantAddresses addresses,
-                       AuditService audit, TransactionTemplate transactions) {
+                       AuditService audit, TransactionTemplate transactions, com.erp.backend.boards.DemoBoards demoBoards,
+                       com.erp.backend.jobs.DemoJobHub demoJobHub) {
+        this.demoBoards = demoBoards;
+        this.demoJobHub = demoJobHub;
         this.templates = templates;
         this.importer = importer;
         this.provisioning = provisioning;
@@ -105,6 +110,8 @@ public class DemoService {
                 tenant.setTrialEndsAt(null);
                 tenants.save(tenant);
                 importer.importInto(tenant.getId(), seed);
+                demoBoards.fill(tenant.getId());
+                demoJobHub.fill(tenant.getId());
                 return null;
             }));
         } catch (RuntimeException e) {
@@ -126,6 +133,8 @@ public class DemoService {
             purger.purgeData(tenantId);
             User newOwner = accounts.createOwner(tenant, OWNER_FIRST, OWNER_LAST, ownerEmail(tenant.getSubdomain()), randomPassword());
             importer.importInto(tenantId, templates.read(tenant.getDemoSeed()));
+            demoBoards.fill(tenantId);
+            demoJobHub.fill(tenantId);
             return newOwner;
         }));
         audit.recordPlatform(tenantId, "demo.reset", "Tenant", tenantId, null);

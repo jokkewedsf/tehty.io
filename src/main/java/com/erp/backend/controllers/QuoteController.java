@@ -114,8 +114,10 @@ public class QuoteController {
                                BigDecimal labourAmount, BigDecimal materialAmount, BigDecimal subtotal,
                                BigDecimal vat, BigDecimal totalAmount, BigDecimal marginPercent,
                                LocalDate validityDate, String paymentTerms, Long convertedProjectId,
-                               String shareToken, String responseName, String responseComment, LocalDateTime respondedAt) {
-        static QuoteSummary from(Quote quote) {
+                               String shareToken, String responseName, String responseComment, LocalDateTime respondedAt,
+                               Long ownerId, String ownerName, LocalDate followUpDate, String source, String requestDescription,
+                               String lostReason, LocalDateTime decidedAt, LocalDateTime createdAt) {
+        public static QuoteSummary from(Quote quote) {
             return new QuoteSummary(quote.getId(), quote.getQuoteNumber(), quote.getTitle(),
                 quote.getStatus() == null ? null : quote.getStatus().name(),
                 quote.getCustomer() == null ? null : quote.getCustomer().getId(),
@@ -126,7 +128,11 @@ public class QuoteController {
                 quote.getSubtotal(), quote.getVat(), quote.getTotalAmount(),
                 quote.getMarginPercent() == null ? BigDecimal.ZERO : quote.getMarginPercent(),
                 quote.getValidityDate(), quote.getPaymentTerms(), quote.getConvertedProjectId(),
-                quote.getShareToken(), quote.getResponseName(), quote.getResponseComment(), quote.getRespondedAt());
+                quote.getShareToken(), quote.getResponseName(), quote.getResponseComment(), quote.getRespondedAt(),
+                quote.getOwner() == null ? null : quote.getOwner().getId(),
+                quote.getOwner() == null ? null : (quote.getOwner().getFirstName() + " " + quote.getOwner().getLastName()).trim(),
+                quote.getFollowUpDate(), quote.getSource(), quote.getRequestDescription(), quote.getLostReason(), quote.getDecidedAt(),
+                quote.getCreatedAt());
         }
     }
 }

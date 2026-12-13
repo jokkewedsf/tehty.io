@@ -24,6 +24,9 @@ class RateLimitTest {
     @Test
     void loginsBeyondTheLimitAreRefusedWithRetryAfter() throws Exception {
         String body = "{\"email\": \"ei-ole@example.fi\", \"password\": \"väärä-salasana\"}";
+        // The limiter counts per clock minute: start well inside one, or the count resets halfway.
+        long intoMinute = System.currentTimeMillis() % 60_000;
+        if (intoMinute > 50_000) Thread.sleep(60_000 - intoMinute + 200);
         for (int attempt = 0; attempt < 3; attempt++) {
             mockMvc.perform(post("/api/v1/auth/login").with(from("203.0.113.7")).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnauthorized());

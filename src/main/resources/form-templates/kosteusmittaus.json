@@ -1,0 +1,19 @@
+{
+  "key": "kosteusmittaus",
+  "name": "Kosteusmittauspöytäkirja",
+  "industry": "RAKENNUS",
+  "description": "Rakenteiden kosteusmittaus ennen pinnoitusta tai vahingon jälkeen.",
+  "fields": [
+    {"key": "reason", "type": "choice", "label": "Mittauksen syy", "required": true, "options": ["Ennen pinnoitusta", "Vesivahinko", "Kuntotarkastus", "Muu"]},
+    {"key": "method", "type": "choice", "label": "Menetelmä", "required": true, "options": ["Pintakosteusmittaus", "Porareikämittaus", "Viiltomittaus"]},
+    {"key": "instrument", "type": "text", "label": "Mittalaite ja kalibrointipäivä", "required": false},
+    {"key": "airTemp", "type": "number", "label": "Sisäilman lämpötila", "unit": "°C", "required": true},
+    {"key": "airRh", "type": "number", "label": "Sisäilman suhteellinen kosteus", "unit": "% RH", "required": true},
+    {"key": "points", "type": "textarea", "label": "Mittauspisteet ja tulokset", "help": "Yksi piste riville, esim. \"MP1 kylpyhuone lattia 40 mm: 82 % RH\"", "required": true},
+    {"key": "limit", "type": "number", "label": "Pinnoitteen raja-arvo", "unit": "% RH", "required": false},
+    {"key": "overLimit", "type": "yesno", "label": "Raja-arvo ylittyy", "required": true},
+    {"key": "actions", "type": "textarea", "label": "Toimenpide-ehdotukset", "required": false},
+    {"key": "photos", "type": "photo", "label": "Kuvat mittauspisteistä", "required": false},
+    {"key": "date", "type": "date", "label": "Mittauspäivä", "required": true}
+  ]
+}

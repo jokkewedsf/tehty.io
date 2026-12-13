@@ -89,6 +89,15 @@ public class Project {
     @JoinColumn(name = "customer_id")
     private Customer customer;
 
+    /** The main job, when this is a sub-job. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    private Project parent;
+
+    /** Hash of the customer's complaint link token (see JobComplaints); null when no link was made. */
+    @Column(name = "complaint_token_hash", length = 64)
+    private String complaintTokenHash;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "project_manager_id")
     private User projectManager;

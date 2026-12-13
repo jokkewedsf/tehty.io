@@ -52,6 +52,14 @@ export type Quote = {
   responseName: string | null;
   responseComment: string | null;
   respondedAt: string | null;
+  ownerId?: number | null;
+  ownerName?: string | null;
+  followUpDate?: string | null;
+  source?: string | null;
+  requestDescription?: string | null;
+  lostReason?: string | null;
+  decidedAt?: string | null;
+  createdAt?: string | null;
 };
 
 export type ChecklistItem = {
@@ -92,6 +100,9 @@ export type Project = {
   signedAt: string | null;
   billingMode?: BillingMode;
   workSharePercent?: number | null;
+  parentId?: number | null;
+  parentCode?: string | null;
+  parentName?: string | null;
 };
 
 export type Task = {
@@ -145,6 +156,8 @@ export type Timesheet = {
   userId?: number;
   /** Demo store: the invoice that billed these hours. */
   invoiceId?: number | null;
+  /** Demo store: billed outside Kenttä ("Merkitse laskutetuksi"). */
+  billedOutside?: boolean;
 };
 
 export type JobMaterial = {
@@ -161,6 +174,7 @@ export type JobMaterial = {
   budgetLineCode?: string | null;
   /** Demo store: the invoice that billed this material. */
   invoiceId?: number | null;
+  billedOutside?: boolean;
 };
 
 export type CostType = "LABOUR" | "MATERIAL" | "SUBCONTRACT" | "EQUIPMENT" | "OTHER";
@@ -198,6 +212,7 @@ export type PurchaseAllocation = {
   billedOnInvoice?: string | null;
   /** Demo store: the sales invoice that billed this on to the customer. */
   invoiceId?: number | null;
+  billedOutside?: boolean;
 };
 
 /** A supplier's invoice (ostolasku). Amounts are euros; netAmount and allocations are without VAT. */
@@ -391,6 +406,10 @@ export type DemoDb = {
   extraWorks?: (ExtraWork & { projectId: number; approvalToken?: string | null })[];
   /** Company details edited in demo mode; the seed company when absent. */
   company?: Company;
+  /** Work boards; filled from the jobs the first time the board page is opened. */
+  boards?: Board[];
+  /** Job hub rows (contacts, diary, sign-offs, complaints, costs, files), each with its job's id. */
+  jobHub?: DemoJobHub;
 };
 
 /** One logged entry in the hours list, across jobs and people. */
@@ -423,4 +442,97 @@ export type JobReport = {
   marginToDate: number;
   usedPercent: number | null;
   hours: number;
+};
+
+/** Work boards (see BoardService on the server). */
+export type BoardChecklistItem = { text: string; done: boolean };
+
+export type BoardCard = {
+  id: number;
+  columnId: number;
+  position: number;
+  title: string;
+  description: string | null;
+  labels: string[];
+  dueDate: string | null;
+  assigneeId: number | null;
+  assigneeName: string | null;
+  projectId: number | null;
+  projectName: string | null;
+  projectCode: string | null;
+  customerId: number | null;
+  customerName: string | null;
+  checklist: BoardChecklistItem[];
+  createdById: number | null;
+};
+
+export type BoardColumn = { id: number; name: string; position: number; cards: BoardCard[] };
+
+export type Board = { id: number; name: string; columns: BoardColumn[] };
+
+export type BoardSummary = { id: number; name: string; cards: number };
+
+export type BoardTemplate = "TYOT" | "HUOLTO" | "MYYNTI" | "TYHJA";
+
+/** A card's editable fields; on update every field is replaced. */
+export type CardInput = {
+  title: string;
+  description: string | null;
+  labels: string[];
+  dueDate: string | null;
+  assigneeId: number | null;
+  projectId: number | null;
+  customerId: number | null;
+  checklist: BoardChecklistItem[];
+};
+
+/** The job hub (see JobHub on the server). */
+export type HubSummary = {
+  contacts: number; subJobs: number; files: number; diaryEntries: number; signoffs: number; complaintsOpen: number;
+  tasksDone: number; tasksTotal: number; unbilled: number | null; marginPercent: number | null; billingState: "NOTHING" | "TO_BILL" | "BILLED" | null;
+  formsDone: number; formsTotal: number; ordersOpen?: number;
+};
+export type JobContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null };
+export type SubJob = { id: number; code: string; name: string; status: string; progressPercent: number };
+export type DiaryEntry = { id: number; date: string; weather: string | null; workers: string | null; workDone: string | null; deviations: string | null; authorName: string | null; updatedAt: string };
+export type DiarySuggestion = { date: string; workers: string; hours: number; workDone: string; materials: string };
+export type Signoff = { id: number; kind: "HANDOVER" | "INSPECTION" | "EXTRA_WORK" | "OTHER"; description: string | null; signerName: string; signatureData: string; signedAt: string; recordedByName: string | null };
+export type JobFile = { id: number; projectId: number; complaintId: number | null; folder: string; fileName: string; contentType: string; sizeBytes: number; uploadedByName: string | null; createdAt: string };
+export type Complaint = {
+  id: number; title: string; description: string | null; status: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "REJECTED"; source: "STAFF" | "CUSTOMER";
+  reporterName: string | null; reporterContact: string | null; resolution: string | null; createdAt: string; resolvedAt: string | null; files: JobFile[];
+};
+export type JobCost = { id: number; date: string; costType: string; description: string; amount: number };
+export type BillingStatusPart = { key: string; label: string; total: number; billed: number; percent: number | null };
+export type JobBillingStatus = { state: "NOTHING" | "TO_BILL" | "BILLED"; billingMode: string; lastInvoiceDate: string | null; unbilled: number; percent: number | null; parts: BillingStatusPart[] };
+export type EconomyPart = { key: string; label: string; amount: number; percent: number | null };
+export type JobEconomy = { value: number; invoiced: number; costs: number; margin: number; marginPercent: number | null; parts: EconomyPart[]; includesSubJobs: boolean; subJobs: number };
+
+export type DemoJobHub = {
+  contacts: (JobContact & { projectId: number })[];
+  diary: (DiaryEntry & { projectId: number; authorId?: number })[];
+  signoffs: (Signoff & { projectId: number })[];
+  complaints: (Complaint & { projectId: number })[];
+  costs: (JobCost & { projectId: number })[];
+  files: (JobFile & { dataUrl: string })[];
+  forms?: (JobForm & { projectId: number })[];
+  orders?: PurchaseOrder[];
+  formTemplates?: FormTemplate[];
+};
+
+/** Forms on jobs (see Forms on the server). */
+export type FormField = { key: string; type: "heading" | "text" | "textarea" | "number" | "yesno" | "choice" | "date" | "photo" | "signature"; label: string; required: boolean; unit?: string | null; options?: string[] | null; help?: string | null };
+export type FormTemplate = { key: string; name: string; industry: string; description: string | null; builtIn: boolean; fields: FormField[] };
+export type JobForm = {
+  id: number; templateKey: string; name: string; status: "DRAFT" | "DONE"; fields: FormField[]; values: Record<string, unknown>;
+  createdByName: string | null; updatedByName: string | null; completedAt: string | null; updatedAt: string; missing: string[];
+};
+
+/** Purchase orders (see PurchaseOrders on the server). */
+export type PurchaseOrderLine = { id?: number; materialId: number | null; description: string; quantity: number; unit: string | null; unitPrice: number | null; total?: number | null };
+export type PurchaseOrder = {
+  id: number; projectId: number; number: string; supplierName: string; supplierEmail: string | null; deliveryAddress: string | null;
+  deliveryDate: string | null; notes: string | null; status: "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED" | "CANCELLED"; total: number;
+  lines: PurchaseOrderLine[]; purchaseInvoiceId: number | null; purchaseInvoiceNumber: string | null; invoicedNet: number | null;
+  difference: number | null; createdByName: string | null; sentAt: string | null; receivedAt: string | null; createdAt: string;
 };

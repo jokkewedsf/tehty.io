@@ -55,6 +55,10 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
   const clashes = jobs.filter((project) => conflicts(jobs, project).length > 0);
   const week = weekDates(cursor);
   const { week: weekNumber } = isoWeek(cursor);
+  // Busy times from people's own connected calendars (times only), for the dates on screen.
+  const [rangeStart, rangeEnd] = mode === "day" ? [cursor, addDaysIso(cursor, 1)] : [week[0], addDaysIso(week[6], 1)];
+  const busyData = useData<BusyTime[]>(`/calendar/busy?from=${encodeURIComponent(new Date(`${rangeStart}T00:00:00`).toISOString())}&to=${encodeURIComponent(new Date(`${rangeEnd}T00:00:00`).toISOString())}`);
+  const busy = (busyData.data ?? []).map((slot) => ({ userId: slot.userId, start: localStamp(slot.start), end: localStamp(slot.end) }));
 
   const persist = (project: Project, placed: { technicianId: number; scheduledStart: string; scheduledEnd: string }) => {
     void save.run(async () => {
@@ -160,6 +164,9 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
                         const startMinutes = project?.scheduledStart ? stampMinutes(project.scheduledStart) : 8 * 60;
                         dropOn(tech.id, date, startMinutes, event);
                       }}>
+                        {busy.filter((slot) => slot.userId === tech.id && stampDate(slot.start) === date).map((slot) => (
+                          <span className="cal-busy-chip" key={`${slot.start}-${slot.end}`}>Varattu {formatClock(stampMinutes(slot.start))}–{formatClock(stampMinutes(slot.end))}</span>
+                        ))}
                         {jobs.filter((project) => project.technicianId === tech.id && project.scheduledStart && stampDate(project.scheduledStart) === date).map((project) => (
                           <button className={clashes.some((item) => item.id === project.id) ? "cal-chip conflict" : "cal-chip"} type="button" key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)} style={{ borderColor: tech.color }}>
                             <b>{formatClock(stampMinutes(project.scheduledStart!))}–{formatClock(stampMinutes(project.scheduledEnd!))}</b>
@@ -189,6 +196,15 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
                         {timeSlots().map((minute) => (
                           <button className="cal-slot" type="button" key={minute} aria-label={`${tech.name} ${formatClock(minute)}`} onDragOver={(event) => event.preventDefault()} onDrop={(event) => dropOn(tech.id, cursor, minute, event)} />
                         ))}
+                        {busy.filter((slot) => slot.userId === tech.id && stampDate(slot.start) === cursor).map((slot) => {
+                          const box = blockGeometry(slot.start, slot.end);
+                          return (
+                            <span className="cal-busy" key={`${slot.start}-${slot.end}`} style={{ left: `${box.left}%`, width: `${box.width}%` }}
+                              title="Varattu omassa kalenterissa">
+                              <span className="sr-only">{tech.name} varattu </span>{formatClock(stampMinutes(slot.start))}–{formatClock(stampMinutes(slot.end))}
+                            </span>
+                          );
+                        })}
                         {jobs.filter((project) => project.technicianId === tech.id && project.scheduledStart && stampDate(project.scheduledStart) === cursor).map((project) => {
                           const end = draftEnd?.id === project.id ? draftEnd.end : project.scheduledEnd!;
                           const box = blockGeometry(project.scheduledStart!, end);
@@ -269,4 +285,12 @@ function StatusBoard({ jobs, onMove }: { jobs: Project[]; onMove: (id: number, s
 
 function techName(techs: Technician[], id: number | null) {
   return techs.find((tech) => tech.id === id)?.name ?? "Ei asentajaa";
+}
+
+type BusyTime = { userId: number; start: string; end: string };
+
+/** An instant as a Finnish local "YYYY-MM-DDTHH:MM:SS" stamp, the format visits use. */
+function localStamp(iso: string) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Helsinki", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(iso)).replace(" ", "T");
 }

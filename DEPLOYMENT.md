@@ -47,6 +47,8 @@ Optional:
 | `DB_URL` | A full JDBC URL instead of the separate `DB_*` parts. |
 | `DB_SSL_MODE` | `require` to insist on SSL to the database. Default `prefer`. |
 | `JWT_LIFETIME_HOURS` | Login lifetime. Default 12. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Lets users connect Google Calendar (below). Without them, Google shows as "not available yet". |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Lets users connect Outlook / Microsoft 365 (below). |
 
 Render sets `PORT`; the server listens on it.
 
@@ -63,11 +65,44 @@ Check: `https://tehty.io` shows the login with **Luo yritystili**; after signing
 
 Reserved names (`www`, `app`, `api`, `admin`, `mail`, …) are never given to companies; see `CompanySlugs`.
 
+### Calendar sync: Google and Microsoft
+
+Every user can add a **calendar link** (Asetukset > Kalenteri) to any calendar app without any setup here. Connecting Google
+or Outlook directly, which updates within minutes and shows busy times on the schedule, needs one app registration per
+provider under the service's own accounts. Set `APP_PUBLIC_URL` to the main address (for example `https://tehty.io`) first:
+the sign-in always returns there.
+
+**Google**
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project and enable **Google Calendar API**.
+2. *OAuth consent screen*: External; app name Kenttä; support email; scopes `openid`, `email` and
+   `https://www.googleapis.com/auth/calendar.events`. The calendar scope is "sensitive": until Google verifies the app
+   (days to weeks), only listed test users can connect and their connections expire after 7 days.
+3. *Credentials > Create OAuth client ID*: Web application; authorised redirect URI
+   `https://tehty.io/api/v1/calendar/oauth/google/callback`.
+4. Put the client id and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**Microsoft (Outlook, Microsoft 365)**
+1. In [Microsoft Entra admin center](https://entra.microsoft.com/) > *App registrations* > *New registration*: accounts in
+   any organisational directory and personal Microsoft accounts; redirect URI (Web)
+   `https://tehty.io/api/v1/calendar/oauth/microsoft/callback`.
+2. *Certificates & secrets*: a new client secret (it expires; note the date and renew it before).
+3. *API permissions*: Microsoft Graph, delegated: `Calendars.ReadWrite`, `User.Read`, `offline_access`, `openid`, `email`.
+   Some companies' IT only lets an admin approve new apps; their admin then consents once for the company.
+4. Put the application (client) id and the secret value in `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`.
+
+Visits are sent every 10 minutes and right after connecting. Tokens are encrypted with `APP_SECRET_KEY`.
+
 ### Customers' own domains
 
 An owner adds e.g. `app.yritys.fi` in **Asetukset > Yrityksen osoite**. The app shows two DNS records for the customer to create: a TXT record `_kentta.app.yritys.fi` proving ownership, and a CNAME `app.yritys.fi → <slug>.tehty.io`. **Tarkista** looks the TXT record up; once found, the domain logs in to that company.
 
 The certificate for a customer's domain is not issued by the app. Either add the domain in Render's **Custom Domains** (one per customer domain), or, with Cloudflare in front, use Cloudflare for SaaS custom hostnames, which issues certificates automatically (paid above its free allowance).
+
+### Job files
+
+Files added to jobs (photos, PDFs, drawings, complaint photos) are stored in PostgreSQL, so the database backup covers
+them. Limits: 15 MB per file and `FILES_COMPANY_QUOTA_BYTES` per company (default 5 GB). Watch the database size on
+Render; when companies store many photos, the next step is object storage (for example an S3-compatible EU bucket).
 
 ### Backups
 

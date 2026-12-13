@@ -5,6 +5,7 @@ export const statusLabel: Record<string, string> = {
   ON_HOLD: "Pidossa",
   COMPLETED: "Valmis",
   CANCELLED: "Peruttu",
+  REQUEST: "Tarjouspyyntö",
   DRAFT: "Luonnos",
   SENT: "Lähetetty",
   ACCEPTED: "Hyväksytty",

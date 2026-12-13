@@ -61,7 +61,7 @@ public class DashboardService {
         var tenant = tenantRepository.findById(tenantId).orElse(null);
         var invoices = invoiceRepository.findByTenantId(tenantId);
         java.math.BigDecimal unbilled = timesheetEntryRepository.findByTenantId(tenantId).stream()
-            .filter(entry -> entry.getInvoice() == null)
+            .filter(entry -> entry.getInvoice() == null && !entry.isBilledOutside())
             .map(entry -> entry.getTotalHours() == null ? java.math.BigDecimal.ZERO : entry.getTotalHours())
             .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
         long overdue = invoices.stream().filter(invoice -> invoice.getStatus() == InvoiceStatus.OVERDUE

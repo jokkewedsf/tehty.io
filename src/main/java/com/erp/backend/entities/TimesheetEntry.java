@@ -47,6 +47,10 @@ public class TimesheetEntry {
     @JoinColumn(name = "invoice_id")
     private Invoice invoice;
 
+    /** Billed outside Kenttä ("Merkitse laskutetuksi"): never put on an invoice here. */
+    @Column(name = "billed_outside", nullable = false)
+    private boolean billedOutside;
+
     @Column(nullable = false)
     private LocalDate workDate;
 

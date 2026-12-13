@@ -213,7 +213,8 @@ public class ProjectController {
                                  BigDecimal budget, BigDecimal progressPercent, String siteAddress, String description,
                                  Long technicianId, LocalDateTime scheduledStart, LocalDateTime scheduledEnd,
                                  String visitStatus, String fieldNotes, List<ChecklistItem> checklist, List<JobPhoto> photos,
-                                 String signatureName, String signatureData, LocalDateTime signedAt) {}
+                                 String signatureName, String signatureData, LocalDateTime signedAt,
+                                 Long parentId, String parentCode, String parentName) {}
 
     private ProjectSummary toSummary(Project project) {
         return new ProjectSummary(project.getId(), project.getCode(), project.getName(), project.getClientName(),
@@ -224,7 +225,10 @@ public class ProjectController {
             project.getScheduledStart(), project.getScheduledEnd(), project.getVisitStatus(), project.getFieldNotes(),
             readJson(project.getChecklistJson(), new TypeReference<List<ChecklistItem>>() {}),
             readJson(project.getPhotosJson(), new TypeReference<List<JobPhoto>>() {}),
-            project.getSignatureName(), project.getSignatureData(), project.getSignedAt());
+            project.getSignatureName(), project.getSignatureData(), project.getSignedAt(),
+            project.getParent() == null ? null : project.getParent().getId(),
+            project.getParent() == null ? null : project.getParent().getCode(),
+            project.getParent() == null ? null : project.getParent().getName());
     }
 
     private String writeJson(Object value) {

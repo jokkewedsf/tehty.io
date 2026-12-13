@@ -1,0 +1,20 @@
+{
+  "key": "kayttoonotto",
+  "name": "Käyttöönottotarkastuspöytäkirja",
+  "industry": "SAHKO",
+  "description": "Sähköasennuksen käyttöönottotarkastuksen mittaukset ja silmämääräinen tarkastus.",
+  "fields": [
+    {"key": "scope", "type": "text", "label": "Tarkastettava asennus", "required": true},
+    {"key": "supply", "type": "choice", "label": "Syöttö", "required": true, "options": ["3 × 230/400 V", "1 × 230 V", "Muu"]},
+    {"key": "visual", "type": "yesno", "label": "Silmämääräinen tarkastus kunnossa", "required": true},
+    {"key": "continuity", "type": "yesno", "label": "Suojajohtimien jatkuvuus kunnossa", "required": true},
+    {"key": "insulation", "type": "number", "label": "Eristysresistanssi, pienin", "unit": "MΩ", "required": true},
+    {"key": "rcdTime", "type": "number", "label": "Vikavirtasuojan laukaisuaika", "unit": "ms", "required": false},
+    {"key": "shortCircuit", "type": "number", "label": "Oikosulkuvirta, pienin", "unit": "A", "required": false},
+    {"key": "polarity", "type": "yesno", "label": "Napaisuus ja kiertosuunta oikein", "required": true},
+    {"key": "defects", "type": "textarea", "label": "Havaitut puutteet", "required": false},
+    {"key": "approved", "type": "yesno", "label": "Asennus voidaan ottaa käyttöön", "required": true},
+    {"key": "photos", "type": "photo", "label": "Kuvat keskuksesta", "required": false},
+    {"key": "signature", "type": "signature", "label": "Tarkastajan allekirjoitus", "required": true}
+  ]
+}

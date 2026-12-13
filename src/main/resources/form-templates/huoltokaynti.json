@@ -1,0 +1,17 @@
+{
+  "key": "huoltokaynti",
+  "name": "Huoltokäyntiraportti",
+  "industry": "KIINTEISTO",
+  "description": "Vuosi- tai määräaikaishuollon tarkastukset ja huomiot.",
+  "fields": [
+    {"key": "target", "type": "text", "label": "Huollettu laite tai järjestelmä", "required": true},
+    {"key": "filters", "type": "yesno", "label": "Suodattimet vaihdettu", "required": false},
+    {"key": "cleaned", "type": "yesno", "label": "Puhdistus tehty", "required": false},
+    {"key": "function", "type": "yesno", "label": "Toiminta tarkastettu ja kunnossa", "required": true},
+    {"key": "readings", "type": "textarea", "label": "Mittaukset ja lukemat", "required": false},
+    {"key": "deviations", "type": "textarea", "label": "Poikkeamat ja korjaustarpeet", "required": false},
+    {"key": "nextService", "type": "date", "label": "Seuraava huolto", "required": false},
+    {"key": "photos", "type": "photo", "label": "Kuvat", "required": false},
+    {"key": "signature", "type": "signature", "label": "Asiakkaan kuittaus", "required": false}
+  ]
+}
