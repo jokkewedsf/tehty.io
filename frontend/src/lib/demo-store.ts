@@ -1186,6 +1186,8 @@ function cleanCustomer(record: Record<string, unknown>): Partial<Customer> {
 function hoursBetween(start: string, end: string, breakMinutes: number): number {
   const [sh, sm] = start.split(":").map(Number);
   const [eh, em] = end.split(":").map(Number);
-  const minutes = (eh * 60 + em) - (sh * 60 + sm) - breakMinutes;
+  // As in TimesheetService.workedMinutes: an end of 00:00 is midnight at the end of the day.
+  const endMinutes = eh === 0 && em === 0 ? 24 * 60 : eh * 60 + em;
+  const minutes = endMinutes - (sh * 60 + sm) - breakMinutes;
   return money(minutes / 60);
 }

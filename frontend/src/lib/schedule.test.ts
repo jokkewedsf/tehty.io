@@ -5,7 +5,6 @@ import {
   displayStamp,
   durationMinutes,
   easterSunday,
-  elapsedHours,
   formatElapsed,
   holidayName,
   hoursFromClock,
@@ -14,6 +13,7 @@ import {
   moveVisit,
   placeVisit,
   resizeVisit,
+  timerEntries,
   weekStartMonday,
 } from "./schedule";
 
@@ -58,23 +58,41 @@ test("unscheduled drop gets two hours and resize stays on a 30-minute grid", () 
 
 test("timer hours use the elapsed minutes", () => {
   assert.equal(hoursFromClock("08:00", "10:15"), 2.25);
-  const logged = elapsedHours("2026-12-06T08:00:00.000Z", "2026-12-06T09:30:00.000Z");
+  const [logged] = timerEntries("2026-12-06T08:00:00.000Z", "2026-12-06T09:30:00.000Z");
   assert.equal(logged.totalHours, 1.5);
   assert.equal(logged.workDate, "2026-12-06");
-  assert.throws(() => elapsedHours("2026-12-06T10:00:00.000Z", "2026-12-06T09:59:00.000Z"), /Lopetusajan/);
+  assert.throws(() => timerEntries("2026-12-06T10:00:00.000Z", "2026-12-06T09:59:00.000Z"), /Lopetusajan/);
 });
 
 test("a timer stopped within its first minute logs one minute, not a zero-length entry", () => {
-  const sameMinute = elapsedHours("2026-12-06T10:00:05.000Z", "2026-12-06T10:00:40.000Z");
+  const [sameMinute] = timerEntries("2026-12-06T10:00:05.000Z", "2026-12-06T10:00:40.000Z");
   assert.notEqual(sameMinute.startTime, sameMinute.endTime);
   assert.equal(hoursFromClock(sameMinute.startTime, sameMinute.endTime), 0.02);
   assert.equal(sameMinute.totalHours, 0.02);
-  const instant = elapsedHours("2026-12-06T10:00:00.000Z", "2026-12-06T10:00:00.000Z");
+  const [instant] = timerEntries("2026-12-06T10:00:00.000Z", "2026-12-06T10:00:00.000Z");
   assert.equal(instant.totalHours, 0.02);
   // Hours match the clock times that are sent, so the server computes the same total.
-  const long = elapsedHours("2026-12-06T08:51:50.000Z", "2026-12-06T11:05:10.000Z");
+  const [long] = timerEntries("2026-12-06T08:51:50.000Z", "2026-12-06T11:05:10.000Z");
   assert.equal(long.totalHours, hoursFromClock(long.startTime, long.endTime));
   assert.equal(long.totalHours, 2.23);
+});
+
+test("a timer running past midnight is logged as one entry per day", () => {
+  // Local times, so the split happens at the viewer's midnight whatever TZ the test runs in.
+  const at = (day: number, h: number, m: number, sec = 0) => new Date(2026, 11, day, h, m, sec).toISOString();
+  assert.equal(hoursFromClock("22:00", "00:00"), 2);
+  const night = timerEntries(at(12, 22, 30, 15), at(13, 1, 45, 30));
+  assert.deepEqual(night.map(({ workDate, startTime, endTime, totalHours }) => ({ workDate, startTime, endTime, totalHours })), [
+    { workDate: "2026-12-12", startTime: "22:30", endTime: "00:00", totalHours: 1.5 },
+    { workDate: "2026-12-13", startTime: "00:00", endTime: "01:45", totalHours: 1.75 },
+  ]);
+  assert.equal(night[0].endsAt, at(13, 0, 0));
+  // Stopped in the last minute before midnight, or right at it: one entry ending at 00:00.
+  const lastMinute = timerEntries(at(12, 23, 59, 30), at(13, 0, 0, 10));
+  assert.deepEqual(lastMinute.map((entry) => [entry.workDate, entry.startTime, entry.endTime, entry.totalHours]), [["2026-12-12", "23:59", "00:00", 0.02]]);
+  // Retrying from the saved midnight start logs only the rest.
+  const rest = timerEntries(night[0].endsAt, at(13, 1, 45, 30));
+  assert.deepEqual(rest.map((entry) => [entry.workDate, entry.startTime, entry.endTime]), [["2026-12-13", "00:00", "01:45"]]);
 });
 
 test("the timer readout shows hours once past an hour", () => {

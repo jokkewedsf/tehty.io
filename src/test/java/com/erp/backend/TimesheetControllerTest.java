@@ -58,4 +58,16 @@ class TimesheetControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalHours").value(0.02));
     }
+
+    @Test
+    void shouldReadEndTimeOfMidnightAsEndOfDay() throws Exception {
+        // The field timer splits work across midnight; the first day's entry ends at 00:00.
+        mockMvc.perform(post("/api/timesheets")
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userId\":2,\"projectId\":1,\"workTypeId\":1,\"workDate\":\"2026-12-12\",\"startTime\":\"22:30\",\"endTime\":\"00:00\",\"breakMinutes\":0,\"description\":\"Työmaakirjaus\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalHours").value(1.5));
+    }
 }

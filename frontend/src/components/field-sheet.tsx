@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react";
 import { request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
-import { defaultChecklist, displayStamp, elapsedHours, formatElapsed, localStamp, type JobPhoto, type Technician } from "@/lib/schedule";
+import { defaultChecklist, displayStamp, formatElapsed, timerEntries, localStamp, type JobPhoto, type Technician } from "@/lib/schedule";
 import type { BudgetLineOption, ChecklistItem, ExtraWork, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { useSave } from "@/lib/use-save";
@@ -158,24 +158,33 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
     setTimer(next);
   };
 
-  /** Stops the running timer and logs its time; a timer stopped within its first minute logs one minute. */
+  /**
+   * Stops the running timer and logs its time: one entry per day if it ran past midnight,
+   * and at least one minute if it was stopped right after starting.
+   */
   const logTimer = async () => {
     const current = readTimer();
     if (!current || current.projectId !== projectId) return;
     const workTypeId = timerWorkType();
-    const logged = elapsedHours(current.startedAt, new Date().toISOString());
-    await request("POST", "/timesheets", {
-      projectId,
-      userId: technicianId,
-      workTypeId,
-      workDate: logged.workDate,
-      startTime: logged.startTime,
-      endTime: logged.endTime,
-      breakMinutes: 0,
-      description: "Työmaakirjaus",
-      budgetLineId: hoursLine,
-    });
-    // Clear the timer only once the hours are saved, so a failed save can be retried.
+    for (const entry of timerEntries(current.startedAt, new Date().toISOString())) {
+      await request("POST", "/timesheets", {
+        projectId,
+        userId: technicianId,
+        workTypeId,
+        workDate: entry.workDate,
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+        breakMinutes: 0,
+        description: "Työmaakirjaus",
+        budgetLineId: hoursLine,
+      });
+      // Move the saved start past what is logged, so a retry after a failed save
+      // does not log the same day twice.
+      const rest = { projectId, startedAt: entry.endsAt };
+      sessionStorage.setItem(TIMER_KEY, JSON.stringify(rest));
+      setTimer(rest);
+    }
+    // Clear the timer only once all hours are saved, so a failed save can be retried.
     sessionStorage.removeItem(TIMER_KEY);
     setTimer(null);
   };

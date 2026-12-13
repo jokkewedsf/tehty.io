@@ -264,21 +264,33 @@ export function holidayName(iso: string): string | null {
   return finnishHolidays(year).find((item) => item.date === iso)?.name ?? null;
 }
 
+/** Hours between two clock times on one work day; an end of 00:00 means midnight at the end of the day. */
 export function hoursFromClock(startTime: string, endTime: string): number {
   const [sh, sm] = startTime.split(":").map(Number);
   const [eh, em] = endTime.split(":").map(Number);
-  const minutes = eh * 60 + em - (sh * 60 + sm);
+  const endMinutes = eh === 0 && em === 0 ? 24 * 60 : eh * 60 + em;
+  const minutes = endMinutes - (sh * 60 + sm);
   return Math.round((minutes / 60) * 100) / 100;
 }
 
+export type TimerEntry = {
+  workDate: string;
+  startTime: string;
+  endTime: string;
+  totalHours: number;
+  /** The moment this entry ends, as ISO; a retry after a failed save resumes the timer from here. */
+  endsAt: string;
+};
+
 /**
- * Turns a running timer into a timesheet entry. Hours are stored to the minute,
- * so the start is floored to its minute and the end is the minute it was stopped in,
- * but never less than one minute after the start: a timer stopped within the same
- * minute it started still logs one minute instead of a zero-length entry that the
- * backend (and the browser demo) would reject.
+ * Turns a running timer into timesheet entries, one per calendar day. Hours are stored to
+ * the minute, so the start is floored to its minute and the end is the minute it was stopped
+ * in, but never less than one minute after the start: a timer stopped within the minute it
+ * started logs one minute instead of a zero-length entry that the backend (and the browser
+ * demo) would reject. Work that crosses midnight is split there; the first day's entry ends
+ * at "00:00", which the backend reads as midnight at the end of that day.
  */
-export function elapsedHours(startedAt: string, endedAt: string): { workDate: string; startTime: string; endTime: string; totalHours: number } {
+export function timerEntries(startedAt: string, endedAt: string): TimerEntry[] {
   const startMs = Date.parse(startedAt);
   const endMs = Date.parse(endedAt);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) throw new Error("Lopetusajan pitää olla aloituksen jälkeen");
@@ -287,13 +299,23 @@ export function elapsedHours(startedAt: string, endedAt: string): { workDate: st
   const end = new Date(endMs);
   end.setSeconds(0, 0);
   if (end.getTime() <= start.getTime()) end.setTime(start.getTime() + 60000);
-  const minutes = Math.round((end.getTime() - start.getTime()) / 60000);
-  return {
-    workDate: localDate(start),
-    startTime: localClock(start),
-    endTime: localClock(end),
-    totalHours: Math.round((minutes / 60) * 100) / 100,
-  };
+  const entries: TimerEntry[] = [];
+  let cursor = start;
+  while (cursor.getTime() < end.getTime()) {
+    const midnight = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    const segmentEnd = midnight.getTime() < end.getTime() ? midnight : end;
+    const startTime = localClock(cursor);
+    const endTime = localClock(segmentEnd);
+    entries.push({
+      workDate: localDate(cursor),
+      startTime,
+      endTime,
+      totalHours: hoursFromClock(startTime, endTime),
+      endsAt: segmentEnd.toISOString(),
+    });
+    cursor = segmentEnd;
+  }
+  return entries;
 }
 
 /** Timer readout: "mm:ss" under an hour, "h:mm:ss" from an hour up. */

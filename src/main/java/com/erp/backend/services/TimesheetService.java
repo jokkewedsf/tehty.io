@@ -91,7 +91,7 @@ public class TimesheetService {
             .orElseThrow(() -> new IllegalArgumentException("Työlajia ei löydy"));
 
         BigDecimal breaks = breakMinutes == null ? BigDecimal.ZERO : breakMinutes.max(BigDecimal.ZERO);
-        BigDecimal totalMinutes = BigDecimal.valueOf(java.time.Duration.between(startTime, endTime).toMinutes()).subtract(breaks);
+        BigDecimal totalMinutes = BigDecimal.valueOf(workedMinutes(startTime, endTime)).subtract(breaks);
         if (totalMinutes.signum() <= 0) {
             throw new IllegalArgumentException("Lopetusajan pitää olla aloituksen jälkeen ja tauon mahtua työaikaan");
         }
@@ -115,5 +115,15 @@ public class TimesheetService {
         entry.setCreatedAt(LocalDateTime.now());
         entry.setUpdatedAt(LocalDateTime.now());
         return timesheetRepository.save(entry);
+    }
+
+    /**
+     * Minutes from start to end on the work day. An end time of 00:00 means midnight at the
+     * end of the day, so a shift that runs to midnight (e.g. 22:00–00:00) is two hours; the
+     * field timer splits work that crosses midnight into one entry per day this way.
+     */
+    static long workedMinutes(LocalTime startTime, LocalTime endTime) {
+        int endSeconds = endTime.equals(LocalTime.MIDNIGHT) ? 24 * 60 * 60 : endTime.toSecondOfDay();
+        return java.time.Duration.ofSeconds(endSeconds - startTime.toSecondOfDay()).toMinutes();
     }
 }
