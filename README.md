@@ -6,7 +6,7 @@ Kenttä is an operations system (toiminnanohjausjärjestelmä) for Finnish const
 - **Frontend:** Next.js static export (`frontend/`), bundled into the backend for production
 - **Hosting:** Render, Frankfurt (`render.yaml`); a browser-only demo on GitHub Pages
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture and the roadmap to a multi-tenant SaaS.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture and the roadmap to a multi-tenant SaaS, and [docs/DEMO.md](docs/DEMO.md) for sales demos and the 10-minute demo script.
 
 ## Features
 
@@ -21,6 +21,10 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, and [docs/ARCHI
 | Purchase invoices | Supplier invoices (incl. construction reverse charge) split over jobs and budget lines; duplicate check |
 | Invoicing | Invoice from a job's unbilled hours and materials; Finnish reference number and bank barcode; PDF; household tax credit estimate |
 | Reports | Open, overdue and paid invoices; every job's costs, invoicing and margin |
+| Phone app | Installable from the browser (home screen); the technician's work card works without a connection and sends its entries when the connection returns, each exactly once |
+| Languages | Finnish (default), Swedish and English for the menu, login and the technician's screens; the rest of the app is still Finnish |
+| First steps | Checklist on the home page for a new company's owner and office, ticked from the company's own data |
+| Feature switches | Platform admins turn features on or off for all companies or one (Ylläpito > Ominaisuudet); for example the "mobile apps coming soon" note |
 
 ## Roles
 

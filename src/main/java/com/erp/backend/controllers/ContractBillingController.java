@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.tenancy.TenantAddresses;
 import com.erp.backend.config.CompanyId;
 import com.erp.backend.config.CurrentTenant;
 import com.erp.backend.entities.ExtraWork;
@@ -9,12 +10,10 @@ import com.erp.backend.entities.ProjectInstalment;
 import com.erp.backend.enums.BillingMode;
 import com.erp.backend.services.ContractBillingService;
 import com.erp.backend.services.InvoiceService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -30,14 +29,14 @@ public class ContractBillingController {
     private final ContractBillingService billingService;
     private final InvoiceService invoiceService;
     private final CurrentTenant currentTenant;
-    private final String appUrl;
+    private final TenantAddresses addresses;
 
     public ContractBillingController(ContractBillingService billingService, InvoiceService invoiceService,
-                                     CurrentTenant currentTenant, @Value("${app.public-url:}") String appUrl) {
+                                     CurrentTenant currentTenant, TenantAddresses addresses) {
         this.billingService = billingService;
         this.invoiceService = invoiceService;
         this.currentTenant = currentTenant;
-        this.appUrl = appUrl.replaceAll("/+$", "");
+        this.addresses = addresses;
     }
 
     @GetMapping("/billing")
@@ -118,8 +117,7 @@ public class ContractBillingController {
     @PreAuthorize("hasRole('OFFICE')")
     public Map<String, String> shareExtraWork(@CompanyId Long tenantId, @PathVariable Long projectId, @PathVariable Long workId) {
         ExtraWork work = billingService.shareExtraWork(tenantId, projectId, workId);
-        String base = appUrl.isBlank() ? ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString() : appUrl;
-        return Map.of("link", base + "/lisatyo/?t=" + work.getApprovalToken());
+        return Map.of("link", addresses.linkBase(work.getTenant()) + "/lisatyo/?t=" + work.getApprovalToken());
     }
 
     @PostMapping("/extra-works/{workId}/decision")

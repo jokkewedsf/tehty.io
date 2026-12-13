@@ -1,5 +1,6 @@
 package com.erp.backend.services;
 
+import com.erp.backend.tenancy.TenantScope;
 import com.erp.backend.entities.Tenant;
 import com.erp.backend.entities.User;
 import com.erp.backend.entities.UserInvite;
@@ -15,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,34 +52,29 @@ public class AccountService {
         this.clock = Clock.systemUTC();
     }
 
-    @Transactional
-    public User signUp(SignUp request) {
-        String companyName = required(request.companyName(), "Yrityksen nimi puuttuu");
-        String businessId = required(request.businessId(), "Y-tunnus puuttuu");
-        if (!FinnishBusinessId.isValid(businessId)) {
-            throw new IllegalArgumentException("Y-tunnus ei ole kelvollinen");
-        }
-        if (tenantRepository.existsByNameIgnoreCase(companyName)) {
-            throw new IllegalStateException("Yritys on jo rekisteröity");
-        }
-        String email = normalizeEmail(request.email());
-        ensureEmailFree(email);
-        checkPassword(request.password());
-
-        Tenant tenant = new Tenant();
-        tenant.setName(companyName);
-        tenant.setBusinessId(businessId.trim());
-        tenant.setSubdomain(uniqueSubdomain(companyName));
-        tenantRepository.save(tenant);
-        workTypeService.createDefaults(tenant.getId());
-
-        return userRepository.save(newUser(tenant, required(request.firstName(), "Etunimi puuttuu"),
-            required(request.lastName(), "Sukunimi puuttuu"), email, request.password(), Role.OWNER));
-    }
-
     /** Creates an invite and returns the one-time token. The token itself is never stored. */
     @Transactional
     public CreatedInvite invite(User admin, NewInvite request) {
+        return createInvite(admin.getTenant(), admin, request);
+    }
+
+    /** An invite for a new company's owner, created by provisioning: the owner chooses a password. */
+    @Transactional
+    public CreatedInvite inviteOwner(Tenant tenant, String firstName, String lastName, String email) {
+        return createInvite(tenant, null, new NewInvite(email, firstName, lastName, Role.OWNER));
+    }
+
+    /** A new company's owner with a password, created by provisioning (self-serve sign-up). */
+    @Transactional
+    public User createOwner(Tenant tenant, String firstName, String lastName, String email, String password) {
+        String normalized = normalizeEmail(email);
+        ensureEmailFree(normalized);
+        checkPassword(password);
+        return userRepository.save(newUser(tenant, required(firstName, "Etunimi puuttuu"),
+            required(lastName, "Sukunimi puuttuu"), normalized, password, Role.OWNER));
+    }
+
+    private CreatedInvite createInvite(Tenant tenant, User invitedBy, NewInvite request) {
         String email = normalizeEmail(request.email());
         ensureEmailFree(email);
         Role role = request.role() == null ? Role.TECHNICIAN : request.role();
@@ -87,13 +82,13 @@ public class AccountService {
         String token = randomToken();
         Instant now = clock.instant();
         UserInvite invite = new UserInvite();
-        invite.setTenant(admin.getTenant());
+        invite.setTenant(tenant);
         invite.setEmail(email);
         invite.setFirstName(required(request.firstName(), "Etunimi puuttuu"));
         invite.setLastName(required(request.lastName(), "Sukunimi puuttuu"));
         invite.setRole(role);
         invite.setTokenHash(hash(token));
-        invite.setInvitedBy(admin);
+        invite.setInvitedBy(invitedBy);
         invite.setCreatedAt(now);
         invite.setExpiresAt(now.plus(INVITE_LIFETIME));
         return new CreatedInvite(inviteRepository.save(invite), token);
@@ -117,7 +112,7 @@ public class AccountService {
     public UserInvite findUsableInvite(String token) {
         UserInvite invite = inviteRepository.findByTokenHash(hash(required(token, "Kutsu puuttuu")))
             .orElseThrow(() -> new IllegalArgumentException("Kutsu ei ole voimassa"));
-        if (!invite.isUsable(clock.instant())) {
+        if (!invite.isUsable(clock.instant()) || !invite.getTenant().isActive()) {
             throw new IllegalArgumentException("Kutsu ei ole voimassa");
         }
         return invite;
@@ -177,32 +172,17 @@ public class AccountService {
         return user;
     }
 
-    private void ensureEmailFree(String email) {
-        if (userRepository.existsByEmailIgnoreCase(email)) {
+    /** Emails are unique across all companies, so this looks beyond the current one. */
+    void ensureEmailFree(String email) {
+        if (TenantScope.asSystem(() -> userRepository.existsByEmailIgnoreCase(email))) {
             throw new IllegalStateException("Sähköposti on jo käytössä");
         }
     }
 
-    private static void checkPassword(String password) {
+    static void checkPassword(String password) {
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
             throw new IllegalArgumentException("Salasanassa on oltava vähintään " + MIN_PASSWORD_LENGTH + " merkkiä");
         }
-    }
-
-    private String uniqueSubdomain(String companyName) {
-        String base = Normalizer.normalize(companyName, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
-            .toLowerCase(Locale.ROOT)
-            .replaceAll("\\b(oy|oyj|ab|ky|tmi|ay)\\b", "")
-            .replaceAll("[^a-z0-9]+", "-")
-            .replaceAll("(^-+|-+$)", "");
-        if (base.isEmpty()) base = "yritys";
-        if (base.length() > 40) base = base.substring(0, 40).replaceAll("-+$", "");
-        String candidate = base;
-        for (int n = 2; tenantRepository.existsBySubdomain(candidate); n++) {
-            candidate = base + "-" + n;
-        }
-        return candidate;
     }
 
     private static String randomToken() {
@@ -211,7 +191,7 @@ public class AccountService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private static String required(String value, String message) {
+    public static String required(String value, String message) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(message);
         return value.trim();
     }

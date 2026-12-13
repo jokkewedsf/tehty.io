@@ -107,9 +107,9 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
           <p className="subheading">Vedä työ asentajalle. Ruudukko on 30 minuuttia, kello 7–18.</p>
         </div>
         <div className="cal-toolbar">
-          <div className="invoice-filters" role="tablist">
+          <div className="invoice-filters" role="group" aria-label="Näkymä">
             {([["week", "Viikko"], ["day", "Päivä"], ["board", "Taulu"]] as const).map(([id, label]) => (
-              <button className={mode === id ? "active" : ""} type="button" key={id} onClick={() => setMode(id)}>{label}</button>
+              <button className={mode === id ? "active" : ""} type="button" key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
             ))}
           </div>
           <button className="icon-button" type="button" aria-label="Edellinen" onClick={() => setCursor((value) => addDaysIso(value, mode === "week" ? -7 : -1))}><ChevronLeft size={18} /></button>

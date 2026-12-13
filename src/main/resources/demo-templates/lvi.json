@@ -1,0 +1,776 @@
+{
+ "schema": "tenant-seed.v1",
+ "company": {
+  "name": "Putkityö Virta Oy",
+  "businessId": "7877893-9",
+  "streetAddress": "Hatanpään valtatie 34",
+  "postalCode": "33100",
+  "city": "Tampere",
+  "email": "toimisto@putkityovirta.example",
+  "phone": "03 214 5500",
+  "industry": "LVI",
+  "paymentTermDays": 14
+ },
+ "workTypes": [
+  {
+   "code": "AS",
+   "name": "Asennustyö",
+   "hourlyRate": 62,
+   "costRate": 38
+  },
+  {
+   "code": "HU",
+   "name": "Huolto ja korjaus",
+   "hourlyRate": 58,
+   "costRate": 35
+  },
+  {
+   "code": "PV",
+   "name": "Päivystys",
+   "hourlyRate": 89,
+   "costRate": 52
+  },
+  {
+   "code": "SU",
+   "name": "Suunnittelu",
+   "hourlyRate": 72,
+   "costRate": 44
+  },
+  {
+   "code": "VK",
+   "name": "Viemärikuvaus",
+   "hourlyRate": 95,
+   "costRate": 40
+  }
+ ],
+ "materials": [
+  {
+   "sku": "LV-1001",
+   "name": "Lattialämmitysputki PEX 17 mm, 100 m",
+   "category": "Lämmitys",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 118,
+   "salesPrice": 189,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1002",
+   "name": "Lattiakaivo, muovi, matala",
+   "category": "Viemäröinti",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 46,
+   "salesPrice": 79,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1003",
+   "name": "Keittiön sekoittaja, astianpesukoneventtiilillä",
+   "category": "Hanat",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 98,
+   "salesPrice": 165,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1004",
+   "name": "WC-istuin, kaksoishuuhtelu",
+   "category": "Saniteetti",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 168,
+   "salesPrice": 279,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1005",
+   "name": "Lämminvesivaraaja 300 l",
+   "category": "Lämpimä vesi",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 790,
+   "salesPrice": 1190,
+   "stock": 3
+  },
+  {
+   "sku": "LV-1006",
+   "name": "Kupariputki 15 mm, 5 m",
+   "category": "Putket",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 38,
+   "salesPrice": 64,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1007",
+   "name": "Palloventtiili DN15",
+   "category": "Venttiilit",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 11.5,
+   "salesPrice": 22,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1008",
+   "name": "Patteri 600x1000, tyyppi 22",
+   "category": "Lämmitys",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 142,
+   "salesPrice": 239,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1009",
+   "name": "Termostaattiventtiili ja anturi",
+   "category": "Lämmitys",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 31,
+   "salesPrice": 54,
+   "stock": 20
+  },
+  {
+   "sku": "LV-1010",
+   "name": "Kiinnike- ja tiivistesarja",
+   "category": "Tarvikkeet",
+   "supplier": "LVI-tukku",
+   "purchasePrice": 9.8,
+   "salesPrice": 19,
+   "stock": 20
+  }
+ ],
+ "people": [
+  {
+   "key": "mika",
+   "firstName": "Mika",
+   "lastName": "Korhonen",
+   "role": "TECHNICIAN",
+   "phone": "040 712 3301"
+  },
+  {
+   "key": "aino",
+   "firstName": "Aino",
+   "lastName": "Virtanen",
+   "role": "TECHNICIAN",
+   "phone": "040 712 3302"
+  },
+  {
+   "key": "jari",
+   "firstName": "Jari",
+   "lastName": "Nieminen",
+   "role": "TECHNICIAN",
+   "phone": "040 712 3303"
+  },
+  {
+   "key": "sanna",
+   "firstName": "Sanna",
+   "lastName": "Laakso",
+   "role": "OFFICE",
+   "phone": "03 214 5501"
+  }
+ ],
+ "customers": [
+  {
+   "key": "tahti",
+   "name": "As Oy Hervannan Tähti",
+   "type": "COMPANY",
+   "businessId": "2664737-1",
+   "email": "isannointi@hervannantahti.example",
+   "phone": "03 318 2200",
+   "address": "Insinöörinkatu 41, 33720 Tampere",
+   "city": "Tampere"
+  },
+  {
+   "key": "pirkka",
+   "name": "Pirkan Isännöinti Oy",
+   "type": "COMPANY",
+   "businessId": "2309721-2",
+   "email": "huolto@pirkanisannointi.example",
+   "phone": "03 222 4410",
+   "address": "Hämeenkatu 12, 33100 Tampere",
+   "city": "Tampere"
+  },
+  {
+   "key": "kahvila",
+   "name": "Kahvila Kaneli Oy",
+   "type": "COMPANY",
+   "businessId": "4109466-4",
+   "email": "kaneli@kanelikahvila.example",
+   "phone": "044 210 3399",
+   "address": "Aleksanterinkatu 20, 33100 Tampere",
+   "city": "Tampere"
+  },
+  {
+   "key": "lehtonen",
+   "name": "Pekka Lehtonen",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "pekka.lehtonen@example.fi",
+   "phone": "050 331 2290",
+   "address": "Kalevantie 18, 33540 Tampere",
+   "city": "Tampere"
+  },
+  {
+   "key": "koskinen",
+   "name": "Laura Koskinen",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "laura.koskinen@example.fi",
+   "phone": "040 551 7712",
+   "address": "Pyynikintie 7 B 4, 33230 Tampere",
+   "city": "Tampere"
+  },
+  {
+   "key": "ylojarvi",
+   "name": "Ylöjärven Hammaslääkärit Oy",
+   "type": "COMPANY",
+   "businessId": "6923232-8",
+   "email": "toimisto@ylojarvenhammas.example",
+   "phone": "03 347 1200",
+   "address": "Kuruntie 3, 33470 Ylöjärvi",
+   "city": "Ylöjärvi"
+  },
+  {
+   "key": "salo",
+   "name": "Matti Salo",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "matti.salo@example.fi",
+   "phone": "045 112 8890",
+   "address": "Lempääläntie 210, 33680 Tampere",
+   "city": "Tampere"
+  }
+ ],
+ "jobs": [
+  {
+   "key": "kph",
+   "customer": "tahti",
+   "name": "Kylpyhuoneremontti, A 12",
+   "status": "ACTIVE",
+   "description": "Kylpyhuoneen putkityöt: viemärit, käyttövesi ja lattiakaivo urakkana.",
+   "siteAddress": "Insinöörinkatu 41 A 12, 33720 Tampere",
+   "startDay": -12,
+   "endDay": 18,
+   "progress": 55,
+   "budget": 9800,
+   "billingMode": "FIXED_PRICE",
+   "workSharePercent": 60,
+   "visit": {
+    "technician": "mika",
+    "day": 0,
+    "start": "08:00",
+    "end": "12:00",
+    "status": "ON_SITE"
+   },
+   "checklist": [
+    {
+     "label": "Vesi suljettu nousulinjasta",
+     "done": true
+    },
+    {
+     "label": "Vanhat viemärit purettu",
+     "done": true
+    },
+    {
+     "label": "Uusi lattiakaivo asennettu",
+     "done": true
+    },
+    {
+     "label": "Painekoe tehty",
+     "done": false
+    },
+    {
+     "label": "Kuvat dokumentoitu",
+     "done": false
+    }
+   ],
+   "photos": [
+    {
+     "kind": "BEFORE",
+     "caption": "Vanha valurautaviemäri"
+    },
+    {
+     "kind": "DETAIL",
+     "caption": "Uusi lattiakaivo ja kaadot"
+    },
+    {
+     "kind": "AFTER",
+     "caption": "Valmis vesieristetty lattia"
+    }
+   ],
+   "budgetLines": [
+    {
+     "code": "1610",
+     "name": "Putkityöt",
+     "costType": "LABOUR",
+     "amount": 3600,
+     "hours": 60
+    },
+    {
+     "code": "1620",
+     "name": "LVI-tarvikkeet",
+     "costType": "MATERIAL",
+     "amount": 1800
+    }
+   ],
+   "hours": [
+    {
+     "person": "mika",
+     "workType": "AS",
+     "day": -9,
+     "start": "07:30",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Purku ja vanhojen viemärien poisto",
+     "approved": true
+    },
+    {
+     "person": "mika",
+     "workType": "AS",
+     "day": -8,
+     "start": "07:30",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Uusien viemärien asennus",
+     "approved": true
+    },
+    {
+     "person": "aino",
+     "workType": "AS",
+     "day": -7,
+     "start": "08:00",
+     "end": "14:00",
+     "breakMinutes": 30,
+     "description": "Käyttövesiputket",
+     "approved": true
+    },
+    {
+     "person": "mika",
+     "workType": "AS",
+     "day": -1,
+     "start": "07:30",
+     "end": "12:00",
+     "breakMinutes": 30,
+     "description": "Lattiakaivon asennus",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "LV-1002",
+     "quantity": 1
+    },
+    {
+     "sku": "LV-1006",
+     "quantity": 4
+    },
+    {
+     "sku": "LV-1007",
+     "quantity": 3
+    },
+    {
+     "sku": "LV-1010",
+     "quantity": 2
+    }
+   ],
+   "instalments": [
+    {
+     "name": "Purkutyöt valmiit",
+     "amount": 2900,
+     "day": -8,
+     "invoiced": true
+    },
+    {
+     "name": "Putkityöt valmiit",
+     "amount": 4400,
+     "day": 5
+    },
+    {
+     "name": "Painekoe ja luovutus",
+     "amount": 2500,
+     "day": 18
+    }
+   ],
+   "extraWorks": [
+    {
+     "title": "Lisähana pesukoneelle",
+     "description": "Asukkaan pyynnöstä erillinen venttiili pesukoneelle.",
+     "amount": 260,
+     "status": "APPROVED",
+     "decidedBy": "Hanna Mäkelä, isännöitsijä"
+    },
+    {
+     "title": "Nousulinjan sulkuventtiilin vaihto",
+     "description": "Venttiili ei pidä, vaihto suositeltava.",
+     "amount": 340,
+     "status": "PENDING"
+    }
+   ]
+  },
+  {
+   "key": "varaaja",
+   "customer": "lehtonen",
+   "name": "Lämminvesivaraajan vaihto",
+   "status": "COMPLETED",
+   "description": "Vanhan 300 l varaajan vaihto ja käyttöönotto.",
+   "startDay": -24,
+   "endDay": -20,
+   "progress": 100,
+   "budget": 1900,
+   "checklist": [
+    {
+     "label": "Vanha varaaja tyhjennetty",
+     "done": true
+    },
+    {
+     "label": "Uusi varaaja asennettu",
+     "done": true
+    },
+    {
+     "label": "Varoventtiili testattu",
+     "done": true
+    }
+   ],
+   "photos": [
+    {
+     "kind": "BEFORE",
+     "caption": "Vuotava vanha varaaja"
+    },
+    {
+     "kind": "AFTER",
+     "caption": "Uusi varaaja asennettuna"
+    }
+   ],
+   "hours": [
+    {
+     "person": "jari",
+     "workType": "AS",
+     "day": -22,
+     "start": "08:00",
+     "end": "14:30",
+     "breakMinutes": 30,
+     "description": "Varaajan vaihto",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "LV-1005",
+     "quantity": 1
+    },
+    {
+     "sku": "LV-1007",
+     "quantity": 2
+    }
+   ],
+   "invoice": {
+    "status": "PAID",
+    "day": -20
+   }
+  },
+  {
+   "key": "vuoto",
+   "customer": "kahvila",
+   "name": "Vesivuodon korjaus, keittiö",
+   "status": "COMPLETED",
+   "description": "Kiireellinen vuoto astianpesukoneen liitännässä.",
+   "startDay": -40,
+   "endDay": -39,
+   "progress": 100,
+   "budget": 600,
+   "hours": [
+    {
+     "person": "aino",
+     "workType": "PV",
+     "day": -40,
+     "start": "18:00",
+     "end": "21:00",
+     "breakMinutes": 0,
+     "description": "Päivystyskäynti, vuodon tukkiminen",
+     "approved": true
+    },
+    {
+     "person": "aino",
+     "workType": "HU",
+     "day": -39,
+     "start": "08:00",
+     "end": "10:30",
+     "breakMinutes": 0,
+     "description": "Liitännän uusiminen",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "LV-1003",
+     "quantity": 1
+    },
+    {
+     "sku": "LV-1010",
+     "quantity": 1
+    }
+   ],
+   "invoice": {
+    "status": "OVERDUE",
+    "day": -36
+   }
+  },
+  {
+   "key": "lattia",
+   "customer": "koskinen",
+   "name": "Lattialämmityksen asennus, olohuone",
+   "status": "ACTIVE",
+   "description": "Vesikiertoinen lattialämmitys 28 m², kytkentä jakotukkiin.",
+   "startDay": -3,
+   "endDay": 6,
+   "progress": 40,
+   "budget": 3400,
+   "visit": {
+    "technician": "aino",
+    "day": 0,
+    "start": "13:00",
+    "end": "16:00",
+    "status": "SCHEDULED"
+   },
+   "checklist": [
+    {
+     "label": "Eristeet ja verkko",
+     "done": true
+    },
+    {
+     "label": "Putkitus",
+     "done": false
+    },
+    {
+     "label": "Painekoe",
+     "done": false
+    }
+   ],
+   "photos": [
+    {
+     "kind": "DETAIL",
+     "caption": "Putkitus 200 mm jaolla"
+    }
+   ],
+   "hours": [
+    {
+     "person": "aino",
+     "workType": "AS",
+     "day": -2,
+     "start": "08:00",
+     "end": "15:00",
+     "breakMinutes": 30,
+     "description": "Eristys ja putkituksen aloitus",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "LV-1001",
+     "quantity": 2
+    },
+    {
+     "sku": "LV-1009",
+     "quantity": 1
+    }
+   ]
+  },
+  {
+   "key": "huolto",
+   "customer": "pirkka",
+   "name": "Vuosihuolto, lämmönjakohuone",
+   "status": "ACTIVE",
+   "description": "Lämmönjakokeskuksen vuosihuolto ja venttiilien tarkastus.",
+   "startDay": -1,
+   "endDay": 2,
+   "progress": 20,
+   "budget": 900,
+   "visit": {
+    "technician": "jari",
+    "day": 1,
+    "start": "08:00",
+    "end": "11:00",
+    "status": "SCHEDULED"
+   },
+   "checklist": [
+    {
+     "label": "Suodattimet puhdistettu",
+     "done": false
+    },
+    {
+     "label": "Paineet tarkastettu",
+     "done": false
+    },
+    {
+     "label": "Huoltoraportti",
+     "done": false
+    }
+   ]
+  },
+  {
+   "key": "patteri",
+   "customer": "salo",
+   "name": "Patterin vaihto, makuuhuone",
+   "status": "ACTIVE",
+   "description": "Vanhan patterin vaihto ja termostaatti.",
+   "startDay": 0,
+   "endDay": 3,
+   "progress": 0,
+   "budget": 700,
+   "visit": {
+    "technician": "mika",
+    "day": 2,
+    "start": "09:00",
+    "end": "12:00",
+    "status": "SCHEDULED"
+   }
+  },
+  {
+   "key": "hammas",
+   "customer": "ylojarvi",
+   "name": "Hoitohuoneiden vesipisteet",
+   "status": "PLANNING",
+   "description": "Kahden hoitohuoneen uudet vesipisteet ja poistot. Odottaa tarjouksen hyväksyntää.",
+   "startDay": 10,
+   "endDay": 20,
+   "progress": 0,
+   "budget": 4200
+  },
+  {
+   "key": "kuvaus",
+   "customer": "tahti",
+   "name": "Viemärikuvaus, B-porras",
+   "status": "COMPLETED",
+   "description": "Pohjaviemärien kuvaus linjasaneerauksen suunnittelua varten.",
+   "startDay": -15,
+   "endDay": -15,
+   "progress": 100,
+   "budget": 800,
+   "photos": [
+    {
+     "kind": "DETAIL",
+     "caption": "Kuvausraportin kohta 12 m"
+    }
+   ],
+   "hours": [
+    {
+     "person": "jari",
+     "workType": "VK",
+     "day": -15,
+     "start": "08:00",
+     "end": "13:00",
+     "breakMinutes": 30,
+     "description": "Viemärikuvaus ja raportti",
+     "approved": true
+    }
+   ],
+   "invoice": {
+    "status": "SENT",
+    "day": -10
+   }
+  }
+ ],
+ "quotes": [
+  {
+   "customer": "ylojarvi",
+   "title": "Hoitohuoneiden vesipisteet",
+   "workType": "AS",
+   "laborHours": 26,
+   "lines": [
+    {
+     "sku": "LV-1006",
+     "quantity": 6
+    },
+    {
+     "sku": "LV-1007",
+     "quantity": 6
+    },
+    {
+     "sku": "LV-1003",
+     "quantity": 2
+    }
+   ],
+   "marginPercent": 12,
+   "status": "SENT"
+  },
+  {
+   "customer": "koskinen",
+   "title": "Lattialämmitys, olohuone",
+   "workType": "AS",
+   "laborHours": 18,
+   "lines": [
+    {
+     "sku": "LV-1001",
+     "quantity": 2
+    },
+    {
+     "sku": "LV-1009",
+     "quantity": 1
+    }
+   ],
+   "marginPercent": 12,
+   "status": "ACCEPTED"
+  },
+  {
+   "customer": "pirkka",
+   "title": "Linjasaneerauksen kartoitus, 3 taloa",
+   "workType": "SU",
+   "laborHours": 30,
+   "lines": [],
+   "marginPercent": 10,
+   "status": "DRAFT"
+  },
+  {
+   "customer": "salo",
+   "title": "Saunan lattiakaivon uusiminen",
+   "workType": "AS",
+   "laborHours": 6,
+   "lines": [
+    {
+     "sku": "LV-1002",
+     "quantity": 1
+    }
+   ],
+   "marginPercent": 12,
+   "status": "REJECTED"
+  }
+ ],
+ "tasks": [
+  {
+   "job": "kph",
+   "assignee": "mika",
+   "title": "Tilaa painekoepumppu A 12:een",
+   "priority": "HIGH",
+   "status": "IN_PROGRESS",
+   "dueDay": 0
+  },
+  {
+   "job": "vuoto",
+   "assignee": "sanna",
+   "title": "Lähetä Kahvila Kanelille maksumuistutus",
+   "priority": "URGENT",
+   "status": "NOT_STARTED",
+   "dueDay": 0
+  },
+  {
+   "job": "huolto",
+   "assignee": "jari",
+   "title": "Varmista avaimet Pirkan Isännöinnistä",
+   "priority": "NORMAL",
+   "status": "NOT_STARTED",
+   "dueDay": 1
+  },
+  {
+   "job": null,
+   "assignee": "owner",
+   "title": "Hyväksy viikon tunnit",
+   "priority": "NORMAL",
+   "status": "NOT_STARTED",
+   "dueDay": 2
+  },
+  {
+   "job": "kuvaus",
+   "assignee": "jari",
+   "title": "Kuvausraportti isännöitsijälle",
+   "priority": "NORMAL",
+   "status": "COMPLETED",
+   "dueDay": -12
+  }
+ ]
+}

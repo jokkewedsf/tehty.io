@@ -1,5 +1,6 @@
 package com.erp.backend.services;
 
+import com.erp.backend.platform.Impersonation;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -50,6 +51,21 @@ public class AuditService {
         record(actor, actor.getTenant().getId(), action, "User", actor.getId(), details);
     }
 
+    /**
+     * A platform admin's action. {@code tenantId} is the company acted on, so it shows in that company's
+     * own log too; null for platform-wide entries.
+     */
+    @Transactional
+    public void recordPlatform(Long tenantId, String action, String entityType, Object entityId, String details) {
+        record(currentUser(), tenantId, action, entityType, entityId, details);
+    }
+
+    /** A system action in a company, with no logged-in user (provisioning, platform jobs). */
+    @Transactional
+    public void recordSystem(Long tenantId, String action, String entityType, Object entityId, String details) {
+        record(null, tenantId, action, entityType, entityId, details);
+    }
+
     /** A failed login. The company is recorded when the email belongs to a user. */
     @Transactional
     public void recordFailedLogin(String email) {
@@ -64,6 +80,11 @@ public class AuditService {
     }
 
     @Transactional(readOnly = true)
+    public List<AuditEntry> latestPlatform(int limit) {
+        return entries.findByTenantIdIsNullOrderByCreatedAtDescIdDesc(PageRequest.of(0, Math.max(1, Math.min(limit, 500))));
+    }
+
+    @Transactional(readOnly = true)
     public List<AuditEntry> latest(Long tenantId, int limit) {
         return entries.findByTenantIdOrderByCreatedAtDescIdDesc(tenantId, PageRequest.of(0, Math.max(1, Math.min(limit, 500))));
     }
@@ -71,6 +92,8 @@ public class AuditService {
     private void record(User actor, Long tenantId, String action, String entityType, Object entityId, String details) {
         AuditEntry entry = entry(action, entityType, entityId, details);
         entry.setTenantId(tenantId);
+        Impersonation impersonation = Impersonation.current();
+        if (impersonation != null) entry.setImpersonatorUserId(impersonation.adminUserId());
         if (actor != null) {
             entry.setActorUserId(actor.getId());
             entry.setActorEmail(truncate(actor.getEmail(), 200));

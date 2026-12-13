@@ -16,6 +16,7 @@ import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cos
 import { QuoteEditor } from "./quote-editor";
 import { BillingPanel } from "./billing-panel";
 import { WorkTypesPanel } from "./work-types-panel";
+import { AddressPanel } from "./address-panel";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
 
@@ -56,7 +57,7 @@ function Breakdown({ labour, material, marginPercent, vat, total, customerType }
   );
 }
 
-export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: string) => void; userName: string; isAdmin: boolean }) {
+export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (section: string) => void; userName: string; isAdmin: boolean; children?: React.ReactNode }) {
   const dashboard = useData<import("@/lib/types").DashboardSummary>("/dashboard");
   const projects = useData<Project[]>("/projects");
   const tasks = useData<Task[]>("/tasks");
@@ -81,6 +82,7 @@ export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: stri
         </div>
       </div>
       <StateMessage loading={dashboard.loading} error={dashboard.error} onRetry={() => void dashboard.reload()} />
+      {children}
       <div className="jobber-summary">
         <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><CalendarCheck className="card-icon" size={22} /><span>Käynnissä tänään</span><strong>{dashboard.data?.todayJobCount ?? (projects.data ?? []).filter((item) => item.status === "ACTIVE").length}</strong><small>Aktiiviset työmaat</small></button>
         {isAdmin ? (
@@ -595,7 +597,7 @@ export function Invoices({ search }: { search: string }) {
   );
 }
 
-export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (company: Company) => void }) {
+export function Settings({ canEdit, showAddress = false, onSaved }: { canEdit: boolean; showAddress?: boolean; onSaved?: (company: Company) => void }) {
   const company = useData<Company>("/company");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -646,7 +648,7 @@ export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (co
           <div className="kv"><span>Puhelin</span><b>{data.phone ?? "–"}</b></div>
           <div className="kv"><span>Tilinumero</span><b>{data.iban ?? "–"}</b></div>
           <div className="kv"><span>Maksuehto</span><b>{data.paymentTerms}</b></div>
-          <p className="subheading">Vain ylläpitäjä voi muuttaa yrityksen tietoja.</p>
+          <p className="subheading">Vain omistaja voi muuttaa yrityksen tietoja.</p>
         </section>
       )}
       {data && canEdit && (
@@ -670,6 +672,7 @@ export function Settings({ canEdit, onSaved }: { canEdit: boolean; onSaved?: (co
           <div className="modal-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</button></div>
         </form>
       )}
+      {data && showAddress && <AddressPanel />}
       {data && <WorkTypesPanel canEdit={canEdit} />}
     </ModuleFrame>
   );

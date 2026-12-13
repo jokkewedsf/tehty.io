@@ -45,8 +45,11 @@ class AuditLogTest {
             .andReturn().getResponse().getContentAsString());
         List<String> actions = new ArrayList<>();
         rows.forEach(row -> actions.add(row.get("action").asText()));
-        assertThat(actions).containsExactly("auth.login", "auth.login_failed", "account.signup");
-        rows.forEach(row -> assertThat(row.get("actor").asText()).isEqualTo(email));
+        assertThat(actions).containsExactly("auth.login", "auth.login_failed", "account.signup", "tenant.provisioned");
+        rows.forEach(row -> {
+            // Provisioning runs as the system, with no logged-in user; the rest are the owner's.
+            if (!row.get("action").asText().equals("tenant.provisioned")) assertThat(row.get("actor").asText()).isEqualTo(email);
+        });
         assertThat(rows.toString()).doesNotContain("väärä salasana").doesNotContain(PASSWORD);
 
         // The demo company's owner sees only the demo company's entries.

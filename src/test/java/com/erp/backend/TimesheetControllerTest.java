@@ -22,6 +22,10 @@ class TimesheetControllerTest {
 
     @Test
     void shouldCreateTimesheetAndExposeProjectProfitability() throws Exception {
+        // Other tests also log hours on demo job 1, so compare with the hours before this entry.
+        double before = new com.fasterxml.jackson.databind.ObjectMapper().readTree(mockMvc.perform(get("/api/projects/1/profitability")
+                .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123")))
+            .andReturn().getResponse().getContentAsString()).get("actualHours").asDouble();
         mockMvc.perform(post("/api/timesheets")
                 .with(TestAuth.as(mockMvc, "admin@demo.local", "admin123"))
                 .with(csrf())
@@ -35,7 +39,7 @@ class TimesheetControllerTest {
                 )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.projectId").value(1))
-            .andExpect(jsonPath("$.actualHours").value(3.5));
+            .andExpect(jsonPath("$.actualHours").value(before + 3.5));
     }
 
     @Test

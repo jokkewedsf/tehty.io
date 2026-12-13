@@ -1,0 +1,488 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { Plus } from "lucide-react";
+import { request } from "@/lib/api";
+import { formatEuro } from "@/lib/money";
+import { ROLE_LABEL, normalizeRole } from "@/lib/roles";
+import { useData } from "@/lib/use-data";
+import { Editor, Field, Modal, StateMessage } from "./ui";
+
+type Usage = { users: number; activeUsers30d: number; jobs: number; invoicesThisMonth: number; invoicedThisMonth: number; photoBytes: number; lastActivity: string | null };
+type TenantSummary = {
+  id: number; name: string; businessId: string | null; slug: string; url: string | null; status: "ACTIVE" | "SUSPENDED" | "DELETED";
+  plan: string; trialEndsAt: string | null; createdAt: string | null; suspendedReason: string | null; deletedAt: string | null;
+  purgeAfter: string | null; demo: boolean; demoIndustry: string | null; demoExpiresAt: string | null; usage: Usage;
+};
+type Industry = { code: string; name: string };
+type DemoCreated = { tenantId: number; name: string; url: string | null; expiresAt: string; shareLink: string | null };
+type UserRow = { id: number; name: string; email: string; role: string; active: boolean; lastLoginAt: string | null };
+type AuditRow = { at: string; actor: string | null; impersonated: boolean; action: string; details: string | null; tenantId: number | null };
+type TenantDetail = { tenant: TenantSummary; users: UserRow[]; audit: AuditRow[] };
+type Created = { tenantId: number; slug: string; url: string | null; inviteLink: string | null; repeated: boolean };
+type SupportLogin = { token: string; expiresAt: string; url: string; name: string; email: string };
+
+const STATUS: Record<TenantSummary["status"], { label: string; css: string }> = {
+  ACTIVE: { label: "Aktiivinen", css: "allocated" },
+  SUSPENDED: { label: "Jäädytetty", css: "" },
+  DELETED: { label: "Poistettu", css: "deleted" },
+};
+
+const ACTIONS: Record<string, string> = {
+  "platform.feature_set": "Ominaisuus muutettu",
+  "platform.tenant_created": "Asiakas luotu",
+  "platform.tenant_suspended": "Jäädytetty",
+  "platform.tenant_resumed": "Palautettu käyttöön",
+  "platform.tenant_deleted": "Poistettu",
+  "platform.tenant_restored": "Poisto peruttu",
+  "platform.tenant_purged": "Poistettu pysyvästi",
+  "platform.tenant_purged_automatically": "Poistettu pysyvästi (30 päivää)",
+  "platform.impersonation_started": "Tukikirjautuminen",
+  "platform.demo_created": "Demo luotu",
+  "platform.demo_extended": "Demoa jatkettu",
+  "platform.demo_deleted": "Demo poistettu",
+  "platform.demo_expired": "Demo vanheni ja poistettiin",
+  "demo.reset": "Demo palautettu alkutilaan",
+  "demo.opened": "Demo avattu linkistä",
+  "support.request": "Muutos tukitilassa",
+  "tenant.provisioned": "Yritys perustettu",
+  "account.signup": "Rekisteröityminen",
+  "auth.login": "Kirjautuminen",
+  "auth.login_failed": "Epäonnistunut kirjautuminen",
+  "invite.created": "Kutsu luotu",
+  "invite.accepted": "Kutsu hyväksytty",
+  "company.updated": "Yrityksen tiedot muutettu",
+  "company.slug_changed": "Osoite vaihdettu",
+};
+
+const date = (value: string | null) => value ? new Date(value).toLocaleDateString("fi-FI") : "–";
+const time = (value: string | null) => value ? new Date(value).toLocaleString("fi-FI", { dateStyle: "short", timeStyle: "short" }) : "–";
+const megabytes = (bytes: number) => bytes < 100_000 ? "< 0,1 Mt" : `${(bytes / 1_000_000).toLocaleString("fi-FI", { maximumFractionDigits: 1 })} Mt`;
+
+/** Platform administration: every customer company. Platform admins only. */
+export function PlatformView() {
+  const tenants = useData<TenantSummary[]>("/platform/tenants");
+  const [tab, setTab] = useState<"tenants" | "features" | "log">("tenants");
+  const [filter, setFilter] = useState<"ALL" | "DEMO" | TenantSummary["status"]>("ALL");
+  const [creatingDemo, setCreatingDemo] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const rows = (tenants.data ?? [])
+    .filter((tenant) => filter === "ALL" || (filter === "DEMO" ? tenant.demo : !tenant.demo && tenant.status === filter))
+    .filter((tenant) => `${tenant.name} ${tenant.slug} ${tenant.businessId ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const count = (status: TenantSummary["status"]) => (tenants.data ?? []).filter((tenant) => !tenant.demo && tenant.status === status).length;
+  const demoCount = (tenants.data ?? []).filter((tenant) => tenant.demo).length;
+
+  return (
+    <div className="page-content module-page platform-page">
+      <div className="module-heading">
+        <div>
+          <p className="eyebrow">Kenttä-palvelu</p>
+          <h1>Ylläpito</h1>
+          <p className="subheading">Kaikki asiakasyritykset, niiden käyttö ja tila. Jokainen muutos kirjataan tapahtumalokiin.</p>
+        </div>
+        <div className="quick-create">
+          <button className="ghost-button" type="button" onClick={() => setCreatingDemo(true)}><Plus size={16} /> Uusi demo</button>
+          <button className="primary-button" type="button" onClick={() => setCreating(true)}><Plus size={16} /> Uusi asiakas</button>
+        </div>
+      </div>
+      <nav className="invoice-filters" aria-label="Näkymä">
+        <button type="button" className={tab === "tenants" ? "active" : ""} onClick={() => setTab("tenants")}>Asiakkaat</button>
+        <button type="button" className={tab === "features" ? "active" : ""} onClick={() => setTab("features")}>Ominaisuudet</button>
+        <button type="button" className={tab === "log" ? "active" : ""} onClick={() => setTab("log")}>Tapahtumaloki</button>
+      </nav>
+
+      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "log" ? <PlatformLog /> : (
+        <>
+          <div className="platform-toolbar">
+            <div className="invoice-filters" role="group" aria-label="Tila">
+              {(["ALL", "ACTIVE", "SUSPENDED", "DELETED"] as const).map((status) => (
+                <button key={status} type="button" className={filter === status ? "active" : ""} onClick={() => setFilter(status)}>
+                  {status === "ALL" ? `Kaikki · ${(tenants.data ?? []).length}` : `${STATUS[status].label} · ${count(status)}`}
+                </button>
+              ))}
+              <button type="button" className={filter === "DEMO" ? "active" : ""} onClick={() => setFilter("DEMO")}>Demot · {demoCount}</button>
+            </div>
+            <label className="search-box platform-search"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hae nimellä tai osoitteella" aria-label="Hae asiakasta" /></label>
+          </div>
+          <StateMessage loading={tenants.loading && !tenants.data} error={tenants.error} empty={!tenants.loading && rows.length === 0} onRetry={() => void tenants.reload()} />
+          <div className={selectedId ? "invoice-layout" : ""}>
+            {rows.length > 0 && (
+              <section className="panel table-wrap">
+                <table className="platform-table">
+                  <thead><tr><th>Yritys</th><th>Tila</th><th>Paketti</th><th>Käyttäjät</th><th>Työt</th><th>Laskutettu kk</th><th>Viimeksi</th></tr></thead>
+                  <tbody>
+                    {rows.map((tenant) => (
+                      <tr key={tenant.id} className={selectedId === tenant.id ? "selected" : ""} onClick={() => setSelectedId(tenant.id)} tabIndex={0}
+                        onKeyDown={(event) => { if (event.key === "Enter") setSelectedId(tenant.id); }}>
+                        <td><b>{tenant.name}</b><span>{tenant.url ?? tenant.slug}</span></td>
+                        <td>{tenant.demo
+                          ? <span className="purchase-status demo">DEMO</span>
+                          : <span className={`purchase-status ${STATUS[tenant.status].css}`}>{STATUS[tenant.status].label}</span>}</td>
+                        <td>{tenant.demo ? <>Demo<span>{`voimassa ${date(tenant.demoExpiresAt)} asti`}</span></> : tenant.plan === "TRIAL" ? <>Kokeilu<span>{tenant.trialEndsAt ? `päättyy ${date(tenant.trialEndsAt)}` : ""}</span></> : tenant.plan}</td>
+                        <td>{tenant.usage.activeUsers30d} / {tenant.usage.users}<span>aktiivisia / kaikki</span></td>
+                        <td>{tenant.usage.jobs}</td>
+                        <td>{formatEuro(tenant.usage.invoicedThisMonth)}<span>{tenant.usage.invoicesThisMonth} laskua</span></td>
+                        <td>{date(tenant.usage.lastActivity)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+            {selectedId && <TenantPanel key={selectedId} id={selectedId} onChanged={() => void tenants.reload()} onClose={() => setSelectedId(null)} />}
+          </div>
+        </>
+      )}
+      {creatingDemo && <NewDemo onClose={() => setCreatingDemo(false)} onCreated={(id) => { void tenants.reload(); setSelectedId(id); setTab("tenants"); }} />}
+      {creating && <NewCustomer onClose={() => setCreating(false)} onCreated={(id) => { void tenants.reload(); setSelectedId(id); setTab("tenants"); }} />}
+    </div>
+  );
+}
+
+function TenantPanel({ id, onChanged, onClose }: { id: number; onChanged: () => void; onClose: () => void }) {
+  const detail = useData<TenantDetail>(`/platform/tenants/${id}`);
+  const [action, setAction] = useState<"suspend" | "delete" | "purge" | { userId: number; name: string } | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const run = async (work: () => Promise<void>) => {
+    setSaving(true);
+    setError("");
+    try {
+      await work();
+      setAction(null);
+      await detail.reload();
+      onChanged();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Toiminto epäonnistui");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const tenant = detail.data?.tenant;
+  const field = (event: FormEvent<HTMLFormElement>, name: string) => {
+    event.preventDefault();
+    return String(new FormData(event.currentTarget).get(name) || "");
+  };
+  const path = `/platform/tenants/${id}`;
+
+  return (
+    <aside className="panel tenant-panel">
+      <div className="panel-heading">
+        <div><p className="section-kicker">{tenant ? STATUS[tenant.status].label : "Asiakas"}</p><h2>{tenant?.name ?? "…"}</h2></div>
+        <button className="ghost-button small-button" type="button" onClick={onClose}>Sulje</button>
+      </div>
+      <StateMessage loading={detail.loading && !detail.data} error={detail.error} onRetry={() => void detail.reload()} />
+      {tenant && detail.data && (
+        <>
+          {tenant.url && <p><a href={tenant.url} target="_blank" rel="noreferrer">{tenant.url}</a></p>}
+          {tenant.status === "SUSPENDED" && <p className="form-error">Jäädytetty: {tenant.suspendedReason}</p>}
+          {tenant.status === "DELETED" && <p className="form-error">Poistettu {date(tenant.deletedAt)}. Tiedot poistetaan pysyvästi {date(tenant.purgeAfter)}.</p>}
+          <div className="kv"><span>Y-tunnus</span><b>{tenant.businessId ?? "–"}</b></div>
+          <div className="kv"><span>Asiakkaana</span><b>{date(tenant.createdAt)}</b></div>
+          <div className="kv"><span>Paketti</span><b>{tenant.plan === "TRIAL" ? `Kokeilu, päättyy ${date(tenant.trialEndsAt)}` : tenant.plan}</b></div>
+          <div className="kv"><span>Käyttäjät</span><b>{tenant.usage.users}, joista {tenant.usage.activeUsers30d} aktiivisia 30 pv</b></div>
+          <div className="kv"><span>Työt</span><b>{tenant.usage.jobs}</b></div>
+          <div className="kv"><span>Laskutettu tässä kuussa</span><b>{formatEuro(tenant.usage.invoicedThisMonth)}</b></div>
+          <div className="kv"><span>Kuvat ja allekirjoitukset</span><b>{megabytes(tenant.usage.photoBytes)}</b></div>
+
+          {tenant.demo && <DemoActions tenant={tenant} onChanged={() => { void detail.reload(); onChanged(); }} onDeleted={() => { onChanged(); onClose(); }} />}
+          <div className="tenant-actions" hidden={tenant.demo}>
+            {tenant.status === "ACTIVE" && <button className="ghost-button" type="button" onClick={() => { setError(""); setAction("suspend"); }}>Jäädytä</button>}
+            {tenant.status === "SUSPENDED" && <button className="primary-button" type="button" disabled={saving} onClick={() => void run(async () => { await request("POST", `${path}/resume`); })}>Palauta käyttöön</button>}
+            {tenant.status !== "DELETED" && <button className="ghost-button danger" type="button" onClick={() => { setError(""); setAction("delete"); }}>Poista</button>}
+            {tenant.status === "DELETED" && <button className="primary-button" type="button" disabled={saving} onClick={() => void run(async () => { await request("POST", `${path}/restore`); })}>Peru poisto</button>}
+            {tenant.status === "DELETED" && <button className="ghost-button danger" type="button" onClick={() => { setError(""); setAction("purge"); }}>Poista pysyvästi nyt</button>}
+          </div>
+          {error && !action && <p className="form-error">{error}</p>}
+
+          <h3 className="purchase-subhead">Käyttäjät</h3>
+          {detail.data.users.map((user) => (
+            <div className="kv tenant-user" key={user.id}>
+              <span><b>{user.name}</b> · {ROLE_LABEL[normalizeRole(user.role)]}{user.active ? "" : " · ei käytössä"}<small>{user.email} · kirjautui {time(user.lastLoginAt)}</small></span>
+              {tenant.status === "ACTIVE" && user.active && (
+                <button className="ghost-button small-button" type="button" onClick={() => { setError(""); setAction({ userId: user.id, name: user.name }); }}>Kirjaudu käyttäjänä</button>
+              )}
+            </div>
+          ))}
+
+          <h3 className="purchase-subhead">Ominaisuudet</h3>
+          <FeatureSwitches path={`/platform/tenants/${id}/features`} scope="company" />
+          <h3 className="purchase-subhead">Tapahtumat</h3>
+          <AuditList rows={detail.data.audit} />
+        </>
+      )}
+
+      {tenant && action === "suspend" && (
+        <Editor title="Jäädytä asiakas" kicker={tenant.name} submitLabel="Jäädytä" saving={saving} error={error} onClose={() => setAction(null)}
+          onSubmit={(event) => { const reason = field(event, "reason"); void run(async () => { await request("POST", `${path}/suspend`, { reason }); }); }}>
+          <p className="subheading">Käyttäjät eivät pääse kirjautumaan, eivätkä asiakaslinkit toimi, ennen kuin palautat yrityksen käyttöön. Tiedot säilyvät.</p>
+          <Field label="Syy (näkyy yrityksen tapahtumalokissa)"><input name="reason" required placeholder="esim. laskut maksamatta" /></Field>
+        </Editor>
+      )}
+      {tenant && (action === "delete" || action === "purge") && (
+        <Editor title={action === "delete" ? "Poista asiakas" : "Poista tiedot pysyvästi"} kicker={tenant.name}
+          submitLabel={action === "delete" ? "Poista" : "Poista pysyvästi"} saving={saving} error={error} onClose={() => setAction(null)}
+          onSubmit={(event) => { const confirmName = field(event, "confirmName"); void run(async () => { await request("POST", `${path}/${action}`, { confirmName }); }); }}>
+          <p className="subheading">{action === "delete"
+            ? "Yritys katoaa heti: kukaan ei pääse kirjautumaan eikä osoite toimi. Poiston voi perua 30 päivän ajan, sen jälkeen tiedot poistetaan pysyvästi."
+            : "Kaikki yrityksen tiedot poistetaan heti, eikä niitä voi palauttaa."}</p>
+          <Field label={`Vahvista kirjoittamalla yrityksen nimi: ${tenant.name}`}><input name="confirmName" required autoComplete="off" /></Field>
+        </Editor>
+      )}
+      {tenant && typeof action === "object" && action !== null && (
+        <Editor title={`Kirjaudu käyttäjänä ${action.name}`} kicker={tenant.name} submitLabel="Avaa tukitila" saving={saving} error={error} onClose={() => setAction(null)}
+          onSubmit={(event) => {
+            const reason = field(event, "reason");
+            void run(async () => {
+              const login = await request<SupportLogin>("POST", `${path}/impersonate`, { userId: action.userId, reason });
+              window.open(`${login.url}/#tuki=${encodeURIComponent(login.token)}&exp=${encodeURIComponent(login.expiresAt)}`, "_blank", "noopener");
+            });
+          }}>
+          <p className="subheading">Tukitila aukeaa uuteen välilehteen 30 minuutiksi. Toimit käyttäjän oikeuksin, ja kaikki toimet kirjataan sekä yrityksen että palvelun tapahtumalokiin nimelläsi.</p>
+          <Field label="Syy (näkyy yrityksen tapahtumalokissa)"><input name="reason" required placeholder="esim. asiakas pyysi apua laskun kanssa" /></Field>
+        </Editor>
+      )}
+    </aside>
+  );
+}
+
+function AuditList({ rows }: { rows: AuditRow[] }) {
+  if (rows.length === 0) return <p className="subheading">Ei tapahtumia.</p>;
+  return (
+    <div className="audit-list">
+      {rows.map((row, index) => (
+        <div className="audit-row" key={index}>
+          <span className="audit-time">{time(row.at)}</span>
+          <span><b>{ACTIONS[row.action] ?? row.action}</b>{row.impersonated && <em className="audit-support">tukitila</em>}{row.details ? ` · ${row.details}` : ""}<small>{row.actor ?? "järjestelmä"}</small></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PlatformLog() {
+  const log = useData<AuditRow[]>("/platform/audit");
+  return (
+    <section className="panel">
+      <StateMessage loading={log.loading && !log.data} error={log.error} empty={!log.loading && (log.data ?? []).length === 0} onRetry={() => void log.reload()} />
+      <AuditList rows={log.data ?? []} />
+    </section>
+  );
+}
+
+function NewCustomer({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const [key] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState<Created | null>(null);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) || "").trim();
+    setSaving(true);
+    setError("");
+    void request<Created>("POST", "/platform/tenants", {
+      companyName: value("companyName"), businessId: value("businessId"), slug: value("slug") || null,
+      ownerFirstName: value("firstName"), ownerLastName: value("lastName"), ownerEmail: value("email"),
+    }, { "Idempotency-Key": key })
+      .then((result) => { setCreated(result); onCreated(result.tenantId); })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : "Luonti epäonnistui"))
+      .finally(() => setSaving(false));
+  };
+  if (created) {
+    return (
+      <Modal title="Asiakas luotu" kicker="Uusi asiakas" onClose={onClose}>
+        <p>Yrityksen osoite: <b>{created.url ?? created.slug}</b></p>
+        <p className="subheading">Omistaja saa sähköpostiin kutsun valita salasana. Jos sähköposti ei ole vielä käytössä, lähetä tämä linkki hänelle itse (voimassa 7 päivää, näytetään vain nyt):</p>
+        {created.inviteLink && <input className="invite-link" readOnly value={created.inviteLink} onFocus={(event) => event.currentTarget.select()} />}
+        <div className="modal-actions">
+          {created.inviteLink && <button className="ghost-button" type="button" onClick={() => void navigator.clipboard?.writeText(created.inviteLink ?? "")}>Kopioi linkki</button>}
+          <button className="primary-button" type="button" onClick={onClose}>Valmis</button>
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <Editor title="Uusi asiakas" kicker="Ylläpito" submitLabel="Luo asiakas" saving={saving} error={error} onClose={onClose} onSubmit={submit}>
+      <Field label="Yrityksen nimi"><input name="companyName" required /></Field>
+      <Field label="Y-tunnus"><input name="businessId" required placeholder="1234567-8" pattern="\d{7}-\d" /></Field>
+      <Field label="Osoite (valinnainen, muuten nimestä)"><input name="slug" placeholder="esim. putki-lampo" pattern="[a-z0-9-]{3,40}" /></Field>
+      <Field label="Omistajan etunimi"><input name="firstName" required /></Field>
+      <Field label="Omistajan sukunimi"><input name="lastName" required /></Field>
+      <Field label="Omistajan sähköposti"><input name="email" type="email" required /></Field>
+    </Editor>
+  );
+}
+
+function DemoActions({ tenant, onChanged, onDeleted }: { tenant: TenantSummary; onChanged: () => void; onDeleted: () => void }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const run = async (work: () => Promise<string | void>) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const done = await work();
+      if (done) setNotice(done);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Toiminto epäonnistui");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const path = `/platform/demos/${tenant.id}`;
+  return (
+    <div className="demo-admin">
+      <p className="subheading">Demo · voimassa {date(tenant.demoExpiresAt)} asti, poistetaan sen jälkeen automaattisesti.</p>
+      <div className="tenant-actions">
+        <button className="primary-button" type="button" disabled={saving} onClick={() => void run(async () => {
+          const result = await request<{ shareLink: string }>("POST", `${path}/share-link`);
+          setLink(result.shareLink);
+          return "Uusi linkki luotu. Vanha linkki ei enää toimi.";
+        })}>Uusi jakolinkki</button>
+        <button className="ghost-button" type="button" disabled={saving} onClick={() => void run(async () => {
+          if (!window.confirm("Palautetaanko demo alkutilaan? Kaikki muutokset poistuvat.")) return;
+          await request("POST", `${path}/reset`);
+          onChanged();
+          return "Demo palautettu alkutilaan.";
+        })}>Palauta alkutilaan</button>
+        <button className="ghost-button" type="button" disabled={saving} onClick={() => void run(async () => {
+          await request("POST", `${path}/extend`, { days: 14 });
+          onChanged();
+          return "Demoa jatkettiin 14 päivää.";
+        })}>Jatka 14 päivää</button>
+        <button className="ghost-button danger" type="button" disabled={saving} onClick={() => void run(async () => {
+          if (!window.confirm(`Poistetaanko ${tenant.name} pysyvästi?`)) return;
+          await request("DELETE", path);
+          onDeleted();
+        })}>Poista demo</button>
+      </div>
+      {link && <ShareLink link={link} />}
+      {notice && <p className="form-success">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
+    </div>
+  );
+}
+
+function ShareLink({ link }: { link: string }) {
+  return (
+    <div className="share-link">
+      <input className="invite-link" readOnly value={link} onFocus={(event) => event.currentTarget.select()} aria-label="Jakolinkki" />
+      <div className="modal-actions">
+        <button className="ghost-button" type="button" onClick={() => void navigator.clipboard?.writeText(link)}>Kopioi linkki</button>
+        <a className="ghost-button" href={link} target="_blank" rel="noreferrer">Avaa omistajana</a>
+        <a className="ghost-button" href={`${link}&rooli=asentaja`} target="_blank" rel="noreferrer">Avaa asentajana</a>
+      </div>
+      <p className="subheading">Linkki näytetään vain nyt. Se kirjaa avaajan demoon ilman salasanaa ja lakkaa toimimasta, kun demo vanhenee tai teet uuden linkin.</p>
+    </div>
+  );
+}
+
+const LOGO_LIMIT = 300_000;
+
+function NewDemo({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const industries = useData<Industry[]>("/platform/demos/industries");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [logo, setLogo] = useState<string | null>(null);
+  const [created, setCreated] = useState<DemoCreated | null>(null);
+  const lines = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) || "").trim();
+    setSaving(true);
+    setError("");
+    void request<DemoCreated>("POST", "/platform/demos", {
+      industry: value("industry"), days: Number(value("days") || 14),
+      companyName: value("companyName") || null, businessId: value("businessId") || null, city: value("city") || null,
+      services: lines(value("services")), sampleCustomers: lines(value("customers")), priceLevel: value("priceLevel"),
+      logoDataUrl: logo,
+    })
+      .then((result) => { setCreated(result); onCreated(result.tenantId); })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : "Demon luonti epäonnistui"))
+      .finally(() => setSaving(false));
+  };
+  if (created) {
+    return (
+      <Modal title="Demo valmis" kicker={created.name} onClose={onClose}>
+        <p>Demo on voimassa {date(created.expiresAt)} asti. Lähetä linkki asiakkaalle tai avaa se itse esitystä varten.</p>
+        {created.shareLink && <ShareLink link={created.shareLink} />}
+        <div className="modal-actions"><button className="primary-button" type="button" onClick={onClose}>Valmis</button></div>
+      </Modal>
+    );
+  }
+  return (
+    <Editor title="Uusi demo" kicker="Myynti" submitLabel={saving ? "Luodaan demoa…" : "Luo demo"} saving={saving} error={error} onClose={onClose} onSubmit={submit}>
+      <p className="subheading">Demo rakennetaan toimialan esimerkkiaineistosta. Täytä yrityksen tiedot, niin demo näyttää asiakkaan omalta – kaikki kentät ovat valinnaisia.</p>
+      <Field label="Toimiala">
+        <select name="industry" required defaultValue="LVI">
+          {(industries.data ?? []).map((industry) => <option key={industry.code} value={industry.code}>{industry.name}</option>)}
+        </select>
+      </Field>
+      <Field label="Yrityksen nimi"><input name="companyName" placeholder="esim. Putki Pro Oy" /></Field>
+      <Field label="Y-tunnus"><input name="businessId" placeholder="1234567-8" pattern="\d{7}-\d" /></Field>
+      <Field label="Paikkakunta"><input name="city" placeholder="esim. Lahti" /></Field>
+      <Field label="Palvelut (yksi per rivi, tulevat työlajeiksi)"><textarea name="services" rows={3} placeholder={"Putkiremontit\nLämpöpumput"} /></Field>
+      <Field label="Esimerkkiasiakkaat (yksi per rivi)"><textarea name="customers" rows={3} placeholder={"As Oy Esimerkki\nMatti Meikäläinen"} /></Field>
+      <Field label="Hintataso">
+        <select name="priceLevel" defaultValue="NORMAL"><option value="LOW">Edullinen (−10 %)</option><option value="NORMAL">Tavallinen</option><option value="HIGH">Korkea (+15 %)</option></select>
+      </Field>
+      <Field label="Logo (PNG, JPG tai SVG, enintään 300 kt)">
+        <input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          setError("");
+          if (!file) { setLogo(null); return; }
+          if (file.size > LOGO_LIMIT * 0.74) { setError("Logo on liian suuri (enintään noin 220 kt)"); setLogo(null); return; }
+          const reader = new FileReader();
+          reader.onload = () => setLogo(String(reader.result));
+          reader.readAsDataURL(file);
+        }} />
+      </Field>
+      <Field label="Voimassa, päivää"><input name="days" type="number" min={1} max={90} defaultValue={14} /></Field>
+    </Editor>
+  );
+}
+
+type FeatureRow = { key: string; description: string; defaultValue: boolean; platformValue: boolean | null; companyValue: boolean | null; effective: boolean };
+
+/**
+ * Feature switches. On the platform tab a switch is set for every company; in a company's panel it
+ * overrides the platform value for that company only. "Oletus" removes the setting.
+ */
+function FeatureSwitches({ path, scope }: { path: string; scope: "platform" | "company" }) {
+  const rows = useData<FeatureRow[]>(path);
+  const [error, setError] = useState("");
+  async function set(key: string, value: string) {
+    setError("");
+    try {
+      await request("PUT", `${path}/${key}`, { enabled: value === "" ? null : value === "on" });
+      await rows.reload();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Tallennus epäonnistui");
+    }
+  }
+  return (
+    <div className="feature-switches">
+      <StateMessage loading={rows.loading && !rows.data} error={rows.error || error} onRetry={() => void rows.reload()} />
+      {(rows.data ?? []).map((row) => {
+        const own = scope === "platform" ? row.platformValue : row.companyValue;
+        const inherited = scope === "platform" ? row.defaultValue : (row.platformValue ?? row.defaultValue);
+        return (
+          <label className="feature-row" key={row.key}>
+            <span><b>{row.description}</b><small>{row.key} · nyt {row.effective ? "päällä" : "pois"}</small></span>
+            <select value={own === null ? "" : own ? "on" : "off"} onChange={(event) => void set(row.key, event.target.value)}>
+              <option value="">{scope === "platform" ? "Oletus" : "Kuten muilla"} ({inherited ? "päällä" : "pois"})</option>
+              <option value="on">Päällä</option>
+              <option value="off">Pois</option>
+            </select>
+          </label>
+        );
+      })}
+    </div>
+  );
+}

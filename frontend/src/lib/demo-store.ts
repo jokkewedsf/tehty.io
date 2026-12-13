@@ -414,6 +414,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     };
   }
 
+  // Browser demo: the switches at their defaults; no first-steps list, the data is already there.
+  if (method === "GET" && path === "/features") return { MOBILE_APPS_COMING_SOON: true, ONBOARDING_CHECKLIST: false };
   if (method === "GET" && path === "/company") {
     return companyOf(db);
   }

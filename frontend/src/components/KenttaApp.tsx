@@ -2,35 +2,37 @@
 
 import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "@/lib/roles";
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
-import { currentSession, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
+import { Bell, ClipboardList, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Search, Settings, Shield, Sun, Users, X } from "lucide-react";
+import { type AddressOwner, currentSession, fetchAddressOwner, resetDemoCompany, startSupportLoginFromUrl, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
+import { PlatformView } from "./platform-view";
+import { GuidedTour } from "./guided-tour";
+import { I18nProvider, LanguagePicker, useI18n } from "@/lib/i18n";
+import { groupOf, visibleGroups, type GroupId, type Section } from "@/lib/navigation";
+import { OfflineStatus, useServiceWorker } from "./offline-status";
+import { useData } from "@/lib/use-data";
+import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
+import { HomeExtras } from "./getting-started";
 import { ReportsView } from "./reports-view";
 
-const NAV = [
-  { id: "Koti", icon: LayoutDashboard },
-  { id: "Asiakkaat", icon: Users },
-  { id: "Tarjoukset", icon: FileText },
-  { id: "Työt", icon: FolderKanban },
-  { id: "Aikataulu", icon: CalendarDays },
-  { id: "Oma päivä", icon: ClipboardList },
-  { id: "Tehtävät", icon: CheckCircle2 },
-  { id: "Tunnit", icon: Clock3 },
-  { id: "Materiaalit", icon: Package },
-  { id: "Laskut", icon: FileText },
-  { id: "Raportit", icon: LayoutDashboard },
-  { id: "Asetukset", icon: Settings },
-];
+const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
+  home: LayoutDashboard, day: ClipboardList, work: FolderKanban, customers: Users, money: FileText, settings: Settings, platform: Shield,
+};
 
-/** Sections that show the company's sales and finances. */
-const ADMIN_ONLY = ["Tarjoukset", "Laskut", "Raportit"];
+/** Pages that show the company's sales and finances: owner, office and read-only users. */
+const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit"];
 
 export function KenttaApp() {
+  return <I18nProvider><App /></I18nProvider>;
+}
+
+function App() {
+  const { t } = useI18n();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [section, setSection] = useState("Koti");
@@ -39,14 +41,30 @@ export function KenttaApp() {
   const [open, setOpen] = useState(false);
   const [demoVersion, setDemoVersion] = useState(0);
   const [focusJob, setFocusJob] = useState<number | null>(null);
+  const [touring, setTouring] = useState(false);
+  useServiceWorker();
+  const [resetting, setResetting] = useState(false);
+  const company_ = useData<Company>(session?.mode === "api" ? "/company" : null);
+  // A demo opens with the guided tour the first time.
+  useEffect(() => {
+    if (!session?.demo) return;
+    const key = `kentta-tour-${session.tenantId}`;
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, "shown");
+      setTouring(true);
+    }
+  }, [session?.demo, session?.tenantId]);
 
   useEffect(() => {
-    setSession(currentSession());
-    setReady(true);
+    // A support login opened from the platform panel replaces any session in this tab.
+    void startSupportLoginFromUrl()
+      .then((support) => setSession(support ?? currentSession()))
+      .catch(() => setSession(currentSession()))
+      .finally(() => setReady(true));
   }, []);
 
   if (!ready) {
-    return <main className="app-shell"><div className="login-screen"><div className="login-card"><h1>Kenttä</h1><p>Ladataan…</p></div></div></main>;
+    return <main className="app-shell"><div className="login-screen"><div className="login-card"><h1>Kenttä</h1><p>{t("shell.loading")}</p></div></div></main>;
   }
   if (!session) return <Login onSuccess={setSession} />;
 
@@ -55,12 +73,20 @@ export function KenttaApp() {
   // Office data (quotes, invoices, purchases, reports) is for owner, office and read-only users.
   const isAdmin = seesOfficeData(session.role);
   const readOnly = isReadOnly(session.role);
-  // Field workers get their work tools; sales and finances are for admins.
-  // Purchase invoices go right after sales invoices in the menu.
-  const withPurchases = isAdmin
-    ? NAV.flatMap((item) => item.id === "Laskut" ? [item, { id: "Ostolaskut", icon: ReceiptText }] : [item])
-    : NAV.filter((item) => !ADMIN_ONLY.includes(item.id));
-  const nav = canManageUsers ? [...withPurchases, { id: "Käyttäjät", icon: UserCog }] : withPurchases;
+  // Field workers get their work tools; sales and finances are for the office.
+  const allowed = (page: Section) => {
+    if (OFFICE_ONLY.includes(page)) return isAdmin;
+    if (page === "Käyttäjät") return canManageUsers;
+    if (page === "Ylläpito") return Boolean(session.platformAdmin);
+    return true;
+  };
+  const groups = visibleGroups(allowed);
+  const currentGroup = groupOf(groups, section as Section);
+  const openGroup = (id: GroupId) => {
+    const group = groups.find((candidate) => candidate.id === id);
+    if (group) setSection(group.sections[0]);
+    setOpen(false);
+  };
 
   const refreshDemo = () => {
     resetDemoData();
@@ -70,48 +96,94 @@ export function KenttaApp() {
 
   return (
     <div className={dark ? "app-frame dark-mode" : "app-frame"}>
+      <a className="skip-link" href="#sisalto">{t("shell.skip")}</a>
       {session.mode === "demo" && (
         <div className="demo-banner">
-          <span>Demo-tila: tiedot tallentuvat vain selaimeesi</span>
-          <button type="button" onClick={refreshDemo}>Palauta demotiedot</button>
+          <span>{t("shell.browserDemo")}</span>
+          <button type="button" onClick={refreshDemo}>{t("shell.browserDemoReset")}</button>
+        </div>
+      )}
+      {session.url && typeof window !== "undefined" && window.location.origin !== session.url && (
+        <div className="readonly-banner" role="status">{t("shell.ownAddress")} <a href={session.url}>{session.url}</a>. {t("shell.ownAddressUse")}</div>
+      )}
+      {session.mode === "api" && <OfflineStatus userId={session.userId} onSent={() => setDemoVersion((value) => value + 1)} />}
+      {session.demo && (
+        <div className="demo-company-banner" role="status">
+          <span><b>DEMO</b> {t("shell.demo")}{session.demoExpiresAt ? ` ${t("shell.demoValid", { date: new Date(session.demoExpiresAt).toLocaleDateString("fi-FI") })}` : ""}</span>
+          <span className="demo-actions">
+            <button type="button" onClick={() => setTouring(true)}>{t("shell.demoTour")}</button>
+            <button type="button" disabled={resetting} onClick={() => {
+              if (!window.confirm(t("shell.demoResetConfirm"))) return;
+              setResetting(true);
+              void resetDemoCompany().then((next) => { setSession(next); setSection("Koti"); setDemoVersion((value) => value + 1); })
+                .catch((reason: unknown) => window.alert(reason instanceof Error ? reason.message : "Palautus epäonnistui"))
+                .finally(() => setResetting(false));
+            }}>{resetting ? t("shell.demoResetting") : t("shell.demoReset")}</button>
+          </span>
+        </div>
+      )}
+      {touring && <GuidedTour onNavigate={setSection} onClose={() => setTouring(false)} />}
+      {session.impersonatedBy && (
+        <div className="support-banner" role="alert">
+          <span>{t("shell.support", { name: session.name, email: session.email, admin: session.impersonatedBy })}</span>
+          <button type="button" onClick={() => { logout(); setSession(null); window.close(); }}>{t("shell.supportEnd")}</button>
         </div>
       )}
       {readOnly && (
-        <div className="readonly-banner" role="status">Sinulla on lukuoikeus: voit katsoa tietoja, mutta et muuttaa niitä.</div>
+        <div className="readonly-banner" role="status">{t("shell.readOnly")}</div>
       )}
       <main className="app-shell">
         <aside className={open ? "sidebar sidebar-open" : "sidebar"}>
           <div className="brand-row">
-            <Logo />
+            {/* eslint-disable-next-line @next/next/no-img-element -- the logo is a data URL; nothing to optimise */}
+            {company_.data?.logoDataUrl ? <img className="logo company-logo" src={company_.data.logoDataUrl} alt="" /> : <Logo />}
             <div><strong>Kenttä</strong><span>{company}</span></div>
-            <button className="icon-button mobile-close" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko"><X size={18} /></button>
+            <button className="icon-button mobile-close" type="button" onClick={() => setOpen(false)} aria-label={t("shell.closeMenu")}><X size={18} /></button>
           </div>
-          <div className="workspace-switcher"><div className="workspace-avatar">{company.charAt(0).toUpperCase()}</div><div><small>Yritys</small><b>{company}</b></div></div>
-          <nav className="nav-list" aria-label="Päävalikko">
-            {nav.map(({ id, icon: Icon }) => (
-              <button className={section === id ? "nav-item active" : "nav-item"} type="button" key={id} onClick={() => { setSection(id); setOpen(false); }}>
-                <Icon size={18} strokeWidth={1.75} /><span>{id}</span>
-              </button>
-            ))}
+          <div className="workspace-switcher"><div className="workspace-avatar">{company.charAt(0).toUpperCase()}</div><div><small>{t("shell.company")}</small><b>{company}</b></div></div>
+          <nav className="nav-list" aria-label={t("nav.main")}>
+            {groups.map((group) => {
+              const Icon = GROUP_ICONS[group.id];
+              const active = currentGroup?.id === group.id;
+              return (
+                <button className={active ? "nav-item active" : "nav-item"} type="button" key={group.id} aria-current={active ? "page" : undefined} onClick={() => openGroup(group.id)}>
+                  <Icon size={18} strokeWidth={1.75} aria-hidden="true" /><span>{t(group.label)}</span>
+                </button>
+              );
+            })}
           </nav>
           <div className="sidebar-footer">
+            <LanguagePicker />
             <div className="user-row"><div className="user-avatar">{initials(session.name)}</div><div><b>{session.name}</b><span>{ROLE_LABEL[normalizeRole(session.role)]}</span></div></div>
           </div>
         </aside>
         {open && <button className="sidebar-scrim" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko" />}
         <section className="content-shell">
           <header className="topbar">
-            <button className="icon-button mobile-menu" type="button" onClick={() => setOpen(true)} aria-label="Avaa valikko"><Menu size={20} /></button>
-            <div className="breadcrumbs"><span>{company}</span><b>/</b><strong>{section}</strong></div>
+            <button className="icon-button mobile-menu" type="button" onClick={() => setOpen(true)} aria-label={t("shell.openMenu")}><Menu size={20} /></button>
+            <div className="breadcrumbs"><span>{company}</span><b>/</b><strong>{t(`section.${section}` as never)}</strong></div>
             <div className="topbar-actions">
-              <label className="search-box"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hae" aria-label="Hae" /></label>
-              <button className="icon-button" type="button" aria-label="Ilmoitukset"><Bell size={18} /></button>
-              <button className="theme-button" type="button" onClick={() => setDark((value) => !value)} aria-label="Vaihda teema">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-              <button className="ghost-button" type="button" onClick={() => { logout(); setSession(null); }}>Kirjaudu ulos</button>
+              <label className="search-box"><Search size={16} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("shell.search")} aria-label={t("shell.search")} /></label>
+              <button className="icon-button" type="button" aria-label={t("shell.notifications")}><Bell size={18} /></button>
+              <button className="theme-button" type="button" onClick={() => setDark((value) => !value)} aria-label={t("shell.theme")}>{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
+              <button className="ghost-button" type="button" onClick={() => { logout(); setSession(null); }}>{t("shell.logout")}</button>
             </div>
           </header>
-          <div key={`${session.mode}-${demoVersion}`}>
-            {section === "Koti" && <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin} />}
+          {currentGroup && currentGroup.sections.length > 1 && (
+            <nav className="subnav" aria-label={t("nav.sections")}>
+              {currentGroup.sections.map((page) => (
+                <button key={page} type="button" className={section === page ? "active" : ""} aria-current={section === page ? "page" : undefined}
+                  onClick={() => setSection(page)}>{t(`section.${page}` as never)}</button>
+              ))}
+            </nav>
+          )}
+          <div key={`${session.mode}-${demoVersion}`} id="sisalto" tabIndex={-1}>
+            {section === "Koti" && (
+              <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin}>
+                <HomeExtras userId={session.userId} role={session.role} demo={session.mode === "demo" || Boolean(session.demo)}
+                  onOpen={(page) => setSection(page as Section)} />
+              </Overview>
+            )}
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} />}
@@ -123,17 +195,23 @@ export function KenttaApp() {
             {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
-            {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
+            {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
+            {section === "Ylläpito" && session.platformAdmin && <PlatformView />}
           </div>
         </section>
       </main>
-      <nav className="tabbar" aria-label="Pikavalikko">
-        {[{ id: "Koti", icon: LayoutDashboard }, { id: "Oma päivä", icon: ClipboardList }, { id: "Työt", icon: FolderKanban }, isAdmin ? { id: "Laskut", icon: FileText } : { id: "Tunnit", icon: Clock3 }, { id: "Lisää", icon: Menu }].map(({ id, icon: Icon }) => (
-          <button className={section === id ? "active" : ""} type="button" key={id} onClick={() => id === "Lisää" ? setOpen(true) : setSection(id)}>
-            <Icon size={18} strokeWidth={1.75} />{id}
-          </button>
-        ))}
+      <nav className="tabbar" aria-label={t("nav.quick")}>
+        {groups.filter((group) => ["home", "day", "work", "money"].includes(group.id)).map((group) => {
+          const Icon = GROUP_ICONS[group.id];
+          const active = currentGroup?.id === group.id;
+          return (
+            <button className={active ? "active" : ""} type="button" key={group.id} aria-current={active ? "page" : undefined} onClick={() => openGroup(group.id)}>
+              <Icon size={18} strokeWidth={1.75} aria-hidden="true" />{t(group.label)}
+            </button>
+          );
+        })}
+        <button type="button" onClick={() => setOpen(true)}><Menu size={18} strokeWidth={1.75} aria-hidden="true" />{t("nav.more")}</button>
       </nav>
     </div>
   );
@@ -150,12 +228,19 @@ function Logo() {
 }
 
 function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<"login" | "signup">("login");
   // Demo credentials are shown only when there is no server (the portfolio demo).
   const [demo, setDemo] = useState<boolean | null>(null);
+  // At a company's own address the login page carries its name and offers no sign-up.
+  const [owner, setOwner] = useState<AddressOwner>({ kind: "ROOT" });
   useEffect(() => {
     void isDemoMode().then(setDemo);
+    void fetchAddressOwner().then(setOwner);
   }, []);
+  // One key per sign-up form: sending it again returns the company already created.
+  const [signUpKey] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -176,7 +261,7 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
           lastName: value("lastName"),
           email: value("email"),
           password: value("password"),
-        }));
+        }, signUpKey));
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Kirjautuminen epäonnistui");
@@ -190,22 +275,24 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
       <div className="login-screen">
         <div className="login-card">
           <Logo />
-          <h1>Kenttä</h1>
-          {mode === "login" ? (
+          <h1>{owner.kind === "TENANT" ? owner.name : "Kenttä"}</h1>
+          {owner.kind === "UNKNOWN" ? (
+            <p className="form-error">{t("login.unknownAddress")}</p>
+          ) : mode === "login" ? (
             <>
-              <p>Työmaat, tunnit, kustannukset ja laskut yhdessä.</p>
+              <p>{owner.kind === "TENANT" ? t("login.companyTagline") : t("login.tagline")}</p>
               <form className="login-form" key={String(demo)} onSubmit={(event) => void submit(event)}>
-                <label>Sähköposti<input name="email" type="email" autoComplete="username" defaultValue={demo ? "admin@demo.local" : ""} required /></label>
-                <label>Salasana<input name="password" type="password" autoComplete="current-password" defaultValue={demo ? "admin123" : ""} required /></label>
+                <label>{t("login.email")}<input name="email" type="email" autoComplete="username" defaultValue={demo ? "admin@demo.local" : ""} required /></label>
+                <label>{t("login.password")}<input name="password" type="password" autoComplete="current-password" defaultValue={demo ? "admin123" : ""} required /></label>
                 {error && <p className="form-error">{error}</p>}
-                <button className="primary-button" type="submit" disabled={loading}>{loading ? "Kirjaudutaan…" : "Kirjaudu sisään"}</button>
+                <button className="primary-button" type="submit" disabled={loading}>{loading ? t("login.submitting") : t("login.submit")}</button>
               </form>
               {demo && <small className="demo-note">Demo: admin@demo.local / admin123. Tiedot tallentuvat vain selaimeesi.</small>}
-              {demo === false && <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>}
+              {demo === false && owner.kind === "ROOT" && <p className="login-switch">{t("login.newCustomer")} <button type="button" className="link-button" onClick={() => switchTo("signup")}>{t("login.createAccount")}</button></p>}
             </>
           ) : (
             <>
-              <p>Luo yrityksellesi tili. Sinusta tulee tilin ylläpitäjä.</p>
+              <p>Luo yrityksellesi tili. Sinusta tulee tilin omistaja, ja yritys saa oman osoitteen.</p>
               <form className="login-form" onSubmit={(event) => void submit(event)}>
                 <label>Yrityksen nimi<input name="companyName" autoComplete="organization" required /></label>
                 <label>Y-tunnus<input name="businessId" placeholder="1234567-8" pattern="\d{7}-\d" required /></label>
@@ -220,6 +307,7 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
               <p className="login-switch">Onko sinulla jo tili? <button type="button" className="link-button" onClick={() => switchTo("login")}>Kirjaudu sisään</button></p>
             </>
           )}
+          <LanguagePicker className="language-picker login-language" />
         </div>
       </div>
     </main>
