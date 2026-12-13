@@ -1,0 +1,792 @@
+{
+ "schema": "tenant-seed.v1",
+ "company": {
+  "name": "Rakennus Laine Oy",
+  "businessId": "3882338-7",
+  "streetAddress": "Vapaudenkatu 48",
+  "postalCode": "40100",
+  "city": "Jyväskylä",
+  "email": "toimisto@rakennuslaine.example",
+  "phone": "014 330 2200",
+  "industry": "RAKENNUS",
+  "paymentTermDays": 14
+ },
+ "workTypes": [
+  {
+   "code": "KI",
+   "name": "Kirvesmiestyö",
+   "hourlyRate": 56,
+   "costRate": 35
+  },
+  {
+   "code": "LA",
+   "name": "Laatoitus",
+   "hourlyRate": 59,
+   "costRate": 37
+  },
+  {
+   "code": "MA",
+   "name": "Maalaus",
+   "hourlyRate": 50,
+   "costRate": 31
+  },
+  {
+   "code": "PU",
+   "name": "Purkutyö",
+   "hourlyRate": 48,
+   "costRate": 29
+  },
+  {
+   "code": "TJ",
+   "name": "Työnjohto",
+   "hourlyRate": 69,
+   "costRate": 43
+  }
+ ],
+ "materials": [
+  {
+   "sku": "RK-3001",
+   "name": "Vedeneristyssively 15 l",
+   "category": "Vedeneristys",
+   "supplier": "Rautakauppa",
+   "purchasePrice": 89,
+   "salesPrice": 149,
+   "stock": 20
+  },
+  {
+   "sku": "RK-3002",
+   "name": "Laattalaasti 25 kg",
+   "category": "Laatoitus",
+   "supplier": "Rautakauppa",
+   "purchasePrice": 19.5,
+   "salesPrice": 34,
+   "stock": 20
+  },
+  {
+   "sku": "RK-3003",
+   "name": "Seinälaatta 20x60, m²",
+   "category": "Laatoitus",
+   "supplier": "Laattakeskus",
+   "purchasePrice": 24,
+   "salesPrice": 44,
+   "stock": 60
+  },
+  {
+   "sku": "RK-3004",
+   "name": "Kipsilevy 900x2600 mm",
+   "category": "Levyt",
+   "supplier": "Rautakauppa",
+   "purchasePrice": 9.8,
+   "salesPrice": 17.5,
+   "stock": 80
+  },
+  {
+   "sku": "RK-3005",
+   "name": "Runkopuu 48x98, 3 m",
+   "category": "Puutavara",
+   "supplier": "Rautakauppa",
+   "purchasePrice": 6.2,
+   "salesPrice": 11,
+   "stock": 120
+  },
+  {
+   "sku": "RK-3006",
+   "name": "Saumalaasti 5 kg",
+   "category": "Laatoitus",
+   "supplier": "Rautakauppa",
+   "purchasePrice": 14,
+   "salesPrice": 26,
+   "stock": 20
+  },
+  {
+   "sku": "RK-3007",
+   "name": "Terassilauta 28x120 kestopuu, jm",
+   "category": "Puutavara",
+   "supplier": "Rautakauppa",
+   "purchasePrice": 3.1,
+   "salesPrice": 5.6,
+   "stock": 400
+  },
+  {
+   "sku": "RK-3008",
+   "name": "Sisämaali, himmeä, 9 l",
+   "category": "Maalit",
+   "supplier": "Maalikauppa",
+   "purchasePrice": 62,
+   "salesPrice": 109,
+   "stock": 20
+  },
+  {
+   "sku": "RK-3009",
+   "name": "Ulkomaali, puolihimmeä, 9 l",
+   "category": "Maalit",
+   "supplier": "Maalikauppa",
+   "purchasePrice": 79,
+   "salesPrice": 135,
+   "stock": 20
+  },
+  {
+   "sku": "RK-3010",
+   "name": "Kiinnitystarvikkeet, ruuvit ja kulmaraudat",
+   "category": "Tarvikkeet",
+   "supplier": "Rautakauppa",
+   "purchasePrice": 18,
+   "salesPrice": 32,
+   "stock": 20
+  }
+ ],
+ "people": [
+  {
+   "key": "juha",
+   "firstName": "Juha",
+   "lastName": "Hämäläinen",
+   "role": "TECHNICIAN",
+   "phone": "040 551 6601"
+  },
+  {
+   "key": "petri",
+   "firstName": "Petri",
+   "lastName": "Mattila",
+   "role": "TECHNICIAN",
+   "phone": "040 551 6602"
+  },
+  {
+   "key": "niina",
+   "firstName": "Niina",
+   "lastName": "Rantanen",
+   "role": "TECHNICIAN",
+   "phone": "040 551 6603"
+  },
+  {
+   "key": "kaisa",
+   "firstName": "Kaisa",
+   "lastName": "Toivonen",
+   "role": "OFFICE",
+   "phone": "014 330 2201"
+  }
+ ],
+ "customers": [
+  {
+   "key": "kortepohja",
+   "name": "As Oy Kortepohjan Kartano",
+   "type": "COMPANY",
+   "businessId": "7283545-3",
+   "email": "isannointi@kortepohjankartano.example",
+   "phone": "014 444 3000",
+   "address": "Ritaharjuntie 8, 40250 Jyväskylä",
+   "city": "Jyväskylä"
+  },
+  {
+   "key": "puistola",
+   "name": "Virtanen Juha ja Marja",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "virtaset@example.fi",
+   "phone": "050 778 1123",
+   "address": "Puistolantie 22, 40600 Jyväskylä",
+   "city": "Jyväskylä"
+  },
+  {
+   "key": "ravintola",
+   "name": "Ravintola Harju Oy",
+   "type": "COMPANY",
+   "businessId": "2822042-7",
+   "email": "harju@ravintolaharju.example",
+   "phone": "044 556 1200",
+   "address": "Kauppakatu 30, 40100 Jyväskylä",
+   "city": "Jyväskylä"
+  },
+  {
+   "key": "lahtinen",
+   "name": "Kari Lahtinen",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "kari.lahtinen@example.fi",
+   "phone": "040 990 2234",
+   "address": "Palokantie 105, 40270 Palokka",
+   "city": "Jyväskylä"
+  },
+  {
+   "key": "muurame",
+   "name": "Muuramen Seurakuntatalo / Seurakunta",
+   "type": "COMPANY",
+   "businessId": "7744716-9",
+   "email": "kiinteistot@muurame-srk.example",
+   "phone": "014 373 2100",
+   "address": "Kirkkotie 2, 40950 Muurame",
+   "city": "Muurame"
+  },
+  {
+   "key": "heikkinen",
+   "name": "Tiina Heikkinen",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "tiina.heikkinen@example.fi",
+   "phone": "045 662 8710",
+   "address": "Vaajakoskentie 64, 40800 Vaajakoski",
+   "city": "Jyväskylä"
+  },
+  {
+   "key": "isannointi",
+   "name": "Keski-Suomen Isännöinti Oy",
+   "type": "COMPANY",
+   "businessId": "7196803-5",
+   "email": "huolto@ksisannointi.example",
+   "phone": "014 210 4400",
+   "address": "Kilpisenkatu 3, 40100 Jyväskylä",
+   "city": "Jyväskylä"
+  }
+ ],
+ "jobs": [
+  {
+   "key": "kph",
+   "customer": "puistola",
+   "name": "Kylpyhuoneen saneeraus",
+   "status": "ACTIVE",
+   "description": "Kylpyhuoneen purku, vedeneristys ja laatoitus urakkana. Putkityöt aliurakkana.",
+   "startDay": -14,
+   "endDay": 16,
+   "progress": 60,
+   "budget": 16400,
+   "billingMode": "FIXED_PRICE",
+   "workSharePercent": 65,
+   "visit": {
+    "technician": "juha",
+    "day": 0,
+    "start": "07:00",
+    "end": "15:30",
+    "status": "ON_SITE"
+   },
+   "checklist": [
+    {
+     "label": "Purku ja kuivatus",
+     "done": true
+    },
+    {
+     "label": "Kosteusmittaus kirjattu",
+     "done": true
+    },
+    {
+     "label": "Vedeneristys 2 kertaa",
+     "done": true
+    },
+    {
+     "label": "Laatoitus seinät",
+     "done": false
+    },
+    {
+     "label": "Lattian laatoitus ja saumaus",
+     "done": false
+    },
+    {
+     "label": "Loppusiivous ja luovutus",
+     "done": false
+    }
+   ],
+   "photos": [
+    {
+     "kind": "BEFORE",
+     "caption": "Vanha kylpyhuone ennen purkua"
+    },
+    {
+     "kind": "DETAIL",
+     "caption": "Vedeneristys ja vahvikenauhat"
+    },
+    {
+     "kind": "AFTER",
+     "caption": "Seinälaatoitus käynnissä"
+    }
+   ],
+   "budgetLines": [
+    {
+     "code": "1610",
+     "name": "Purku- ja rakennustyö",
+     "costType": "LABOUR",
+     "amount": 6400,
+     "hours": 110
+    },
+    {
+     "code": "1620",
+     "name": "Materiaalit",
+     "costType": "MATERIAL",
+     "amount": 3200
+    },
+    {
+     "code": "1690",
+     "name": "Putkityöt, aliurakka",
+     "costType": "SUBCONTRACT",
+     "amount": 2600
+    }
+   ],
+   "hours": [
+    {
+     "person": "petri",
+     "workType": "PU",
+     "day": -13,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Purkutyöt",
+     "approved": true
+    },
+    {
+     "person": "petri",
+     "workType": "PU",
+     "day": -12,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Purku ja jätteiden poisto",
+     "approved": true
+    },
+    {
+     "person": "juha",
+     "workType": "KI",
+     "day": -8,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Seinärungot ja levytys",
+     "approved": true
+    },
+    {
+     "person": "niina",
+     "workType": "LA",
+     "day": -3,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Vedeneristys",
+     "approved": false
+    },
+    {
+     "person": "niina",
+     "workType": "LA",
+     "day": -1,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Seinälaatoitus",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "RK-3001",
+     "quantity": 2
+    },
+    {
+     "sku": "RK-3002",
+     "quantity": 6
+    },
+    {
+     "sku": "RK-3003",
+     "quantity": 18
+    },
+    {
+     "sku": "RK-3004",
+     "quantity": 8
+    }
+   ],
+   "instalments": [
+    {
+     "name": "Purku valmis",
+     "amount": 3800,
+     "day": -11,
+     "invoiced": true
+    },
+    {
+     "name": "Vedeneristys valmis",
+     "amount": 5200,
+     "day": -2,
+     "invoiced": true
+    },
+    {
+     "name": "Laatoitus valmis",
+     "amount": 4600,
+     "day": 8
+    },
+    {
+     "name": "Luovutus",
+     "amount": 2800,
+     "day": 16
+    }
+   ],
+   "extraWorks": [
+    {
+     "title": "Lattiakaivon vaihto",
+     "description": "Vanha kaivo ei sovellu uuteen vedeneristykseen.",
+     "amount": 480,
+     "status": "APPROVED",
+     "decidedBy": "Marja Virtanen"
+    },
+    {
+     "title": "Pesuhuoneen katon paneelointi",
+     "description": "Asiakas toivoi puupaneelia kattoon.",
+     "amount": 690,
+     "status": "PENDING"
+    }
+   ]
+  },
+  {
+   "key": "terassi",
+   "customer": "lahtinen",
+   "name": "Terassin rakentaminen 24 m²",
+   "status": "COMPLETED",
+   "description": "Kestopuuterassi, portaat ja kaide.",
+   "startDay": -35,
+   "endDay": -28,
+   "progress": 100,
+   "budget": 5200,
+   "photos": [
+    {
+     "kind": "BEFORE",
+     "caption": "Piha ennen terassia"
+    },
+    {
+     "kind": "AFTER",
+     "caption": "Valmis terassi portaineen"
+    }
+   ],
+   "hours": [
+    {
+     "person": "juha",
+     "workType": "KI",
+     "day": -34,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Perustukset ja runko",
+     "approved": true
+    },
+    {
+     "person": "petri",
+     "workType": "KI",
+     "day": -33,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Runko",
+     "approved": true
+    },
+    {
+     "person": "juha",
+     "workType": "KI",
+     "day": -31,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Lauta ja portaat",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "RK-3007",
+     "quantity": 180
+    },
+    {
+     "sku": "RK-3005",
+     "quantity": 30
+    },
+    {
+     "sku": "RK-3010",
+     "quantity": 3
+    }
+   ],
+   "invoice": {
+    "status": "PAID",
+    "day": -27
+   }
+  },
+  {
+   "key": "ravintola",
+   "customer": "ravintola",
+   "name": "Salin seinien maalaus",
+   "status": "COMPLETED",
+   "description": "Ravintolasalin maalaus yötyönä.",
+   "startDay": -42,
+   "endDay": -41,
+   "progress": 100,
+   "budget": 2400,
+   "hours": [
+    {
+     "person": "niina",
+     "workType": "MA",
+     "day": -42,
+     "start": "22:00",
+     "end": "23:59",
+     "breakMinutes": 0,
+     "description": "Suojaukset ja pohjamaalaus",
+     "approved": true
+    },
+    {
+     "person": "niina",
+     "workType": "MA",
+     "day": -41,
+     "start": "08:00",
+     "end": "14:00",
+     "breakMinutes": 0,
+     "description": "Pintamaalaus",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "RK-3008",
+     "quantity": 3
+    }
+   ],
+   "invoice": {
+    "status": "OVERDUE",
+    "day": -38
+   }
+  },
+  {
+   "key": "ikkunat",
+   "customer": "kortepohja",
+   "name": "Ikkunoiden vaihto, A-talo",
+   "status": "ACTIVE",
+   "description": "18 ikkunan vaihto ja ulkopuoliset pellitykset.",
+   "startDay": -4,
+   "endDay": 20,
+   "progress": 30,
+   "budget": 21800,
+   "visit": {
+    "technician": "petri",
+    "day": 0,
+    "start": "07:00",
+    "end": "15:30",
+    "status": "SCHEDULED"
+   },
+   "checklist": [
+    {
+     "label": "Asukastiedote",
+     "done": true
+    },
+    {
+     "label": "Telineet",
+     "done": true
+    },
+    {
+     "label": "Ikkunat 1–6",
+     "done": false
+    },
+    {
+     "label": "Ikkunat 7–18",
+     "done": false
+    }
+   ],
+   "hours": [
+    {
+     "person": "petri",
+     "workType": "KI",
+     "day": -3,
+     "start": "07:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Telineet ja ikkunoiden 1–3 vaihto",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "RK-3010",
+     "quantity": 4
+    }
+   ]
+  },
+  {
+   "key": "julkisivu",
+   "customer": "muurame",
+   "name": "Julkisivun maalaus",
+   "status": "ACTIVE",
+   "description": "Seurakuntatalon puujulkisivun pesu ja maalaus.",
+   "startDay": 1,
+   "endDay": 14,
+   "progress": 0,
+   "budget": 8900,
+   "visit": {
+    "technician": "niina",
+    "day": 1,
+    "start": "07:00",
+    "end": "15:30",
+    "status": "SCHEDULED"
+   }
+  },
+  {
+   "key": "vesivahinko",
+   "customer": "isannointi",
+   "name": "Vesivahingon korjaus, C 7",
+   "status": "ACTIVE",
+   "description": "Keittiön kaappien ja lattian korjaus vesivahingon jälkeen.",
+   "startDay": -1,
+   "endDay": 5,
+   "progress": 10,
+   "budget": 3600,
+   "visit": {
+    "technician": "juha",
+    "day": 2,
+    "start": "07:00",
+    "end": "11:00",
+    "status": "SCHEDULED"
+   }
+  },
+  {
+   "key": "keittio",
+   "customer": "heikkinen",
+   "name": "Keittiöremontti",
+   "status": "PLANNING",
+   "description": "Kaapistot, välitilan laatoitus ja maalaus. Tarjous lähetetty.",
+   "startDay": 15,
+   "endDay": 30,
+   "progress": 0,
+   "budget": 11200
+  },
+  {
+   "key": "katto",
+   "customer": "kortepohja",
+   "name": "Katon tarkastus ja paikkaus",
+   "status": "COMPLETED",
+   "description": "Huopakatteen paikkaus ja läpivientien tiivistys.",
+   "startDay": -20,
+   "endDay": -19,
+   "progress": 100,
+   "budget": 1400,
+   "hours": [
+    {
+     "person": "juha",
+     "workType": "KI",
+     "day": -20,
+     "start": "07:00",
+     "end": "15:00",
+     "breakMinutes": 30,
+     "description": "Paikkaus ja tiivistys",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "RK-3010",
+     "quantity": 1
+    }
+   ],
+   "invoice": {
+    "status": "SENT",
+    "day": -15
+   }
+  }
+ ],
+ "quotes": [
+  {
+   "customer": "heikkinen",
+   "title": "Keittiöremontti",
+   "workType": "KI",
+   "laborHours": 96,
+   "lines": [
+    {
+     "sku": "RK-3003",
+     "quantity": 6
+    },
+    {
+     "sku": "RK-3002",
+     "quantity": 2
+    },
+    {
+     "sku": "RK-3008",
+     "quantity": 2
+    }
+   ],
+   "marginPercent": 12,
+   "status": "SENT"
+  },
+  {
+   "customer": "kortepohja",
+   "title": "Ikkunoiden vaihto, A-talo",
+   "workType": "KI",
+   "laborHours": 280,
+   "lines": [
+    {
+     "sku": "RK-3010",
+     "quantity": 10
+    }
+   ],
+   "marginPercent": 12,
+   "status": "ACCEPTED"
+  },
+  {
+   "customer": "isannointi",
+   "title": "Porraskäytävien maalaus, 4 taloa",
+   "workType": "MA",
+   "laborHours": 160,
+   "lines": [
+    {
+     "sku": "RK-3008",
+     "quantity": 12
+    }
+   ],
+   "marginPercent": 12,
+   "status": "DRAFT"
+  },
+  {
+   "customer": "lahtinen",
+   "title": "Autokatos",
+   "workType": "KI",
+   "laborHours": 60,
+   "lines": [
+    {
+     "sku": "RK-3005",
+     "quantity": 40
+    },
+    {
+     "sku": "RK-3010",
+     "quantity": 4
+    }
+   ],
+   "marginPercent": 12,
+   "status": "REJECTED"
+  }
+ ],
+ "tasks": [
+  {
+   "job": "kph",
+   "assignee": "kaisa",
+   "title": "Tilaa lattialaatat Virtasille",
+   "priority": "HIGH",
+   "status": "IN_PROGRESS",
+   "dueDay": 0
+  },
+  {
+   "job": "ravintola",
+   "assignee": "kaisa",
+   "title": "Maksumuistutus Ravintola Harjulle",
+   "priority": "URGENT",
+   "status": "NOT_STARTED",
+   "dueDay": 0
+  },
+  {
+   "job": "vesivahinko",
+   "assignee": "juha",
+   "title": "Kosteusmittaus C 7",
+   "priority": "HIGH",
+   "status": "NOT_STARTED",
+   "dueDay": 2
+  },
+  {
+   "job": "ikkunat",
+   "assignee": "petri",
+   "title": "Telineiden purku A-talo",
+   "priority": "NORMAL",
+   "status": "WAITING",
+   "dueDay": 12
+  },
+  {
+   "job": null,
+   "assignee": "owner",
+   "title": "Hyväksy viikon tunnit",
+   "priority": "NORMAL",
+   "status": "NOT_STARTED",
+   "dueDay": 2
+  }
+ ]
+}

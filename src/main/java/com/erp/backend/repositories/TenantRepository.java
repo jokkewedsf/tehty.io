@@ -10,4 +10,6 @@ public interface TenantRepository extends JpaRepository<Tenant, Long> {
     Optional<Tenant> findByName(String name);
     boolean existsBySubdomain(String subdomain);
     boolean existsByNameIgnoreCase(String name);
+
+    java.util.Optional<Tenant> findByDemoShareTokenHash(String demoShareTokenHash);
 }

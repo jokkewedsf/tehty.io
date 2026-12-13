@@ -1,0 +1,748 @@
+{
+ "schema": "tenant-seed.v1",
+ "company": {
+  "name": "Kiinteistöhuolto Aalto Oy",
+  "businessId": "4138093-5",
+  "streetAddress": "Kauppakatu 7",
+  "postalCode": "90100",
+  "city": "Oulu",
+  "email": "huolto@khaalto.example",
+  "phone": "08 551 3300",
+  "industry": "KIINTEISTO",
+  "paymentTermDays": 14
+ },
+ "workTypes": [
+  {
+   "code": "HU",
+   "name": "Huoltotyö",
+   "hourlyRate": 46,
+   "costRate": 29
+  },
+  {
+   "code": "PV",
+   "name": "Päivystys",
+   "hourlyRate": 74,
+   "costRate": 45
+  },
+  {
+   "code": "UA",
+   "name": "Ulkoalueiden hoito",
+   "hourlyRate": 42,
+   "costRate": 27
+  },
+  {
+   "code": "LU",
+   "name": "Lumityö, kone",
+   "hourlyRate": 68,
+   "costRate": 38
+  },
+  {
+   "code": "KK",
+   "name": "Kuntokartoitus",
+   "hourlyRate": 66,
+   "costRate": 41
+  }
+ ],
+ "materials": [
+  {
+   "sku": "KH-4001",
+   "name": "IV-koneen suodatinsarja F7/M5",
+   "category": "Ilmanvaihto",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 38,
+   "salesPrice": 69,
+   "stock": 20
+  },
+  {
+   "sku": "KH-4002",
+   "name": "LED-putki T8 120 cm",
+   "category": "Valaistus",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 7.8,
+   "salesPrice": 16,
+   "stock": 20
+  },
+  {
+   "sku": "KH-4003",
+   "name": "Hiekoitussepeli 1 t",
+   "category": "Ulkoalueet",
+   "supplier": "Maa-aines Oy",
+   "purchasePrice": 42,
+   "salesPrice": 78,
+   "stock": 10
+  },
+  {
+   "sku": "KH-4004",
+   "name": "Ovipumppu, koko 3–4",
+   "category": "Ovet",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 64,
+   "salesPrice": 115,
+   "stock": 20
+  },
+  {
+   "sku": "KH-4005",
+   "name": "Lukkopesä, ulko-ovi",
+   "category": "Ovet",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 52,
+   "salesPrice": 94,
+   "stock": 20
+  },
+  {
+   "sku": "KH-4006",
+   "name": "Patteriventtiilin termostaatti",
+   "category": "Lämmitys",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 22,
+   "salesPrice": 41,
+   "stock": 20
+  },
+  {
+   "sku": "KH-4007",
+   "name": "Palovaroitin, 10 v paristo",
+   "category": "Turvallisuus",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 14,
+   "salesPrice": 29,
+   "stock": 40
+  },
+  {
+   "sku": "KH-4008",
+   "name": "Rännin kiinnike ja tiiviste",
+   "category": "Katto",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 6.5,
+   "salesPrice": 13,
+   "stock": 20
+  },
+  {
+   "sku": "KH-4009",
+   "name": "Ulkovalaisin LED liiketunnistimella",
+   "category": "Valaistus",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 48,
+   "salesPrice": 89,
+   "stock": 20
+  },
+  {
+   "sku": "KH-4010",
+   "name": "Jätekatoksen sarana ja lukko",
+   "category": "Ulkoalueet",
+   "supplier": "Huoltotukku",
+   "purchasePrice": 26,
+   "salesPrice": 49,
+   "stock": 20
+  }
+ ],
+ "people": [
+  {
+   "key": "timo",
+   "firstName": "Timo",
+   "lastName": "Pesonen",
+   "role": "TECHNICIAN",
+   "phone": "040 615 7701"
+  },
+  {
+   "key": "hanna",
+   "firstName": "Hanna",
+   "lastName": "Karjalainen",
+   "role": "TECHNICIAN",
+   "phone": "040 615 7702"
+  },
+  {
+   "key": "antti",
+   "firstName": "Antti",
+   "lastName": "Väisänen",
+   "role": "TECHNICIAN",
+   "phone": "040 615 7703"
+  },
+  {
+   "key": "minna",
+   "firstName": "Minna",
+   "lastName": "Kemppainen",
+   "role": "OFFICE",
+   "phone": "08 551 3301"
+  }
+ ],
+ "customers": [
+  {
+   "key": "toppila",
+   "name": "As Oy Toppilan Laituri",
+   "type": "COMPANY",
+   "businessId": "8758867-8",
+   "email": "isannointi@toppilanlaituri.example",
+   "phone": "08 311 4400",
+   "address": "Toppilansalmentie 6, 90520 Oulu",
+   "city": "Oulu"
+  },
+  {
+   "key": "raksila",
+   "name": "As Oy Raksilan Puisto",
+   "type": "COMPANY",
+   "businessId": "2784224-0",
+   "email": "isannointi@raksilanpuisto.example",
+   "phone": "08 312 9900",
+   "address": "Kajaanintie 31, 90130 Oulu",
+   "city": "Oulu"
+  },
+  {
+   "key": "isannointi",
+   "name": "Pohjoisen Isännöintipalvelu Oy",
+   "type": "COMPANY",
+   "businessId": "7712600-7",
+   "email": "palvelu@pohjoisenisannointi.example",
+   "phone": "08 230 1100",
+   "address": "Isokatu 20, 90100 Oulu",
+   "city": "Oulu"
+  },
+  {
+   "key": "liikekiinteisto",
+   "name": "Kauppakeskus Rotuaari Kiinteistöt Oy",
+   "type": "COMPANY",
+   "businessId": "7785928-6",
+   "email": "kiinteisto@rotuaarikiinteistot.example",
+   "phone": "08 555 0200",
+   "address": "Kirkkokatu 18, 90100 Oulu",
+   "city": "Oulu"
+  },
+  {
+   "key": "kempele",
+   "name": "As Oy Kempeleen Kirkonkylä",
+   "type": "COMPANY",
+   "businessId": "3915337-0",
+   "email": "isannointi@kempeleenkk.example",
+   "phone": "08 561 3300",
+   "address": "Kirkkotie 14, 90440 Kempele",
+   "city": "Kempele"
+  },
+  {
+   "key": "rautio",
+   "name": "Jukka Rautio",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "jukka.rautio@example.fi",
+   "phone": "050 448 2211",
+   "address": "Haukipudantie 220, 90830 Haukipudas",
+   "city": "Oulu"
+  },
+  {
+   "key": "koulu",
+   "name": "Oulun Yksityiskoulu Oy",
+   "type": "COMPANY",
+   "businessId": "6181670-8",
+   "email": "talous@ouluyksityiskoulu.example",
+   "phone": "08 556 7700",
+   "address": "Kasarmintie 10, 90130 Oulu",
+   "city": "Oulu"
+  }
+ ],
+ "jobs": [
+  {
+   "key": "kuukausi",
+   "customer": "toppila",
+   "name": "Kuukausihuolto, joulukuu",
+   "status": "ACTIVE",
+   "description": "Sopimuksen mukainen huoltokierros: IV, lämmönjako, valaistus ja yleiset tilat.",
+   "startDay": -5,
+   "endDay": 20,
+   "progress": 40,
+   "budget": 2600,
+   "visit": {
+    "technician": "timo",
+    "day": 0,
+    "start": "08:00",
+    "end": "12:00",
+    "status": "ON_SITE"
+   },
+   "checklist": [
+    {
+     "label": "IV-koneiden suodattimet",
+     "done": true
+    },
+    {
+     "label": "Lämmönjakohuoneen paineet",
+     "done": true
+    },
+    {
+     "label": "Porraskäytävien valot",
+     "done": false
+    },
+    {
+     "label": "Saunan ja pesutuvan tarkastus",
+     "done": false
+    },
+    {
+     "label": "Huoltokirja päivitetty",
+     "done": false
+    }
+   ],
+   "photos": [
+    {
+     "kind": "BEFORE",
+     "caption": "IV-koneen likainen suodatin"
+    },
+    {
+     "kind": "AFTER",
+     "caption": "Uudet suodattimet vaihdettu"
+    }
+   ],
+   "hours": [
+    {
+     "person": "timo",
+     "workType": "HU",
+     "day": -5,
+     "start": "08:00",
+     "end": "12:00",
+     "breakMinutes": 0,
+     "description": "IV-koneiden suodatinvaihdot",
+     "approved": true
+    },
+    {
+     "person": "timo",
+     "workType": "HU",
+     "day": -1,
+     "start": "08:00",
+     "end": "11:00",
+     "breakMinutes": 0,
+     "description": "Lämmönjako ja valaistus",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "KH-4001",
+     "quantity": 3
+    },
+    {
+     "sku": "KH-4002",
+     "quantity": 6
+    }
+   ]
+  },
+  {
+   "key": "lumi",
+   "customer": "raksila",
+   "name": "Lumityöt, talvikausi",
+   "status": "ACTIVE",
+   "description": "Koneellinen aurauskierros ja hiekoitus sopimuksen mukaan.",
+   "startDay": -30,
+   "endDay": 90,
+   "progress": 15,
+   "budget": 4800,
+   "visit": {
+    "technician": "antti",
+    "day": 0,
+    "start": "05:00",
+    "end": "07:00",
+    "status": "DONE"
+   },
+   "checklist": [
+    {
+     "label": "Piha-alue aurattu",
+     "done": true
+    },
+    {
+     "label": "Kulkuväylät hiekoitettu",
+     "done": true
+    },
+    {
+     "label": "Lumikasat siirretty",
+     "done": false
+    }
+   ],
+   "hours": [
+    {
+     "person": "antti",
+     "workType": "LU",
+     "day": -6,
+     "start": "05:00",
+     "end": "07:30",
+     "breakMinutes": 0,
+     "description": "Aurauskierros",
+     "approved": true
+    },
+    {
+     "person": "antti",
+     "workType": "LU",
+     "day": -2,
+     "start": "05:00",
+     "end": "08:00",
+     "breakMinutes": 0,
+     "description": "Aurauskierros ja hiekoitus",
+     "approved": true
+    },
+    {
+     "person": "antti",
+     "workType": "LU",
+     "day": 0,
+     "start": "05:00",
+     "end": "07:00",
+     "breakMinutes": 0,
+     "description": "Aurauskierros",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "KH-4003",
+     "quantity": 2
+    }
+   ]
+  },
+  {
+   "key": "kuntokartoitus",
+   "customer": "isannointi",
+   "name": "Kuntokartoitus, 3 kohdetta",
+   "status": "ACTIVE",
+   "description": "PTS-suunnittelun pohjaksi kuntokartoitus kolmeen taloyhtiöön urakkana.",
+   "startDay": -6,
+   "endDay": 25,
+   "progress": 35,
+   "budget": 5400,
+   "billingMode": "FIXED_PRICE",
+   "workSharePercent": 100,
+   "visit": {
+    "technician": "hanna",
+    "day": 1,
+    "start": "09:00",
+    "end": "15:00",
+    "status": "SCHEDULED"
+   },
+   "checklist": [
+    {
+     "label": "Kohde 1 kartoitettu",
+     "done": true
+    },
+    {
+     "label": "Kohde 2 kartoitettu",
+     "done": false
+    },
+    {
+     "label": "Kohde 3 kartoitettu",
+     "done": false
+    },
+    {
+     "label": "Raportit ja PTS-taulukot",
+     "done": false
+    }
+   ],
+   "photos": [
+    {
+     "kind": "DETAIL",
+     "caption": "Julkisivun halkeama, kohde 1"
+    }
+   ],
+   "hours": [
+    {
+     "person": "hanna",
+     "workType": "KK",
+     "day": -6,
+     "start": "08:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Kohde 1 kenttätyö",
+     "approved": true
+    },
+    {
+     "person": "hanna",
+     "workType": "KK",
+     "day": -4,
+     "start": "08:00",
+     "end": "12:00",
+     "breakMinutes": 0,
+     "description": "Kohteen 1 raportti",
+     "approved": true
+    }
+   ],
+   "instalments": [
+    {
+     "name": "Kohde 1 valmis",
+     "amount": 1800,
+     "day": -3,
+     "invoiced": true
+    },
+    {
+     "name": "Kohde 2 valmis",
+     "amount": 1800,
+     "day": 10
+    },
+    {
+     "name": "Kohde 3 ja PTS",
+     "amount": 1800,
+     "day": 25
+    }
+   ],
+   "extraWorks": [
+    {
+     "title": "Lämpökuvaus, kohde 1",
+     "description": "Isännöitsijän toive talvella tehtävästä lämpökuvauksesta.",
+     "amount": 590,
+     "status": "APPROVED",
+     "decidedBy": "Isännöitsijä Laura Niskanen"
+    },
+    {
+     "title": "Vesikaton kuntoarvio, kohde 3",
+     "amount": 420,
+     "status": "PENDING"
+    }
+   ]
+  },
+  {
+   "key": "ovi",
+   "customer": "liikekiinteisto",
+   "name": "Ulko-ovien huolto",
+   "status": "COMPLETED",
+   "description": "Pääovien ovipumppujen ja lukkopesien vaihto.",
+   "startDay": -21,
+   "endDay": -21,
+   "progress": 100,
+   "budget": 1100,
+   "photos": [
+    {
+     "kind": "AFTER",
+     "caption": "Uusi ovipumppu asennettuna"
+    }
+   ],
+   "hours": [
+    {
+     "person": "timo",
+     "workType": "HU",
+     "day": -21,
+     "start": "07:00",
+     "end": "11:00",
+     "breakMinutes": 0,
+     "description": "Ovipumput ja lukot",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "KH-4004",
+     "quantity": 2
+    },
+    {
+     "sku": "KH-4005",
+     "quantity": 1
+    }
+   ],
+   "invoice": {
+    "status": "PAID",
+    "day": -20
+   }
+  },
+  {
+   "key": "palovaroitin",
+   "customer": "kempele",
+   "name": "Palovaroittimien vaihto, 24 asuntoa",
+   "status": "COMPLETED",
+   "description": "Kymmenen vuoden palovaroittimet kaikkiin asuntoihin.",
+   "startDay": -38,
+   "endDay": -37,
+   "progress": 100,
+   "budget": 1500,
+   "hours": [
+    {
+     "person": "hanna",
+     "workType": "HU",
+     "day": -38,
+     "start": "08:00",
+     "end": "15:00",
+     "breakMinutes": 30,
+     "description": "Asunnot 1–16",
+     "approved": true
+    },
+    {
+     "person": "hanna",
+     "workType": "HU",
+     "day": -37,
+     "start": "08:00",
+     "end": "11:00",
+     "breakMinutes": 0,
+     "description": "Asunnot 17–24",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "KH-4007",
+     "quantity": 26
+    }
+   ],
+   "invoice": {
+    "status": "OVERDUE",
+    "day": -35
+   }
+  },
+  {
+   "key": "paivystys",
+   "customer": "raksila",
+   "name": "Päivystys: vesivuoto, B 14",
+   "status": "ACTIVE",
+   "description": "Vuoto keittiön patteriventtiilissä, korjaus aamulla.",
+   "startDay": 0,
+   "endDay": 1,
+   "progress": 50,
+   "budget": 400,
+   "visit": {
+    "technician": "timo",
+    "day": 1,
+    "start": "08:00",
+    "end": "09:30",
+    "status": "SCHEDULED"
+   },
+   "hours": [
+    {
+     "person": "timo",
+     "workType": "PV",
+     "day": -1,
+     "start": "21:00",
+     "end": "22:30",
+     "breakMinutes": 0,
+     "description": "Päivystyskäynti, venttiilin sulku",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "KH-4006",
+     "quantity": 1
+    }
+   ]
+  },
+  {
+   "key": "rautio",
+   "customer": "rautio",
+   "name": "Rännien puhdistus ja korjaus",
+   "status": "PLANNING",
+   "description": "Omakotitalon rännit ja syöksytorvet keväällä.",
+   "startDay": 60,
+   "endDay": 61,
+   "progress": 0,
+   "budget": 600
+  },
+  {
+   "key": "koulu",
+   "customer": "koulu",
+   "name": "Ulkovalaistuksen uusiminen",
+   "status": "COMPLETED",
+   "description": "Pihan ja sisäänkäyntien valaisimet liiketunnistimilla.",
+   "startDay": -14,
+   "endDay": -13,
+   "progress": 100,
+   "budget": 1900,
+   "hours": [
+    {
+     "person": "antti",
+     "workType": "HU",
+     "day": -14,
+     "start": "08:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Valaisinten vaihto",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "KH-4009",
+     "quantity": 8
+    }
+   ],
+   "invoice": {
+    "status": "SENT",
+    "day": -11
+   }
+  }
+ ],
+ "quotes": [
+  {
+   "customer": "koulu",
+   "title": "Huoltosopimus 2027",
+   "workType": "HU",
+   "laborHours": 120,
+   "lines": [
+    {
+     "sku": "KH-4001",
+     "quantity": 6
+    }
+   ],
+   "marginPercent": 10,
+   "status": "SENT"
+  },
+  {
+   "customer": "isannointi",
+   "title": "Kuntokartoitus, 3 kohdetta",
+   "workType": "KK",
+   "laborHours": 72,
+   "lines": [],
+   "marginPercent": 12,
+   "status": "ACCEPTED"
+  },
+  {
+   "customer": "kempele",
+   "title": "Jätekatoksen korjaus",
+   "workType": "HU",
+   "laborHours": 10,
+   "lines": [
+    {
+     "sku": "KH-4010",
+     "quantity": 2
+    }
+   ],
+   "marginPercent": 12,
+   "status": "DRAFT"
+  },
+  {
+   "customer": "rautio",
+   "title": "Lumityöt omakotitalolle",
+   "workType": "LU",
+   "laborHours": 20,
+   "lines": [],
+   "marginPercent": 12,
+   "status": "REJECTED"
+  }
+ ],
+ "tasks": [
+  {
+   "job": "kuukausi",
+   "assignee": "timo",
+   "title": "Huoltokirjan päivitys, Toppilan Laituri",
+   "priority": "NORMAL",
+   "status": "IN_PROGRESS",
+   "dueDay": 0
+  },
+  {
+   "job": "palovaroitin",
+   "assignee": "minna",
+   "title": "Maksumuistutus As Oy Kempeleen Kirkonkylälle",
+   "priority": "URGENT",
+   "status": "NOT_STARTED",
+   "dueDay": 0
+  },
+  {
+   "job": "lumi",
+   "assignee": "antti",
+   "title": "Hiekoitussepelin tilaus",
+   "priority": "HIGH",
+   "status": "NOT_STARTED",
+   "dueDay": 1
+  },
+  {
+   "job": "kuntokartoitus",
+   "assignee": "hanna",
+   "title": "Kohteen 2 avaimet isännöitsijältä",
+   "priority": "NORMAL",
+   "status": "WAITING",
+   "dueDay": 1
+  },
+  {
+   "job": null,
+   "assignee": "owner",
+   "title": "Hyväksy viikon tunnit",
+   "priority": "NORMAL",
+   "status": "NOT_STARTED",
+   "dueDay": 2
+  }
+ ]
+}

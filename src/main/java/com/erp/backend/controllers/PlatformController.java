@@ -114,13 +114,14 @@ public class PlatformController {
 
     public record TenantSummary(Long id, String name, String businessId, String slug, String url, String status, String plan,
                                 Instant trialEndsAt, Instant createdAt, String suspendedReason, Instant deletedAt,
-                                Instant purgeAfter, PlatformService.Usage usage) {
+                                Instant purgeAfter, boolean demo, String demoIndustry, Instant demoExpiresAt,
+                                PlatformService.Usage usage) {
         static TenantSummary from(PlatformService.TenantRow row) {
             Tenant tenant = row.tenant();
             return new TenantSummary(tenant.getId(), tenant.getName(), tenant.getBusinessId(), tenant.getSubdomain(), row.url(),
                 tenant.getStatus().name(), tenant.getPlan(), tenant.getTrialEndsAt(), tenant.getCreatedAt(), tenant.getSuspendedReason(),
                 tenant.getDeletedAt(), tenant.getDeletedAt() == null ? null : tenant.getDeletedAt().plus(PlatformService.RESTORE_WINDOW),
-                row.usage());
+                tenant.isDemo(), tenant.getDemoIndustry(), tenant.getDemoExpiresAt(), row.usage());
         }
     }
 

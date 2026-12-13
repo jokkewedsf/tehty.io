@@ -37,6 +37,8 @@ public class EmailOutbox {
     @Transactional
     public void queue(Long tenantId, String dedupeKey, String recipient, String subject, String body) {
         if (dedupeKey != null && emails.existsByDedupeKey(dedupeKey)) return;
+        // .invalid can never be delivered (RFC 2606); demo companies' people use it.
+        if (recipient == null || recipient.toLowerCase(java.util.Locale.ROOT).endsWith(".invalid")) return;
         OutboxEmail email = new OutboxEmail();
         Instant now = Instant.now();
         email.setTenantId(tenantId);
