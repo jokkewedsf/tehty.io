@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/messages";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react";
 import { request } from "@/lib/api";
@@ -13,14 +15,15 @@ import { BudgetLineSelect, readBudgetLine } from "./cost-panel";
 
 const TIMER_KEY = "kentta-timer";
 const FLOW = [
-  { id: "EN_ROUTE", label: "Lähdin matkaan" },
-  { id: "ON_SITE", label: "Työmaalla" },
-  { id: "DONE", label: "Valmis" },
+  { id: "EN_ROUTE", label: "visit.EN_ROUTE" },
+  { id: "ON_SITE", label: "visit.ON_SITE" },
+  { id: "DONE", label: "visit.DONE" },
 ] as const;
 
 type RunningTimer = { projectId: number; startedAt: string };
 
 export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId: number | null; isAdmin: boolean }) {
+  const { t } = useI18n();
   const technicians = useData<Technician[]>("/technicians");
   const projects = useData<Project[]>("/projects");
   const customers = useData<Customer[]>("/customers");
@@ -50,12 +53,12 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
     <div className="page-content day-page">
       <div className="module-heading">
         <div>
-          <p className="eyebrow">Oma päivä · {day}</p>
-          <h1>Tänään</h1>
-          <p className="subheading">Käynnit järjestyksessä. Avaa työkortti yhdellä napautuksella.</p>
+          <p className="eyebrow">{t("day.kicker", { date: day })}</p>
+          <h1>{t("day.today")}</h1>
+          <p className="subheading">{t("day.intro")}</p>
         </div>
       </div>
-      <label className="tech-select">Asentaja
+      <label className="tech-select">{t("day.technician")}
         <select value={techId} onChange={(event) => setTechId(Number(event.target.value))}>
           {techs.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
         </select>
@@ -75,8 +78,8 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
                 <StatusBadge status={project.visitStatus || "SCHEDULED"} />
               </button>
               <div className="visit-actions">
-                {address && <a className="tap" href={mapsHref(address)} target="_blank" rel="noreferrer"><MapPin size={18} /> Navigoi</a>}
-                {phone && <a className="tap" href={`tel:${phone.replace(/\s/g, "")}`}><Phone size={18} /> Soita</a>}
+                {address && <a className="tap" href={mapsHref(address)} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" /> {t("day.navigate")}</a>}
+                {phone && <a className="tap" href={`tel:${phone.replace(/\s/g, "")}`}><Phone size={18} aria-hidden="true" /> {t("day.call")}</a>}
               </div>
             </article>
           );
@@ -86,9 +89,8 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
   );
 }
 
-const PHOTO_LABEL: Record<string, string> = { BEFORE: "Ennen", AFTER: "Jälkeen", DETAIL: "Yksityiskohta" };
-
 function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { projectId: number; technicianId: number; isAdmin: boolean; onBack: () => void; onChanged: () => void }) {
+  const { t } = useI18n();
   const projectQuery = useData<Project>(`/projects/${projectId}`);
   const customers = useData<Customer[]>("/customers");
   const materials = useData<JobMaterial[]>(`/projects/${projectId}/materials`);
@@ -109,7 +111,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
   /** The timer logs hours as the company's first work type. */
   const timerWorkType = () => {
     const first = workTypes.data?.[0];
-    if (!first) throw new Error("Lisää ensin työlaji asetuksiin, niin tunnit voi kirjata.");
+    if (!first) throw new Error(t("sheet.needWorkType"));
     return first.id;
   };
   // Changes made here show at once, also offline while they wait in the queue (the cached job is older).
@@ -243,7 +245,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
 
   return (
     <div className="page-content day-page">
-      <button className="ghost-button" type="button" onClick={onBack}><ChevronLeft size={18} /> Päivän työt</button>
+      <button className="ghost-button" type="button" onClick={onBack}><ChevronLeft size={18} aria-hidden="true" /> {t("day.back")}</button>
       <StateMessage loading={projectQuery.loading} error={projectQuery.error} onRetry={() => void projectQuery.reload()} />
       {project && (
         <article className="sheet">
@@ -255,27 +257,27 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
             {address && <a className="tap" href={mapsHref(address)} target="_blank" rel="noreferrer"><MapPin size={18} /> {address}</a>}
             {customer?.phone && <a className="tap" href={`tel:${customer.phone.replace(/\s/g, "")}`}><Phone size={18} /> {customer.phone}</a>}
           </div>
-          <div className="status-flow" role="group" aria-label="Työn vaihe">
+          <div className="status-flow" role="group" aria-label={t("day.status")}>
             {FLOW.map((step) => (
-              <button className={project.visitStatus === step.id ? "tap active" : "tap"} type="button" key={step.id} onClick={() => setVisit(step.id)}>{step.label}</button>
+              <button className={project.visitStatus === step.id ? "tap active" : "tap"} type="button" key={step.id} onClick={() => setVisit(step.id)}>{t(step.label as MessageKey)}</button>
             ))}
           </div>
           <section className="panel">
-            <h2>Työaika</h2>
+            <h2>{t("sheet.time")}</h2>
             <p className="timer-readout">{running ? formatElapsed(now - new Date(timer!.startedAt).getTime()) : "00:00"}</p>
             {labourLines.length > 0 && (
-              <label className="sheet-field">Kirjaa riville
+              <label className="sheet-field">{t("sheet.bookTo")}
                 <select value={hoursLine ?? ""} onChange={(event) => setLabourLine(event.target.value ? Number(event.target.value) : null)}>
-                  <option value="">Ei kohdistettu</option>
+                  <option value="">{t("sheet.noLine")}</option>
                   {labourLines.map((line) => <option key={line.id} value={line.id}>{line.code} {line.name}</option>)}
                 </select>
               </label>
             )}
-            {running ? <button className="tap" type="button" onClick={() => void stopTimer()}><Square size={18} /> Lopeta ja kirjaa tunnit</button> : <button className="tap" type="button" onClick={startTimer}><Timer size={18} /> Aloita kello</button>}
+            {running ? <button className="tap" type="button" onClick={() => void stopTimer()}><Square size={18} aria-hidden="true" /> {t("sheet.stopTimer")}</button> : <button className="tap" type="button" onClick={startTimer}><Timer size={18} aria-hidden="true" /> {t("sheet.startTimer")}</button>}
             {(timesheets.data ?? []).map((entry) => <div className="kv" key={entry.id}><span>{entry.workDate} · {entry.description || "Tunnit"}{entry.budgetLineCode ? ` · ${entry.budgetLineCode}` : ""}</span><b>{entry.totalHours} h</b></div>)}
           </section>
           <section className="panel">
-            <h2>Materiaalit</h2>
+            <h2>{t("sheet.materials")}</h2>
             {(materials.data ?? []).map((line) => <div className="kv" key={line.id}><span>{line.name} × {line.quantity}{line.budgetLineCode ? ` · ${line.budgetLineCode}` : ""}</span><b>{formatEuro(line.quantity * line.unitPrice)}</b></div>)}
             <form className="inline-form" onSubmit={(event) => {
               event.preventDefault();
@@ -286,17 +288,17 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
                 form.reset();
               });
             }}>
-              <label>Tuote<select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-              <label>Määrä<input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></label>
-              {otherLines.length > 0 && <label>Budjettirivi<BudgetLineSelect lines={otherLines} defaultValue={otherLines[0].id} /></label>}
-              <button className="tap" type="submit">Lisää työlle</button>
+              <label>{t("sheet.product")}<select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label>{t("sheet.quantity")}<input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></label>
+              {otherLines.length > 0 && <label>{t("sheet.budgetLine")}<BudgetLineSelect lines={otherLines} defaultValue={otherLines[0].id} /></label>}
+              <button className="tap" type="submit">{t("sheet.addToJob")}</button>
             </form>
           </section>
           <section className="panel">
-            <h2>Lisätyöt</h2>
-            <p className="subheading">Kirjaa työ, jota ei ollut sovittu. Toimisto hinnoittelee sen ja pyytää asiakkaan hyväksynnän.</p>
+            <h2>{t("sheet.extraWorks")}</h2>
+            <p className="subheading">{t("sheet.extraIntro")}</p>
             {(extraWorks.data ?? []).map((work) => (
-              <div className="kv" key={work.id}><span>{work.title}{work.description ? ` · ${work.description}` : ""}</span><b>{work.status === "APPROVED" ? "Hyväksytty" : work.status === "REJECTED" ? "Hylätty" : "Odottaa"}</b></div>
+              <div className="kv" key={work.id}><span>{work.title}{work.description ? ` · ${work.description}` : ""}</span><b>{work.status === "APPROVED" ? t("sheet.extraApproved") : work.status === "REJECTED" ? t("sheet.extraRejected") : t("sheet.extraWaiting")}</b></div>
             ))}
             <form className="inline-form" onSubmit={(event) => {
               event.preventDefault();
@@ -308,43 +310,43 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
                 await extraWorks.reload();
               });
             }}>
-              <label>Mitä tehtiin<input name="title" required placeholder="esim. Lattiakaivon vaihto" /></label>
-              <label>Lisätiedot<input name="description" placeholder="Miksi, kenen pyynnöstä" /></label>
-              <button className="tap" type="submit">Kirjaa lisätyö</button>
+              <label>{t("sheet.whatDone")}<input name="title" required placeholder="esim. Lattiakaivon vaihto" /></label>
+              <label>{t("sheet.details")}<input name="description" placeholder={t("sheet.detailsHint")} /></label>
+              <button className="tap" type="submit">{t("sheet.recordExtra")}</button>
             </form>
           </section>
           <section className="panel">
-            <h2>Muistiinpanot</h2>
-            <textarea value={notes} onChange={(event) => setNotes(event.target.value)} onBlur={() => { if (notes !== (project.fieldNotes ?? "")) void patch({ fieldNotes: notes }); }} rows={4} placeholder="Mitä työmaalla tehtiin?" />
+            <h2>{t("sheet.notes")}</h2>
+            <textarea value={notes} onChange={(event) => setNotes(event.target.value)} onBlur={() => { if (notes !== (project.fieldNotes ?? "")) void patch({ fieldNotes: notes }); }} rows={4} placeholder={t("sheet.notesHint")} />
           </section>
           <section className="panel">
-            <h2>Kuvat</h2>
+            <h2>{t("sheet.photos")}</h2>
             <div className="photo-actions">
-              <label className="tap"><Camera size={18} /> Ennen<input type="file" accept="image/*" capture="environment" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addPhoto(file, "BEFORE"); event.target.value = ""; }} /></label>
-              <label className="tap"><Camera size={18} /> Jälkeen<input type="file" accept="image/*" capture="environment" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addPhoto(file, "AFTER"); event.target.value = ""; }} /></label>
+              <label className="tap"><Camera size={18} aria-hidden="true" /> {t("photo.BEFORE")}<input type="file" accept="image/*" capture="environment" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addPhoto(file, "BEFORE"); event.target.value = ""; }} /></label>
+              <label className="tap"><Camera size={18} aria-hidden="true" /> {t("photo.AFTER")}<input type="file" accept="image/*" capture="environment" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addPhoto(file, "AFTER"); event.target.value = ""; }} /></label>
             </div>
             <div className="photo-grid">
               {(project.photos ?? []).map((photo) => (
                 <figure key={photo.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo.dataUrl} alt={PHOTO_LABEL[photo.kind] ?? "Kuva"} />
-                  <figcaption>{PHOTO_LABEL[photo.kind] ?? "Kuva"}</figcaption>
+                  <img src={photo.dataUrl} alt={t(`photo.${photo.kind}` as MessageKey)} />
+                  <figcaption>{t(`photo.${photo.kind}` as MessageKey)}</figcaption>
                 </figure>
               ))}
             </div>
           </section>
           <section className="panel">
-            <h2>Tarkistuslista</h2>
+            <h2>{t("sheet.checklist")}</h2>
             {checklist.map((item) => (
               <label className="check-row" key={item.id}><input type="checkbox" checked={item.done} onChange={() => toggleCheck(item)} />{item.label}</label>
             ))}
           </section>
           <section className="panel" id="kuittaus">
-            <h2>Asiakkaan kuittaus</h2>
+            <h2>{t("sheet.signature")}</h2>
             {project.signatureData ? (
               <figure className="sig-done">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={project.signatureData} alt="Allekirjoitus" />
+                <img src={project.signatureData} alt={t("sheet.signatureCanvas")} />
                 <figcaption>{project.signatureName} · {project.signedAt?.slice(0, 16).replace("T", " ")}</figcaption>
               </figure>
             ) : (
@@ -354,7 +356,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
                   className="sig-canvas"
                   width={600}
                   height={180}
-                  aria-label="Allekirjoitus"
+                  aria-label={t("sheet.signatureCanvas")}
                   onPointerDown={(event) => {
                     const ctx = canvasRef.current?.getContext("2d");
                     if (!ctx) return;
@@ -384,16 +386,16 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
                   if (!canvas || !ctx) return;
                   ctx.clearRect(0, 0, canvas.width, canvas.height);
                   setInk(false);
-                }}>Tyhjennä</button>
-                <label>Nimenselvennys<input value={signatureName} onChange={(event) => setSignatureName(event.target.value)} placeholder="Asiakkaan nimi" /></label>
+                }}>{t("sheet.clear")}</button>
+                <label>{t("sheet.printedName")}<input value={signatureName} onChange={(event) => setSignatureName(event.target.value)} placeholder={t("sheet.customerName")} /></label>
               </>
             )}
           </section>
           {save.error && <p className="form-error">{save.error}</p>}
           {invoiceNote && <p className="subheading">{invoiceNote}</p>}
           <div className="sheet-dock">
-            {project.visitStatus !== "DONE" && <button className="tap primary" type="button" disabled={save.saving || !ink || !signatureName.trim()} onClick={signOff}>Kuittaa työ valmiiksi</button>}
-            {isAdmin && <button className="tap" type="button" disabled={save.saving || ((timesheets.data ?? []).length === 0 && (materials.data ?? []).length === 0)} onClick={() => void save.run(async () => { await request("POST", `/projects/${projectId}/invoices`); setInvoiceNote("Lasku luotu tunneista ja materiaaleista."); })}>Luo lasku</button>}
+            {project.visitStatus !== "DONE" && <button className="tap primary" type="button" disabled={save.saving || !ink || !signatureName.trim()} onClick={signOff}>{t("sheet.signOff")}</button>}
+            {isAdmin && <button className="tap" type="button" disabled={save.saving || ((timesheets.data ?? []).length === 0 && (materials.data ?? []).length === 0)} onClick={() => void save.run(async () => { await request("POST", `/projects/${projectId}/invoices`); setInvoiceNote("Lasku luotu tunneista ja materiaaleista."); })}>{t("sheet.createInvoice")}</button>}
           </div>
         </article>
       )}

@@ -1,6 +1,7 @@
 package com.erp.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -61,7 +62,9 @@ class PlatformTest {
         mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/platform/tenants")
                 .header("Authorization", "Bearer " + admin()).header("Idempotency-Key", unique)
                 .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.tenantId").value(created.get("tenantId").asLong()));
+            // A repeat is answered with the first response, replayed (IdempotencyFilter).
+            .andExpect(status().isCreated()).andExpect(header().string("Idempotent-Replay", "true"))
+            .andExpect(jsonPath("$.tenantId").value(created.get("tenantId").asLong()));
 
         JsonNode detail = json(call(HttpMethod.GET, "/api/v1/platform/tenants/" + created.get("tenantId").asLong(), null, admin()));
         assertThat(detail.at("/tenant/status").asText()).isEqualTo("ACTIVE");
