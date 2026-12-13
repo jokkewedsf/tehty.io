@@ -101,6 +101,7 @@ public class DataInitializer implements CommandLineRunner {
             Tenant newTenant = new Tenant();
             newTenant.setName(com.erp.backend.services.FinnishMoney.SELLER_NAME);
             newTenant.setSubdomain("demo");
+            newTenant.setCreatedAt(java.time.Instant.now());
             newTenant.setBusinessId(com.erp.backend.services.FinnishMoney.SELLER_BUSINESS_ID);
             newTenant.setStreetAddress("Käenkuja 4");
             newTenant.setPostalCode("00500");

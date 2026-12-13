@@ -159,6 +159,7 @@ public class ContractBillingService {
     @Transactional(readOnly = true)
     public ExtraWork byToken(String token) {
         ExtraWork work = extraWorkRepository.findByApprovalToken(token == null ? "" : token)
+            .filter(found -> found.getTenant().isActive())
             .orElseThrow(() -> new IllegalArgumentException("Linkki ei ole voimassa"));
         work.getProject().getName();
         work.getTenant().getName();

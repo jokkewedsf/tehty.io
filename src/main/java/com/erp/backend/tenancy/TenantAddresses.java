@@ -173,6 +173,11 @@ public class TenantAddresses {
             .orElseThrow(() -> new IllegalArgumentException("Verkkotunnusta ei löydy"));
     }
 
+    /** Forgets cached host names, after a company's status or address changes. */
+    public void forgetCachedHosts() {
+        cache.clear();
+    }
+
     /** Which company a host name belongs to. Cached for a minute; changes here clear the cache. */
     public HostMatch resolve(String host) {
         if (baseDomain.isEmpty() || host == null || host.isBlank()) return HostMatch.ROOT;
@@ -193,14 +198,19 @@ public class TenantAddresses {
             String slug = name.substring(0, name.length() - baseDomain.length() - 1);
             if (slug.contains(".")) return HostMatch.UNKNOWN;
             var current = tenants.findBySubdomain(slug);
-            if (current.isPresent()) return match(current.get(), null);
+            if (current.isPresent()) {
+                // A deleted company's address no longer belongs to anyone.
+                return current.get().getStatus() == Tenant.Status.DELETED ? HostMatch.UNKNOWN : match(current.get(), null);
+            }
             return domains.findByDomain(slug)
                 .filter(domain -> domain.getKind() == TenantDomain.Kind.ALIAS)
+                .filter(alias -> alias.getTenant().getStatus() != Tenant.Status.DELETED)
                 .map(alias -> match(alias.getTenant(), urlFor(alias.getTenant())))
                 .orElse(HostMatch.UNKNOWN);
         }
         return domains.findByDomain(name)
             .filter(domain -> domain.getKind() == TenantDomain.Kind.CUSTOM && domain.getVerifiedAt() != null)
+            .filter(custom -> custom.getTenant().getStatus() != Tenant.Status.DELETED)
             .map(custom -> match(custom.getTenant(), null))
             // Hosts we do not know (the server's own address, localhost) act as the service's root.
             .orElse(HostMatch.ROOT);

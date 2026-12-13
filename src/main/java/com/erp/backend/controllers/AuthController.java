@@ -1,5 +1,8 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.platform.Impersonation;
+import com.erp.backend.platform.PlatformAdmins;
+import com.erp.backend.entities.Tenant;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +44,7 @@ public class AuthController {
     private final ProvisioningService provisioning;
     private final TenantAddresses addresses;
     private final UserRepository users;
+    private final PlatformAdmins platformAdmins;
 
     public AuthController(AuthenticationManager authenticationManager,
                           TokenService tokenService,
@@ -50,7 +54,8 @@ public class AuthController {
                           AuditService audit,
                           ProvisioningService provisioning,
                           TenantAddresses addresses,
-                          UserRepository users) {
+                          UserRepository users,
+                          PlatformAdmins platformAdmins) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
         this.loginAttempts = loginAttempts;
@@ -60,6 +65,7 @@ public class AuthController {
         this.provisioning = provisioning;
         this.addresses = addresses;
         this.users = users;
+        this.platformAdmins = platformAdmins;
     }
 
     @PostMapping("/login")
@@ -80,6 +86,14 @@ public class AuthController {
             if (host.isTenant() && !host.tenantId().equals(user.getTenant().getId())) {
                 throw new org.springframework.security.authentication.BadCredentialsException("other company");
             }
+            if (user.getTenant().getStatus() == Tenant.Status.DELETED) {
+                throw new org.springframework.security.authentication.BadCredentialsException("deleted company");
+            }
+            if (!user.getTenant().isActive()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Yrityksen tili on jäädytetty. Ota yhteyttä Kentän tukeen."));
+            }
+            TenantScope.asSystem(() -> users.touchLastLogin(user.getId(), java.time.Instant.now()));
             audit.recordFor(user, "auth.login", null);
             return ResponseEntity.ok(session(user));
         } catch (AuthenticationException e) {
@@ -179,6 +193,9 @@ public class AuthController {
         body.put("company", user.getTenant().getName());
         body.put("slug", user.getTenant().getSubdomain());
         body.put("url", addresses.urlFor(user.getTenant()));
+        Impersonation impersonation = Impersonation.current();
+        body.put("platformAdmin", impersonation == null && platformAdmins.isPlatformAdmin(user));
+        body.put("impersonatedBy", impersonation == null ? null : impersonation.adminEmail());
         return body;
     }
 
