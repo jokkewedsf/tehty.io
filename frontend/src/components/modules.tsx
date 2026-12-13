@@ -376,7 +376,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
     { id: "files", label: "Tiedostot", icon: <FolderOpen size={20} />, badge: summary?.files || project.photos.length ? String((summary?.files ?? 0) + project.photos.length) : null, show: true },
     { id: "diary", label: "Päiväkirja", icon: <BookOpen size={20} />, badge: summary?.diaryEntries ? String(summary.diaryEntries) : null, show: true },
     { id: "signoffs", label: "Kuittaukset", icon: <PenLine size={20} />, badge: summary?.signoffs ? String(summary.signoffs) : null, show: true },
-    { id: "complaints", label: "Reklamaatiot", icon: <AlertTriangle size={20} />, badge: summary?.complaintsOpen ? `${summary.complaintsOpen} auki` : null, tone: summary?.complaintsOpen ? "bad" : null, show: true },
+    { id: "complaints", label: "Reklamaatiot", icon: <AlertTriangle size={20} />, badge: summary?.complaintsOpen ? String(summary.complaintsOpen) : null, tone: summary?.complaintsOpen ? "bad" : null, show: true },
     { id: "subjobs", label: "Alatyöt", icon: <Layers size={20} />, badge: summary?.subJobs ? String(summary.subJobs) : null, show: !project.parentId },
     { id: "billing", label: "Laskutus", icon: <Receipt size={20} />, badge: summary?.billingState === "TO_BILL" && summary.unbilled ? formatEuro(summary.unbilled) : summary?.billingState === "BILLED" ? "Laskutettu" : null,
       tone: summary?.billingState === "TO_BILL" ? "warn" : summary?.billingState === "BILLED" ? "good" : null, show: isAdmin },

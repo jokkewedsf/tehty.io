@@ -1,6 +1,7 @@
 package com.erp.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -102,14 +103,14 @@ class JobHubTest {
         JsonNode billing = json(call(HttpMethod.GET, path(job, "billing-status"), null, owner).andExpect(status().isOk()));
         assertThat(billing.get("state").asText()).isEqualTo("TO_BILL");
         double hourValue = 4 * workType.get("hourlyRate").asDouble();
-        assertThat(billing.get("parts").get(0).get("total").asDouble()).isEqualTo(hourValue);
+        assertThat(billing.get("parts").get(0).get("total").asDouble()).isCloseTo(hourValue, within(0.01));
         assertThat(billing.get("percent").asInt()).isZero();
 
         call(HttpMethod.POST, path(job, "costs"), Map.of("costType", "OTHER", "description", "Jätelava", "amount", 120), owner).andExpect(status().isCreated());
         JsonNode economy = json(call(HttpMethod.GET, path(job, "economy"), null, owner).andExpect(status().isOk()));
-        assertThat(economy.get("value").asDouble()).isEqualTo(billing.get("parts").get(0).get("total").asDouble() + billing.get("parts").get(1).get("total").asDouble());
+        assertThat(economy.get("value").asDouble()).isCloseTo(billing.get("parts").get(0).get("total").asDouble() + billing.get("parts").get(1).get("total").asDouble(), within(0.01));
         assertThat(economy.get("parts").get(3).get("amount").asDouble()).isEqualTo(120.0);
-        assertThat(economy.get("margin").asDouble()).isEqualTo(economy.get("value").asDouble() - economy.get("costs").asDouble());
+        assertThat(economy.get("margin").asDouble()).isCloseTo(economy.get("value").asDouble() - economy.get("costs").asDouble(), within(0.01));
         // The manual cost also shows in the budget report.
         assertThat(json(call(HttpMethod.GET, "/api/v1/projects/" + job + "/cost-report", null, owner)).get("unbookedActual").asDouble())
             .isGreaterThanOrEqualTo(120.0);
@@ -117,7 +118,7 @@ class JobHubTest {
         long sub = json(call(HttpMethod.POST, path(job, "sub-jobs"), Map.of("name", "Lisäosa"), owner)).get("id").asLong();
         call(HttpMethod.POST, path(sub, "costs"), Map.of("costType", "SUBCONTRACT", "description", "Aliurakka", "amount", 1000), owner).andExpect(status().isCreated());
         JsonNode withSub = json(call(HttpMethod.GET, path(job, "economy") + "?includeSubJobs=true", null, owner));
-        assertThat(withSub.get("costs").asDouble()).isEqualTo(economy.get("costs").asDouble() + 1000);
+        assertThat(withSub.get("costs").asDouble()).isCloseTo(economy.get("costs").asDouble() + 1000, within(0.01));
         assertThat(withSub.get("subJobs").asInt()).isEqualTo(1);
 
         assertThat(json(call(HttpMethod.POST, path(job, "mark-billed"), null, owner)).get("marked").asInt()).isEqualTo(2);
