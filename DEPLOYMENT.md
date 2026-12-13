@@ -17,7 +17,7 @@ Kenttä runs in two ways:
 ### First deployment
 
 1. In Render: **New > Blueprint**, connect GitHub, pick this repository and branch `main`.
-2. Review the two resources and the plans, then **Apply**. Render generates `JWT_SECRET` and wires the database settings in.
+2. Review the two resources and the plans, then **Apply**. Render generates `JWT_SECRET` and `APP_SECRET_KEY` and wires the database settings in.
 3. Wait for the first deploy (about 5–10 minutes: it builds the website and the server). On first start Flyway creates the database schema.
 4. Open the service's address (`https://kentta.onrender.com` or similar, shown in Render) and use **Luo yritystili** to create the first company.
 
@@ -32,6 +32,7 @@ Set by the Blueprint:
 | `SPRING_PROFILES_ACTIVE` | `prod` |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | From `kentta-db` |
 | `JWT_SECRET` | Generated. Signs login tokens; changing it logs everyone out. |
+| `APP_SECRET_KEY` | Generated. Encrypts stored secrets such as integration credentials (at least 32 characters). The server does not start without it. Changing it makes stored secrets unreadable. |
 
 Optional:
 
@@ -56,7 +57,7 @@ Paid Render PostgreSQL plans take daily backups. Check the retention for your pl
 
 Production builds and changes its schema only with Flyway, from `src/main/resources/db/migration` (SQL files, plus Java migrations in `src/main/java/db/migration`). Hibernate then validates the entities against it (`ddl-auto=validate`). Development and tests build the schema from the entities.
 
-When you change an entity, add the next migration, e.g. `V7__site_diary.sql`. Never edit a migration that has run in production. `SchemaMigrationTest` fails if the entities and migrations disagree.
+When you change an entity, add the next migration, e.g. `V10__site_diary.sql`. Never edit a migration that has run in production. `SchemaMigrationTest` fails if the entities and migrations disagree.
 
 After renaming or deleting a migration locally, run `mvn clean`: stale copies in `target/` otherwise make Flyway refuse to start.
 
@@ -64,11 +65,12 @@ After renaming or deleting a migration locally, run `mvn clean`: stale copies in
 
 ```bash
 createdb kentta
-cd frontend && NEXT_PUBLIC_API_BASE=/api npm run build && cd ..
+cd frontend && NEXT_PUBLIC_API_BASE=/api/v1 npm run build && cd ..
 cp -r frontend/out src/main/resources/static     # what the Dockerfile does; ignored by git
 mvn -DskipTests clean package
 SPRING_PROFILES_ACTIVE=prod PORT=10000 DB_HOST=localhost DB_NAME=kentta \
   DB_USERNAME=... DB_PASSWORD=... JWT_SECRET="$(openssl rand -base64 32)" \
+  APP_SECRET_KEY="$(openssl rand -base64 32)" \
   java -jar target/erp-backend-0.0.1-SNAPSHOT.jar
 ```
 
@@ -91,5 +93,8 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 
 - Login returns a signed bearer token (HS256, 12 hours). The company always comes from the token (controllers take a `@CompanyId` parameter), never from a header or the host name.
 - Five failed logins lock an email address for 15 minutes. The counter is kept in memory, per server instance.
-- `/api/**` requires login, except login, sign-up, invite acceptance and the customer portal. `/actuator/health` is public for Render's health check; other actuator endpoints are admin-only. Everything else is the public website.
+- `/api/**` requires login, except login, sign-up, invite acceptance, the customer portal and the OpenAPI description. `/api/admin/**` and actuator endpoints other than `/actuator/health` are for owners. Everything else is the public website.
+- Roles: see the README. Read-only users are refused every change (any method other than GET) in one place, `SecurityConfig`.
+- The audit log (`audit_log`) records logins, failed logins, sign-ups, invites, user changes and company changes, with the user and IP address. Owners read it at `/api/v1/admin/audit-log`. Never log passwords, tokens or secrets in it.
+- Stored secrets are encrypted with AES-256-GCM (`SecretCipher`), bound to their company.
 - The demo data seed never runs with the `prod` profile.

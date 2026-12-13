@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
-@PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+@PreAuthorize("hasRole('TECHNICIAN')")
 public class DashboardController {
 
     private final DashboardService dashboardService;

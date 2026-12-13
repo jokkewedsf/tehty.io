@@ -19,7 +19,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/technicians")
-@PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+@PreAuthorize("hasRole('TECHNICIAN')")
 public class TechnicianController {
 
     /** Calendar colours, given out in a stable order. */
@@ -43,7 +43,7 @@ public class TechnicianController {
             result.add(new TechnicianSummary(user.getId(), user.getFirstName() + " " + user.getLastName(),
                 COLOURS[i % COLOURS.length], "", user.getRole().name()));
         }
-        result.sort(Comparator.comparing((TechnicianSummary tech) -> !Role.FIELD_WORKER.name().equals(tech.role())));
+        result.sort(Comparator.comparing((TechnicianSummary tech) -> !Role.TECHNICIAN.name().equals(tech.role())));
         return result;
     }
 

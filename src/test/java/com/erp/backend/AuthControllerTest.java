@@ -45,12 +45,12 @@ class AuthControllerTest {
 
     @Test
     void loginReturnsATokenThatAuthenticatesRequests() throws Exception {
-        String email = createUser(Role.ADMIN);
+        String email = createUser(Role.OWNER);
         JsonNode session = json(postJson("/api/auth/login", Map.of("email", email.toUpperCase(), "password", PASSWORD))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.token").isString())
             .andExpect(jsonPath("$.expiresAt").isString())
-            .andExpect(jsonPath("$.role").value("ADMIN")));
+            .andExpect(jsonPath("$.role").value("OWNER")));
 
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + session.get("token").asText()))
             .andExpect(status().isOk())
@@ -71,7 +71,7 @@ class AuthControllerTest {
 
     @Test
     void wrongPasswordIsRejectedAndRepeatedFailuresLockTheAccount() throws Exception {
-        String email = createUser(Role.ADMIN);
+        String email = createUser(Role.OWNER);
         for (int i = 0; i < 5; i++) {
             postJson("/api/auth/login", Map.of("email", email, "password", "wrong-password"))
                 .andExpect(status().isUnauthorized());
@@ -82,7 +82,7 @@ class AuthControllerTest {
 
     @Test
     void deactivatedUsersTokenStopsWorking() throws Exception {
-        String email = createUser(Role.FIELD_WORKER);
+        String email = createUser(Role.TECHNICIAN);
         String token = TestAuth.login(mockMvc, email, PASSWORD);
         User user = userRepository.findByEmail(email).orElseThrow();
         user.setActive(false);
@@ -99,7 +99,7 @@ class AuthControllerTest {
         String email = "owner-" + UUID.randomUUID() + "@example.fi";
         JsonNode session = json(postJson("/api/auth/signup", signUp("Putki ja Lämpö Oy " + UUID.randomUUID(), "0112038-9", email))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.role").value("ADMIN"))
+            .andExpect(jsonPath("$.role").value("OWNER"))
             .andExpect(jsonPath("$.token").isString()));
 
         Tenant tenant = tenantRepository.findById(session.get("tenantId").asLong()).orElseThrow();
@@ -134,12 +134,12 @@ class AuthControllerTest {
 
     @Test
     void adminInvitesAUserWhoAcceptsAndLogsIn() throws Exception {
-        String admin = createUser(Role.ADMIN);
+        String admin = createUser(Role.OWNER);
         String invitee = "asentaja-" + UUID.randomUUID() + "@example.fi";
         JsonNode created = json(mockMvc.perform(post("/api/admin/invites")
                 .with(TestAuth.as(mockMvc, admin, PASSWORD))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(JSON.writeValueAsString(Map.of("email", invitee, "firstName", "Aino", "lastName", "Asentaja", "role", "FIELD_WORKER"))))
+                .content(JSON.writeValueAsString(Map.of("email", invitee, "firstName", "Aino", "lastName", "Asentaja", "role", "TECHNICIAN"))))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.link").isString()));
         String token = created.get("link").asText().replaceAll(".*token=", "");
@@ -151,7 +151,7 @@ class AuthControllerTest {
 
         postJson("/api/auth/invites/accept", Map.of("token", token, "password", PASSWORD))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.role").value("FIELD_WORKER"))
+            .andExpect(jsonPath("$.role").value("TECHNICIAN"))
             .andExpect(jsonPath("$.token").isString());
 
         // The link works once.
@@ -162,14 +162,14 @@ class AuthControllerTest {
 
     @Test
     void fieldWorkersCannotInviteAndRevokedInvitesCannotBeUsed() throws Exception {
-        String worker = createUser(Role.FIELD_WORKER);
+        String worker = createUser(Role.TECHNICIAN);
         mockMvc.perform(post("/api/admin/invites")
                 .with(TestAuth.as(mockMvc, worker, PASSWORD))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"x@example.fi\",\"firstName\":\"X\",\"lastName\":\"Y\"}"))
             .andExpect(status().isForbidden());
 
-        String admin = createUser(Role.ADMIN);
+        String admin = createUser(Role.OWNER);
         JsonNode created = json(mockMvc.perform(post("/api/admin/invites")
                 .with(TestAuth.as(mockMvc, admin, PASSWORD))
                 .contentType(MediaType.APPLICATION_JSON)

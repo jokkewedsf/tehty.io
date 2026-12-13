@@ -41,7 +41,7 @@ public class ContractBillingController {
     }
 
     @GetMapping("/billing")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public BillingSummary billing(@CompanyId Long tenantId, @PathVariable Long projectId) {
         InvoiceService.Pending pending = invoiceService.pendingForProject(tenantId, projectId);
         List<ProjectInstalment> instalments = billingService.instalments(tenantId, projectId);
@@ -49,14 +49,14 @@ public class ContractBillingController {
     }
 
     @PutMapping("/billing")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public Map<String, Object> setMode(@CompanyId Long tenantId, @PathVariable Long projectId, @RequestBody ModeRequest request) {
         Project project = billingService.setMode(tenantId, projectId, request.mode(), request.workSharePercent());
         return Map.of("mode", project.getBillingMode().name());
     }
 
     @PostMapping("/instalments")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<InstalmentRow> addInstalment(@CompanyId Long tenantId, @PathVariable Long projectId,
                                                        @RequestBody InstalmentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(InstalmentRow.from(
@@ -64,7 +64,7 @@ public class ContractBillingController {
     }
 
     @PutMapping("/instalments/{instalmentId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public InstalmentRow updateInstalment(@CompanyId Long tenantId, @PathVariable Long projectId, @PathVariable Long instalmentId,
                                           @RequestBody InstalmentRequest request) {
         return InstalmentRow.from(billingService.updateInstalment(tenantId, projectId, instalmentId, request.name(),
@@ -72,14 +72,14 @@ public class ContractBillingController {
     }
 
     @DeleteMapping("/instalments/{instalmentId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<Void> deleteInstalment(@CompanyId Long tenantId, @PathVariable Long projectId, @PathVariable Long instalmentId) {
         billingService.deleteInstalment(tenantId, projectId, instalmentId);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/instalments/{instalmentId}/invoice")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public InvoiceController.InvoiceSummary invoiceInstalment(@CompanyId Long tenantId, @PathVariable Long projectId,
                                                               @PathVariable Long instalmentId) {
         return InvoiceController.InvoiceSummary.from(invoiceService.invoiceInstalment(tenantId, projectId, instalmentId));
@@ -99,7 +99,7 @@ public class ContractBillingController {
     }
 
     @PutMapping("/extra-works/{workId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ExtraWorkRow updateExtraWork(@CompanyId Long tenantId, @PathVariable Long projectId, @PathVariable Long workId,
                                         @RequestBody ExtraWorkRequest request) {
         return ExtraWorkRow.from(billingService.updateExtraWork(tenantId, projectId, workId, request.title(),
@@ -107,7 +107,7 @@ public class ContractBillingController {
     }
 
     @DeleteMapping("/extra-works/{workId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<Void> deleteExtraWork(@CompanyId Long tenantId, @PathVariable Long projectId, @PathVariable Long workId) {
         billingService.deleteExtraWork(tenantId, projectId, workId);
         return ResponseEntity.noContent().build();
@@ -115,7 +115,7 @@ public class ContractBillingController {
 
     /** A link the customer opens to approve or reject the extra work. */
     @PostMapping("/extra-works/{workId}/share")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public Map<String, String> shareExtraWork(@CompanyId Long tenantId, @PathVariable Long projectId, @PathVariable Long workId) {
         ExtraWork work = billingService.shareExtraWork(tenantId, projectId, workId);
         String base = appUrl.isBlank() ? ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString() : appUrl;
@@ -123,7 +123,7 @@ public class ContractBillingController {
     }
 
     @PostMapping("/extra-works/{workId}/decision")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ExtraWorkRow recordDecision(@CompanyId Long tenantId, @PathVariable Long projectId, @PathVariable Long workId,
                                        @RequestBody DecisionRequest request) {
         return ExtraWorkRow.from(billingService.recordDecision(tenantId, projectId, workId, "APPROVED".equals(request.decision()), request.name()));

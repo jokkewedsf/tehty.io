@@ -55,7 +55,7 @@ class TaskServiceTest {
         user.setLastName("Worker");
         user.setEmail("emma@tasktenant.fi");
         user.setPassword("secret");
-        user.setRole(Role.FIELD_WORKER);
+        user.setRole(Role.TECHNICIAN);
         user = userRepository.save(user);
 
         Project project = new Project();

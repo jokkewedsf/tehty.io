@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/projects")
-@PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+@PreAuthorize("hasRole('TECHNICIAN')")
 public class ProjectController {
 
     private final ProjectRepository projectRepository;
@@ -168,7 +168,7 @@ public class ProjectController {
     }
 
     @PostMapping("/{projectId}/invoices")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<InvoiceController.InvoiceSummary> invoiceProject(@CompanyId Long tenantId,
                                                                            @PathVariable Long projectId) {
         return ResponseEntity.ok(InvoiceController.InvoiceSummary.from(invoiceService.generateFromProject(tenantId, projectId)));
@@ -251,7 +251,7 @@ public class ProjectController {
     }
 
     @GetMapping("/{projectId}/profitability")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<ProjectProfitability> profitability(@CompanyId Long tenantId,
                                                               @PathVariable Long projectId) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)

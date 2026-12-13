@@ -42,3 +42,6 @@ services:
       # Signs login tokens. Changing it logs everyone out.
       - key: JWT_SECRET
         generateValue: true
+      # Encrypts stored secrets such as integration credentials. Changing it makes them unreadable.
+      - key: APP_SECRET_KEY
+        generateValue: true

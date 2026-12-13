@@ -1,5 +1,16 @@
 package com.erp.backend.config;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import com.erp.backend.enums.Role;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+
 import com.erp.backend.repositories.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,15 +53,53 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
-                    "/api/auth/health", "/api/auth/invites/**", "/api/portal/**").permitAll()
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                    "/api/auth/health", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("OWNER")
+                // Read-only users may look but never change anything.
+                .requestMatchers(SecurityConfig::isWrite).access((authentication, context) ->
+                    new AuthorizationDecision(isAuthenticated(authentication.get()) && !isReadOnly(authentication.get())))
                 .requestMatchers("/api/**").authenticated()
-                .requestMatchers("/actuator/**").hasRole("ADMIN")
+                .requestMatchers("/actuator/**").hasRole("OWNER")
                 // Everything else is the bundled website (HTML, scripts, fonts): public by design.
                 .anyRequest().permitAll())
+            .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, denied) -> {
+                Authentication user = SecurityContextHolder.getContext().getAuthentication();
+                String message = user != null && isReadOnly(user)
+                    ? "Sinulla on lukuoikeus, joten et voi muuttaa tietoja."
+                    : "Sinulla ei ole oikeutta tähän toimintoon.";
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"message\":\"" + message + "\"}");
+            }))
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 
         return http.build();
+    }
+
+    /** Owner includes office, office includes technician; read-only reads what the office reads. */
+    @Bean
+    static RoleHierarchy roleHierarchy() {
+        return RoleHierarchyImpl.fromHierarchy("""
+            ROLE_OWNER > ROLE_OFFICE
+            ROLE_READ_ONLY > ROLE_OFFICE
+            ROLE_OFFICE > ROLE_TECHNICIAN
+            """);
+    }
+
+    private static boolean isWrite(HttpServletRequest request) {
+        String method = request.getMethod();
+        return request.getRequestURI().startsWith(request.getContextPath() + "/api/")
+            && !("GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method));
+    }
+
+    private static boolean isAuthenticated(Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated()
+            && !(authentication instanceof AnonymousAuthenticationToken);
+    }
+
+    private static boolean isReadOnly(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+            .anyMatch(authority -> ("ROLE_" + Role.READ_ONLY.name()).equals(authority.getAuthority()));
     }
 
     @Bean

@@ -6,13 +6,13 @@ Kenttä is an operations system (toiminnanohjausjärjestelmä) for Finnish const
 - **Frontend:** Next.js static export (`frontend/`), bundled into the backend for production
 - **Hosting:** Render, Frankfurt (`render.yaml`); a browser-only demo on GitHub Pages
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture and the roadmap to a multi-tenant SaaS.
 
 ## Features
 
 | Area | What it does |
 | --- | --- |
-| Companies and users | Self-serve sign-up with business ID check; admins invite users with one-time links; admin and field worker roles; login tokens |
+| Companies and users | Self-serve sign-up with business ID check; owners invite users with one-time links; four roles (below); login tokens; audit log |
 | Company settings | Address, contact details, IBAN/BIC, payment term; work types with hourly and cost rates |
 | Customers and quotes | Quotes priced from work type rates and the company's materials; customer portal where the customer accepts or rejects; quote to job |
 | Jobs | Job sheet, dispatch calendar, My Day on the phone with timer, photos, checklist and customer signature |
@@ -22,14 +22,38 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it.
 | Invoicing | Invoice from a job's unbilled hours and materials; Finnish reference number and bank barcode; PDF; household tax credit estimate |
 | Reports | Open, overdue and paid invoices; every job's costs, invoicing and margin |
 
-Field workers see their work tools only; quotes, invoices, reports and purchase invoices are for admins.
+## Roles
+
+| Role | Can |
+| --- | --- |
+| Owner (`OWNER`) | Everything, including users, company details and the audit log |
+| Office (`OFFICE`) | Quotes, jobs, invoicing, purchase invoices, reports, approving hours |
+| Technician (`TECHNICIAN`) | Own day, hours, materials, checklists, photos, extra work |
+| Read-only (`READ_ONLY`) | Sees what the office sees; every change is refused |
+
+Owner includes office and office includes technician, so access rules name the lowest role allowed (`@PreAuthorize("hasRole('OFFICE')")`).
+
+## API
+
+The REST API is versioned: `/api/v1/...`. The unversioned `/api/...` paths are an alias kept for older links and clients. The OpenAPI description is at `/api/v1/openapi.json`. Log in with `POST /api/v1/auth/login` and send the token as `Authorization: Bearer <token>`.
 
 ## Development
 
 ```bash
-mvn test                         # backend tests
+mvn test                         # backend tests on an in-memory H2 database
 mvn spring-boot:run              # API on :8080, in-memory database with demo data
 cd frontend && npm ci && npm test && npm run dev
 ```
 
-Demo login: `admin@demo.local` / `admin123` (admin), `field@demo.local` / `field123` (field worker).
+Demo login: `admin@demo.local` / `admin123` (owner), `field@demo.local` / `field123` (technician).
+
+### Tests on PostgreSQL
+
+CI (`.github/workflows/ci.yml`) runs on every pull request: the backend tests on PostgreSQL 16 with the real Flyway migrations, and the frontend tests, lint, type check and build. To run the PostgreSQL tests locally:
+
+```bash
+createdb kentta_test             # owned by a user kentta / kentta, or set DB_URL, DB_USERNAME, DB_PASSWORD
+mvn test -Dspring.profiles.active=pgtest
+```
+
+The test database is wiped at the start of each run.

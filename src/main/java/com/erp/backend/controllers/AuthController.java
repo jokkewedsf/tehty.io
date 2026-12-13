@@ -4,6 +4,7 @@ import com.erp.backend.config.CurrentTenant;
 import com.erp.backend.entities.User;
 import com.erp.backend.entities.UserInvite;
 import com.erp.backend.services.AccountService;
+import com.erp.backend.services.AuditService;
 import com.erp.backend.services.LoginAttemptService;
 import com.erp.backend.services.TokenService;
 import org.springframework.http.HttpStatus;
@@ -26,17 +27,20 @@ public class AuthController {
     private final LoginAttemptService loginAttempts;
     private final AccountService accountService;
     private final CurrentTenant currentTenant;
+    private final AuditService audit;
 
     public AuthController(AuthenticationManager authenticationManager,
                           TokenService tokenService,
                           LoginAttemptService loginAttempts,
                           AccountService accountService,
-                          CurrentTenant currentTenant) {
+                          CurrentTenant currentTenant,
+                          AuditService audit) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
         this.loginAttempts = loginAttempts;
         this.accountService = accountService;
         this.currentTenant = currentTenant;
+        this.audit = audit;
     }
 
     @PostMapping("/login")
@@ -50,9 +54,12 @@ public class AuthController {
             Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(email, request.password()));
             loginAttempts.succeeded(email);
-            return ResponseEntity.ok(session((User) authentication.getPrincipal()));
+            User user = (User) authentication.getPrincipal();
+            audit.recordFor(user, "auth.login", null);
+            return ResponseEntity.ok(session(user));
         } catch (AuthenticationException e) {
             loginAttempts.failed(email);
+            audit.recordFailedLogin(email);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("message", "Virheellinen sähköposti tai salasana"));
         }
@@ -62,6 +69,7 @@ public class AuthController {
     @PostMapping("/signup")
     public ResponseEntity<Map<String, Object>> signUp(@RequestBody AccountService.SignUp request) {
         User admin = accountService.signUp(request);
+        audit.recordFor(admin, "account.signup", "Yritys: " + admin.getTenant().getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(session(admin));
     }
 
@@ -86,6 +94,7 @@ public class AuthController {
     @PostMapping("/invites/accept")
     public ResponseEntity<Map<String, Object>> acceptInvite(@RequestBody AcceptInviteRequest request) {
         User user = accountService.acceptInvite(request.token(), request.password());
+        audit.recordFor(user, "invite.accepted", "Rooli: " + user.getRole().name());
         return ResponseEntity.status(HttpStatus.CREATED).body(session(user));
     }
 

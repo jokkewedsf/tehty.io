@@ -4,7 +4,7 @@ WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
-ENV NEXT_PUBLIC_API_BASE=/api
+ENV NEXT_PUBLIC_API_BASE=/api/v1
 RUN npm test && npm run build
 
 # 2. The API, with the website bundled in as static files.

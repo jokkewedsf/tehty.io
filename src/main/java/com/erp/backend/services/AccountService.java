@@ -74,7 +74,7 @@ public class AccountService {
         workTypeService.createDefaults(tenant.getId());
 
         return userRepository.save(newUser(tenant, required(request.firstName(), "Etunimi puuttuu"),
-            required(request.lastName(), "Sukunimi puuttuu"), email, request.password(), Role.ADMIN));
+            required(request.lastName(), "Sukunimi puuttuu"), email, request.password(), Role.OWNER));
     }
 
     /** Creates an invite and returns the one-time token. The token itself is never stored. */
@@ -82,7 +82,7 @@ public class AccountService {
     public CreatedInvite invite(User admin, NewInvite request) {
         String email = normalizeEmail(request.email());
         ensureEmailFree(email);
-        Role role = request.role() == null ? Role.FIELD_WORKER : request.role();
+        Role role = request.role() == null ? Role.TECHNICIAN : request.role();
 
         String token = randomToken();
         Instant now = clock.instant();

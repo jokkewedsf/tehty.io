@@ -183,6 +183,6 @@ export function buildSeed(): DemoDb {
 }
 
 export const DEMO_USERS = [
-  { email: "admin@demo.local", password: "admin123", name: "Emilia Laine", role: "ADMIN", tenantId: "1", userId: 1 },
-  { email: "field@demo.local", password: "field123", name: "Mika Korhonen", role: "FIELD_WORKER", tenantId: "1", userId: 2 },
+  { email: "admin@demo.local", password: "admin123", name: "Emilia Laine", role: "OWNER", tenantId: "1", userId: 1 },
+  { email: "field@demo.local", password: "field123", name: "Mika Korhonen", role: "TECHNICIAN", tenantId: "1", userId: 2 },
 ];
