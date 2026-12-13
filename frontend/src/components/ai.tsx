@@ -14,7 +14,7 @@ import { Field, Modal } from "./ui";
  */
 
 export type AiFeatureKey = "JOB_REPORT" | "FORM_FILL" | "CHECKLIST" | "WORK_DESCRIPTION" | "QUOTE_FROM_REQUEST" | "INVOICE_CHECK"
-  | "JOB_INSIGHT" | "COMPLAINT_TRIAGE" | "SUPPLIER_INVOICE";
+  | "JOB_INSIGHT" | "COMPLAINT_TRIAGE" | "SUPPLIER_INVOICE" | "IMPORT_MAPPING";
 
 export type AiStatus = {
   available: boolean;

@@ -890,3 +890,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ai-meter span { display: block; height: 100%; background: var(--accent); }
 .create-modal label.file-pick { display: inline-flex; grid-auto-flow: column; align-items: center; gap: 6px; margin-top: 0; color: var(--ink); font-size: 14px; }
 .create-modal .ai-section details > summary, .create-modal details.ai-section > summary { cursor: pointer; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.import-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.import-kinds .template-card { text-align: left; display: grid; gap: 4px; }
+.import-kinds .template-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.import-page label.file-pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.import-mapping select { min-width: 200px; min-height: 40px; }
+.import-save { display: grid; gap: 6px; margin: 12px 0; max-width: 420px; }
+.import-save input { min-height: 40px; }
+.table-scroll { overflow-x: auto; }

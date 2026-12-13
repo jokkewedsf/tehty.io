@@ -22,6 +22,7 @@ import { BoardsView } from "./boards-view";
 import { CalendarView } from "./calendar-view";
 import { FormTemplatesView } from "./form-templates-view";
 import { AiUsageView } from "./ai-usage-view";
+import { ImportView } from "./import-view";
 import { QuotesPipeline } from "./quotes-pipeline";
 import { ReportsView } from "./reports-view";
 
@@ -30,7 +31,7 @@ const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
 };
 
 /** Pages that show the company's sales and finances: owner, office and read-only users. */
-const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly"];
+const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti"];
 
 export function KenttaApp() {
   return <I18nProvider><App /></I18nProvider>;
@@ -208,6 +209,7 @@ function App() {
             {section === "Taulut" && <BoardsView search={search} userId={session.userId} canManage={session.role === "OWNER" || session.role === "OFFICE"} readOnly={isReadOnly(session.role)} />}
             {section === "Lomakepohjat" && <FormTemplatesView canEdit={session.role === "OWNER" || session.role === "OFFICE"} />}
             {section === "Tekoäly" && <AiUsageView />}
+            {section === "Tuonti" && <ImportView />}
             {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}

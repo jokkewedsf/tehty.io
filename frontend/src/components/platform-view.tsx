@@ -527,7 +527,7 @@ type PlatformAi = { configured: boolean; provider: string; features: AiFeatureSe
 const AI_FEATURE_LABEL: Record<string, string> = {
   JOB_REPORT: "Työraportti muistiinpanoista", FORM_FILL: "Lomakkeen täyttö kuvista", CHECKLIST: "Tehtävälistan ehdotus", WORK_DESCRIPTION: "Työn kuvaus asiakkaalle",
   QUOTE_FROM_REQUEST: "Tarjous tarjouspyynnöstä", INVOICE_CHECK: "Laskun tarkistus", JOB_INSIGHT: "Työn tilannekatsaus", COMPLAINT_TRIAGE: "Reklamaation käsittely",
-  SUPPLIER_INVOICE: "Ostolaskun luku", DEMO_COMPANY: "Demo yrityksen tiedoista",
+  SUPPLIER_INVOICE: "Ostolaskun luku", DEMO_COMPANY: "Demo yrityksen tiedoista", IMPORT_MAPPING: "Tuonnin sarakkeiden tunnistus",
 };
 
 /** AI: whether a key is set, each feature's model, effort and prompt, and this month's use per company. */
