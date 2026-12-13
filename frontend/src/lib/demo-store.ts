@@ -405,6 +405,10 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (hub.handled) return hub.result;
   const forms = formTemplateRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (forms.handled) return forms.result;
+  if (path.startsWith("/imports")) {
+    if (method === "GET" && path === "/imports") return [];
+    throw new DemoError("Tiedostojen tuonti toimii oikeassa palvelussa, ei selaimen demossa.");
+  }
   const ai = aiRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (ai.handled) return ai.result;
 

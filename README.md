@@ -31,6 +31,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, [docs/ARCHITECT
 | Languages | Finnish (default), Swedish and English for the menu, login and the technician's screens; the rest of the app is still Finnish |
 | First steps | Checklist on the home page for a new company's owner and office, ticked from the company's own data |
 | AI assistant | Drafts that a person checks before saving: site diary from typed or dictated notes and photos, forms filled from photos of meters and type plates, suggested task lists, customer-facing work descriptions, quote requests from pasted emails or Urakkamaailma listings, billing check before invoicing, job status summary with a profitability warning, complaint handling with a reply draft, supplier invoices read from PDF and matched to purchase orders, sales demo from company info. Every draft is logged with its cost; monthly limit per company (Asetukset > Tekoäly) |
+| Import | Customers and price lists from Excel or CSV in four steps (Asetukset > Tuonti): columns recognised from Finnish, Swedish and English headers or suggested by AI, preview of every row (new, update, unchanged, duplicate, error), saved column orders, templates, undo of a whole import. Customers are matched by Y-tunnus or name, products by product code, so a new supplier price list updates prices |
 | Feature switches | Platform admins turn features on or off for all companies or one (Ylläpito > Ominaisuudet); for example the "mobile apps coming soon" note |
 
 ## Roles

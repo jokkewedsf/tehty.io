@@ -20,4 +20,8 @@ public interface MaterialRepository extends JpaRepository<Material, Long> {
 
     @Query("SELECT m FROM Material m WHERE m.tenant.id = :tenantId AND m.stockQuantity < m.reorderPoint")
     List<Material> findLowStockItems(@Param("tenantId") Long tenantId);
+
+    /** How many job rows use the material (a used material is not removed when an import is undone). */
+    @Query("select count(jm) from JobMaterial jm where jm.material.id = :materialId")
+    Long countUses(@Param("materialId") Long materialId);
 }
