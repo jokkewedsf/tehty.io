@@ -112,7 +112,7 @@ public class AccountService {
     public UserInvite findUsableInvite(String token) {
         UserInvite invite = inviteRepository.findByTokenHash(hash(required(token, "Kutsu puuttuu")))
             .orElseThrow(() -> new IllegalArgumentException("Kutsu ei ole voimassa"));
-        if (!invite.isUsable(clock.instant())) {
+        if (!invite.isUsable(clock.instant()) || !invite.getTenant().isActive()) {
             throw new IllegalArgumentException("Kutsu ei ole voimassa");
         }
         return invite;

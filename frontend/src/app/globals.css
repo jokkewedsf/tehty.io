@@ -440,3 +440,24 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .dns-records dd { margin: 0; overflow-wrap: anywhere; }
 .dns-records code { background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 .readonly-banner a { color: inherit; font-weight: 600; }
+
+/* Platform administration */
+.support-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 16px; background: #7a2e0e; color: #fff; font-size: 13px; }
+.support-banner button { border: 1px solid rgba(255, 255, 255, 0.6); background: transparent; color: #fff; border-radius: var(--radius-sm); height: 30px; padding: 0 10px; white-space: nowrap; }
+.platform-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.platform-toolbar .invoice-filters { margin-bottom: 0; }
+.platform-search { width: 280px; }
+.platform-table tbody tr { cursor: pointer; }
+.platform-table tbody tr:hover td, .platform-table tbody tr.selected td { background: var(--surface-2); }
+.platform-table td span { display: block; color: var(--muted); font-size: 12px; }
+.purchase-status.deleted { background: var(--bad-soft); color: var(--bad); }
+.tenant-panel { align-self: start; }
+.tenant-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.ghost-button.danger { color: var(--bad); border-color: var(--bad-soft); }
+.tenant-user { align-items: center; }
+.tenant-user span small, .audit-row small { display: block; color: var(--muted); font-size: 12px; }
+.audit-list { display: grid; }
+.audit-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.audit-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.audit-support { font-style: normal; font-size: 11px; font-weight: 600; color: #7a2e0e; background: #fde9dc; border-radius: 99px; padding: 1px 7px; margin-left: 6px; }
+@media (max-width: 900px) { .platform-search { width: 100%; } .support-banner { flex-direction: column; align-items: stretch; } }

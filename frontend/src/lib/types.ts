@@ -8,6 +8,10 @@ export type Session = {
   company?: string;
   /** The company's address, e.g. https://putki-lampo.tehty.io; absent without company subdomains. */
   url?: string | null;
+  /** Manages all companies (the "Ylläpito" section). */
+  platformAdmin?: boolean;
+  /** Set on a support login: the platform admin acting as this user. */
+  impersonatedBy?: string | null;
   token?: string;
   expiresAt?: string;
 };

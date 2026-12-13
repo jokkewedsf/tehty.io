@@ -1,5 +1,9 @@
 package com.erp.backend.entities;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
+import java.time.Instant;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -82,6 +86,46 @@ public class Tenant {
 
     private static String nonBlank(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    /** ACTIVE works normally; SUSPENDED and DELETED lock everyone out (see platform administration). */
+    public enum Status { ACTIVE, SUSPENDED, DELETED }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Getter
+    @Setter
+    private Status status = Status.ACTIVE;
+
+    /** TRIAL until a paid plan is chosen (plans and limits come with billing). */
+    @Column(nullable = false, length = 20)
+    @Getter
+    @Setter
+    private String plan = "TRIAL";
+
+    @Getter
+    @Setter
+    private Instant trialEndsAt;
+
+    @Getter
+    @Setter
+    private Instant createdAt;
+
+    @Getter
+    @Setter
+    private Instant suspendedAt;
+
+    @Column(length = 500)
+    @Getter
+    @Setter
+    private String suspendedReason;
+
+    @Getter
+    @Setter
+    private Instant deletedAt;
+
+    public boolean isActive() {
+        return status == Status.ACTIVE;
     }
 
     @OneToMany(mappedBy = "tenant", cascade = CascadeType.ALL)

@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.erp.backend.enums.Role;
+import com.erp.backend.platform.PlatformAdmins;
 import com.erp.backend.tenancy.TenantScopeFilter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
@@ -57,6 +58,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
                     "/api/auth/health", "/api/auth/tenant", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("OWNER")
+                .requestMatchers("/api/platform/**").hasAuthority(PlatformAdmins.ROLE)
                 // Read-only users may look but never change anything.
                 .requestMatchers(SecurityConfig::isWrite).access((authentication, context) ->
                     new AuthorizationDecision(isAuthenticated(authentication.get()) && !isReadOnly(authentication.get())))

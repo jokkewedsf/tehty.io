@@ -43,6 +43,8 @@ public class ProvisioningService {
 
     /** A run left RUNNING longer than this (a crashed server) may be retried. */
     private static final Duration STALE = Duration.ofMinutes(5);
+    /** Length of the free trial a new company starts with. */
+    static final Duration TRIAL = Duration.ofDays(30);
 
     private final ProvisioningRunRepository runs;
     private final ProvisioningLog log;
@@ -130,6 +132,8 @@ public class ProvisioningService {
         tenant.setName(companyName);
         tenant.setBusinessId(businessId.trim());
         tenant.setSubdomain(slug);
+        tenant.setCreatedAt(Instant.now());
+        tenant.setTrialEndsAt(Instant.now().plus(TRIAL));
         tenants.saveAndFlush(tenant);
         step(steps, "company created: id " + tenant.getId() + ", address " + slug);
 

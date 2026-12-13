@@ -49,3 +49,7 @@ services:
       # leave it empty until wildcard DNS works (see DEPLOYMENT.md).
       - key: APP_BASE_DOMAIN
         sync: false
+      # Comma-separated emails of the platform admins who manage all companies (the Ylläpito section).
+      # Sign up with the email first, then set it here.
+      - key: PLATFORM_ADMIN_EMAILS
+        sync: false

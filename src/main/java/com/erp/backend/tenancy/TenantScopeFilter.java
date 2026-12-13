@@ -48,8 +48,12 @@ public class TenantScopeFilter extends OncePerRequestFilter {
         }
     }
 
-    /** A login of one company used at another company's address. */
+    /** A login of one company used at another company's address (platform pages are at the main address only). */
     private static boolean belongsToAnotherCompany(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.startsWith("/api/platform/") && request.getAttribute(HostMatch.REQUEST_ATTRIBUTE) instanceof HostMatch host && host.isTenant()) {
+            return true;
+        }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null && authentication.getPrincipal() instanceof User user
             && request.getAttribute(HostMatch.REQUEST_ATTRIBUTE) instanceof HostMatch host && host.isTenant()
@@ -58,10 +62,12 @@ public class TenantScopeFilter extends OncePerRequestFilter {
 
     private static TenantScope scopeFor(HttpServletRequest request) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String path = request.getRequestURI().substring(request.getContextPath().length());
         if (authentication != null && authentication.getPrincipal() instanceof User user) {
+            // Platform administration works across companies; SecurityConfig lets only platform admins in.
+            if (path.startsWith("/api/platform/")) return TenantScope.SYSTEM;
             return TenantScope.tenant(user.getTenant().getId());
         }
-        String path = request.getRequestURI().substring(request.getContextPath().length());
         for (String prefix : SYSTEM_PATHS) {
             if (path.equals(prefix) || (prefix.endsWith("/") && path.startsWith(prefix))) return TenantScope.SYSTEM;
         }

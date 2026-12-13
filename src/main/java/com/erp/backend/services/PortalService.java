@@ -38,7 +38,9 @@ public class PortalService {
 
     @Transactional(readOnly = true)
     public Quote requireByToken(String token) {
+        // Links of a suspended or deleted company stop working.
         return quoteRepository.findByShareToken(token)
+            .filter(quote -> quote.getTenant().isActive())
             .orElseThrow(() -> new IllegalArgumentException("Asiakaslinkki ei ole voimassa"));
     }
 

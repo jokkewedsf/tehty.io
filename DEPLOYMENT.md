@@ -38,6 +38,8 @@ Optional:
 
 | Variable | When |
 | --- | --- |
+| `PLATFORM_ADMIN_EMAILS` | Your own login email(s), comma-separated: these users see **Ylläpito** and manage all companies. Sign up with the email first, then set it. |
+| `RATE_LIMIT_ENABLED` | `false` to turn off request limits (on by default in production). |
 | `APP_BASE_DOMAIN` | `tehty.io` to give every company its own address `<slug>.tehty.io` (needs wildcard DNS, below). Empty: everyone uses the service's one address. |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | An SMTP server for welcome and other emails (choose an EU provider). Without `SPRING_MAIL_HOST`, emails are only logged. |
 | `EMAIL_FROM` | Sender, default `Kenttä <noreply@tehty.io>`. The provider must allow it (SPF/DKIM for the domain). |
@@ -70,6 +72,17 @@ The certificate for a customer's domain is not issued by the app. Either add the
 ### Backups
 
 Paid Render PostgreSQL plans take daily backups. Check the retention for your plan in the database's **Recovery** tab, and test a restore before customers depend on it.
+
+## Platform administration
+
+Platform admins (`PLATFORM_ADMIN_EMAILS`) get the **Ylläpito** section at the service's main address:
+
+- **Companies:** status, trial end, users and active users, jobs, invoicing this month, photo storage, last activity.
+- **Uusi asiakas:** creates a company through the same provisioning flow as sign-up. The owner gets an email invite to choose a password; the invite link is also shown once, for when email is not set up yet.
+- **Jäädytä / Palauta käyttöön:** a suspended company's users cannot log in, existing logins stop at once, and customer links and invites stop working. Data is kept.
+- **Poista:** the company disappears at once (logins, address and links stop). It can be restored for 30 days; then a nightly job deletes all its data permanently. **Poista pysyvästi nyt** does it at once. Both need the company's name typed to confirm.
+- **Kirjaudu käyttäjänä (support login):** opens the customer's app in a new tab as that user for 30 minutes, with a reason. The tab shows a support banner. The start, and every change made with it, are recorded in the company's own audit log and the platform log, under the admin's name. A support login has no platform rights.
+- **Tapahtumaloki:** the platform's own log.
 
 ## Company isolation in the database
 
@@ -121,6 +134,8 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 - Login returns a signed bearer token (HS256, 12 hours). The company always comes from the token (controllers take a `@CompanyId` parameter). At a company's own address only its users can log in, and another company's token is refused.
 - New companies are created by `ProvisioningService` (sign-up uses it): one transaction, an idempotency key (`Idempotency-Key` header on sign-up), and a log in `provisioning_runs`.
 - Five failed logins lock an email address for 15 minutes. The counter is kept in memory, per server instance.
+- Requests are limited per client address (`RateLimitFilter`): 10 logins a minute, 5 sign-ups an hour, 60 public-link requests and 600 other API requests a minute. Answers are 429 with `Retry-After`. Counters are per server instance.
+- `/api/platform/**` is for platform admins only, and only at the main address (not at a company's address).
 - `/api/**` requires login, except login, sign-up, invite acceptance, the customer portal and the OpenAPI description. `/api/admin/**` and actuator endpoints other than `/actuator/health` are for owners. Everything else is the public website.
 - Roles: see the README. Read-only users are refused every change (any method other than GET) in one place, `SecurityConfig`.
 - The audit log (`audit_log`) records logins, failed logins, sign-ups, invites, user changes and company changes, with the user and IP address. Owners read it at `/api/v1/admin/audit-log`. Never log passwords, tokens or secrets in it.

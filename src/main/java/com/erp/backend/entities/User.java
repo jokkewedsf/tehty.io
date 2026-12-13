@@ -57,6 +57,10 @@ public class User implements UserDetails {
     @Setter
     private boolean active = true;
 
+    @Getter
+    @Setter
+    private java.time.Instant lastLoginAt;
+
     @Override
     public String getPassword() {
         return password;
