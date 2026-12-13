@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"] });
+// Inter 4.1 (latin + latin-ext, weights 400–700) is bundled so the build does not fetch Google Fonts.
+const inter = localFont({
+  src: "./fonts/InterVariable-latin-latin-ext.woff2",
+  weight: "400 700",
+  style: "normal",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Kenttä - Kenttäpalvelut",
