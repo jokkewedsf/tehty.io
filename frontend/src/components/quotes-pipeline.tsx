@@ -10,6 +10,8 @@ import { portalHref } from "@/lib/portal-link";
 import { useData } from "@/lib/use-data";
 import type { Company, Customer, Project, Quote } from "@/lib/types";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
+import { AiButton, useAi } from "./ai";
+import { QuoteRequestDialog, type QuotePrefill } from "./ai-features";
 import { QuoteEditor } from "./quote-editor";
 
 /**
@@ -44,7 +46,9 @@ export function QuotesPipeline({ search }: { search: string }) {
   const [dateField, setDateField] = useState<"created" | "followUp" | "decided">("created");
   const [owner, setOwner] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [creating, setCreating] = useState<"request" | "quote" | null>(null);
+  const [creating, setCreating] = useState<"request" | "quote" | "ai" | null>(null);
+  const [prefill, setPrefill] = useState<QuotePrefill | null>(null);
+  const ai = useAi();
   const [pricing, setPricing] = useState<Quote | null>(null);
   const [error, setError] = useState("");
   const reload = quotes.reload;
@@ -99,6 +103,7 @@ export function QuotesPipeline({ search }: { search: string }) {
         <div className="quick-create">
           <button className="primary-button" type="button" onClick={() => setCreating("request")}><Plus size={16} aria-hidden="true" /> Uusi tarjouspyyntö</button>
           <button className="ghost-button" type="button" onClick={() => setCreating("quote")}><Plus size={16} aria-hidden="true" /> Uusi tarjous</button>
+          {ai.can("QUOTE_FROM_REQUEST") && <AiButton label="Pyyntö tekstistä" onClick={() => setCreating("ai")} />}
         </div>
       </div>
 
@@ -164,23 +169,25 @@ export function QuotesPipeline({ search }: { search: string }) {
         </aside>
       </div>
 
-      {creating === "request" && <RequestEditor people={people.data ?? []} onClose={() => setCreating(null)} onCreated={(quote) => { setCreating(null); setStage("requests"); void quotes.reload().then(() => setSelectedId(quote.id)); }} />}
+      {creating === "ai" && <QuoteRequestDialog onClose={() => setCreating((c) => (c === "ai" ? null : c))} onUse={(p) => { setPrefill(p); setCreating("request"); }} />}
+      {creating === "request" && <RequestEditor people={people.data ?? []} prefill={prefill} onClose={() => { setCreating(null); setPrefill(null); }} onCreated={(quote) => { setCreating(null); setStage("requests"); void quotes.reload().then(() => setSelectedId(quote.id)); }} />}
       {creating === "quote" && <QuoteEditor onClose={() => setCreating(null)} onCreated={(quote) => { setCreating(null); setStage("requests"); void quotes.reload().then(() => setSelectedId(quote.id)); }} />}
       {pricing && <QuoteEditor fromRequest={pricing} onClose={() => setPricing(null)} onCreated={(quote) => { setPricing(null); void quotes.reload().then(() => setSelectedId(quote.id)); }} />}
     </div>
   );
 }
 
-function RequestEditor({ people, onClose, onCreated }: { people: Person[]; onClose: () => void; onCreated: (quote: Quote) => void }) {
+function RequestEditor({ people, prefill, onClose, onCreated }: { people: Person[]; prefill?: QuotePrefill | null; onClose: () => void; onCreated: (quote: Quote) => void }) {
   const customers = useData<Customer[]>("/customers");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   return (
-    <Editor title="Uusi tarjouspyyntö" kicker="Tarjoukset" submitLabel="Tallenna" saving={saving} error={error} onClose={onClose} onSubmit={(event) => {
+    <Editor title="Uusi tarjouspyyntö" kicker={prefill ? "Tekoälyn luonnos – tarkista" : "Tarjoukset"} submitLabel="Tallenna" saving={saving} error={error} onClose={onClose} onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const clientName = String(form.get("clientName") ?? "").trim();
-      const existing = (customers.data ?? []).find((customer) => customer.name.toLowerCase() === clientName.toLowerCase());
+      const existing = (customers.data ?? []).find((customer) => customer.name.toLowerCase() === clientName.toLowerCase())
+        ?? (prefill?.customerId && prefill.clientName.toLowerCase() === clientName.toLowerCase() ? { id: prefill.customerId } : undefined);
       setSaving(true);
       setError("");
       request<Quote>("POST", "/quotes/requests", {
@@ -188,11 +195,11 @@ function RequestEditor({ people, onClose, onCreated }: { people: Person[]; onClo
         ownerId: form.get("ownerId") ? Number(form.get("ownerId")) : null, followUpDate: form.get("followUpDate") || null,
       }).then(onCreated, (failure) => { setError(failure instanceof Error ? failure.message : "Tallennus epäonnistui"); setSaving(false); });
     }}>
-      <Field label="Asiakas"><input name="clientName" required list="request-customers" autoComplete="off" placeholder="Valitse tai kirjoita uusi" /></Field>
+      <Field label="Asiakas"><input name="clientName" required list="request-customers" autoComplete="off" placeholder="Valitse tai kirjoita uusi" defaultValue={prefill?.clientName ?? ""} /></Field>
       <datalist id="request-customers">{(customers.data ?? []).map((customer) => <option key={customer.id} value={customer.name} />)}</datalist>
-      <Field label="Mitä asiakas pyytää"><input name="title" required maxLength={200} placeholder="esim. Kylpyhuoneremontti" /></Field>
-      <Field label="Lisätiedot"><textarea name="description" rows={3} maxLength={4000} placeholder="Koko, toiveet, aikataulu, kuvat sähköpostissa…" /></Field>
-      <Field label="Mistä pyyntö tuli"><select name="source" defaultValue="Puhelin">{SOURCES.map((source) => <option key={source}>{source}</option>)}</select></Field>
+      <Field label="Mitä asiakas pyytää"><input name="title" required maxLength={200} placeholder="esim. Kylpyhuoneremontti" defaultValue={prefill?.title ?? ""} /></Field>
+      <Field label="Lisätiedot"><textarea name="description" rows={prefill ? 10 : 3} maxLength={4000} placeholder="Koko, toiveet, aikataulu, kuvat sähköpostissa…" defaultValue={prefill?.description ?? ""} /></Field>
+      <Field label="Mistä pyyntö tuli"><select name="source" defaultValue={SOURCES.find((source) => prefill?.source && source.toLowerCase() === prefill.source.toLowerCase()) ?? (prefill?.source ? "Muu" : "Puhelin")}>{SOURCES.map((source) => <option key={source}>{source}</option>)}</select></Field>
       <Field label="Vastuuhenkilö"><select name="ownerId" defaultValue=""><option value="">Ei vielä</option>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>
       <Field label="Seuraava yhteydenotto"><input name="followUpDate" type="date" defaultValue={new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)} /></Field>
     </Editor>

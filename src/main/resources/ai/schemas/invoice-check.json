@@ -1,0 +1,81 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "string"
+    },
+    "readyToInvoice": {
+      "type": "boolean"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "title",
+          "detail"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "suggestedLines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "invoiceText": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "summary",
+    "readyToInvoice",
+    "findings",
+    "suggestedLines",
+    "invoiceText"
+  ],
+  "additionalProperties": false
+}

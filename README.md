@@ -30,6 +30,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, [docs/ARCHITECT
 | Phone app | Installable from the browser (home screen); the technician's work card works without a connection and sends its entries when the connection returns, each exactly once |
 | Languages | Finnish (default), Swedish and English for the menu, login and the technician's screens; the rest of the app is still Finnish |
 | First steps | Checklist on the home page for a new company's owner and office, ticked from the company's own data |
+| AI assistant | Drafts that a person checks before saving: site diary from typed or dictated notes and photos, forms filled from photos of meters and type plates, suggested task lists, customer-facing work descriptions, quote requests from pasted emails or Urakkamaailma listings, billing check before invoicing, job status summary with a profitability warning, complaint handling with a reply draft, supplier invoices read from PDF and matched to purchase orders, sales demo from company info. Every draft is logged with its cost; monthly limit per company (Asetukset > Tekoäly) |
 | Feature switches | Platform admins turn features on or off for all companies or one (Ylläpito > Ominaisuudet); for example the "mobile apps coming soon" note |
 
 ## Roles

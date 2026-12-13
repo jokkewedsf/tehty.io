@@ -7,6 +7,8 @@ import { formatEuro, money } from "@/lib/money";
 import type { BudgetLineOption, Project, PurchaseInvoice } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage } from "./ui";
+import { AiButton, useAi } from "./ai";
+import { SupplierInvoiceDialog } from "./ai-features";
 
 /** VAT choices for a purchase invoice. "custom" lets the amount be typed, e.g. for mixed rates. */
 const VAT_CHOICES = [
@@ -35,6 +37,9 @@ export function PurchasesView({ search }: { search: string }) {
   const [editing, setEditing] = useState<PurchaseInvoice | "new" | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const ai = useAi();
+  const [reading, setReading] = useState(false);
+  const [aiPrefill, setAiPrefill] = useState<{ invoice: Partial<PurchaseInvoice>; orderId: number | null; projectId: number | null } | null>(null);
 
   const all = invoices.data ?? [];
   const rows = all.filter((invoice) => (filter === "ALL" || invoice.status !== "ALLOCATED")
@@ -63,8 +68,21 @@ export function PurchasesView({ search }: { search: string }) {
           <h1>Ostolaskut</h1>
           <p className="subheading">Kirjaa toimittajien laskut ja kohdista niiden veroton summa töille. Kohdistetut summat näkyvät töiden kustannusseurannassa.</p>
         </div>
-        <button className="primary-button" type="button" onClick={() => { setError(""); setEditing("new"); }}><Plus size={16} /> Uusi ostolasku</button>
+        <div className="hub-actions">
+          {ai.can("SUPPLIER_INVOICE") && <AiButton label="Lue lasku PDF:stä" onClick={() => setReading(true)} />}
+          <button className="primary-button" type="button" onClick={() => { setError(""); setAiPrefill(null); setEditing("new"); }}><Plus size={16} /> Uusi ostolasku</button>
+        </div>
       </div>
+      {reading && <SupplierInvoiceDialog onClose={() => setReading(false)} onUse={(draft, links) => {
+        setAiPrefill({
+          invoice: { supplierName: draft.supplierName, supplierBusinessId: draft.supplierBusinessId, invoiceNumber: draft.invoiceNumber,
+            invoiceDate: draft.invoiceDate || undefined, dueDate: draft.dueDate || null, netAmount: draft.netAmount, vatAmount: draft.vatAmount,
+            reverseCharge: draft.reverseCharge, description: draft.lines.slice(0, 3).map((line) => line.description).join(", ").slice(0, 250) },
+          orderId: links.purchaseOrderId ?? null, projectId: links.projectId ?? null,
+        });
+        setError("");
+        setEditing("new");
+      }} />}
       <StateMessage loading={invoices.loading && !invoices.data} error={invoices.error} onRetry={() => void invoices.reload()} />
       <div className="invoice-filters">
         <button className={filter === "OPEN" ? "active" : ""} type="button" onClick={() => setFilter("OPEN")}>Kohdistamatta {openTotal > 0 ? `· ${formatEuro(openTotal)}` : ""}</button>
@@ -105,13 +123,19 @@ export function PurchasesView({ search }: { search: string }) {
       {editing && (
         <PurchaseEditor
           draft={editing === "new" ? null : editing}
+          prefill={editing === "new" ? aiPrefill?.invoice ?? null : null}
           saving={saving}
           error={error}
-          onClose={() => setEditing(null)}
+          onClose={() => { setEditing(null); setAiPrefill(null); }}
           onSave={(body) => void run(async () => {
             const saved = editing === "new"
               ? await request<PurchaseInvoice>("POST", "/purchase-invoices", body)
               : await request<PurchaseInvoice>("PUT", `/purchase-invoices/${editing.id}`, body);
+            if (editing === "new" && aiPrefill?.orderId && aiPrefill.projectId) {
+              // The order the AI found on the invoice: link it so the job's purchases show the invoice.
+              await request("PUT", `/projects/${aiPrefill.projectId}/purchase-orders/${aiPrefill.orderId}/invoice`, { purchaseInvoiceId: saved.id });
+            }
+            setAiPrefill(null);
             setSelectedId(saved.id);
             setFilter(saved.status === "ALLOCATED" ? "ALL" : filter);
             setEditing(null);
@@ -242,14 +266,17 @@ function initialChoice(draft: PurchaseInvoice | null): VatChoice {
   return match?.id ?? "custom";
 }
 
-function PurchaseEditor({ draft, saving, error, onClose, onSave }: {
+function PurchaseEditor({ draft: existing, prefill, saving, error, onClose, onSave }: {
   draft: PurchaseInvoice | null;
+  prefill?: Partial<PurchaseInvoice> | null;
   saving: boolean;
   error: string;
   onClose: () => void;
   onSave: (body: PurchaseBody) => void;
 }) {
   const today = new Date().toISOString().slice(0, 10);
+  const fromAi = !existing && Boolean(prefill);
+  const draft = (existing ?? (prefill ? { netAmount: 0, vatAmount: 0, reverseCharge: false, ...prefill } : null)) as PurchaseInvoice | null;
   const [net, setNet] = useState(draft ? String(draft.netAmount) : "");
   const [choice, setChoice] = useState<VatChoice>(initialChoice(draft));
   const [customVat, setCustomVat] = useState(draft ? String(draft.vatAmount) : "");
@@ -275,7 +302,7 @@ function PurchaseEditor({ draft, saving, error, onClose, onSave }: {
   };
 
   return (
-    <Editor title={draft ? "Muokkaa ostolaskua" : "Uusi ostolasku"} kicker="Ostolaskut" onClose={onClose} onSubmit={submit} saving={saving} error={error} submitLabel={draft ? "Tallenna" : "Kirjaa lasku"}>
+    <Editor title={existing ? "Muokkaa ostolaskua" : "Uusi ostolasku"} kicker={fromAi ? "Tekoälyn luonnos – tarkista summat" : "Ostolaskut"} onClose={onClose} onSubmit={submit} saving={saving} error={error} submitLabel={existing ? "Tallenna" : "Kirjaa lasku"}>
       <Field label="Toimittaja"><input name="supplierName" required defaultValue={draft?.supplierName ?? ""} /></Field>
       <Field label="Toimittajan Y-tunnus"><input name="supplierBusinessId" defaultValue={draft?.supplierBusinessId ?? ""} placeholder="Valinnainen, esim. 1234567-8" /></Field>
       <Field label="Laskun numero"><input name="invoiceNumber" required maxLength={50} defaultValue={draft?.invoiceNumber ?? ""} /></Field>

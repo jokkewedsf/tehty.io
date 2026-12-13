@@ -53,6 +53,9 @@ services:
       # Sign up with the email first, then set it here.
       - key: PLATFORM_ADMIN_EMAILS
         sync: false
+      # AI drafts: an Anthropic API key from console.anthropic.com (see DEPLOYMENT.md).
+      - key: ANTHROPIC_API_KEY
+        sync: false
       # Calendar sync: OAuth apps registered in Google Cloud and Microsoft Entra (see DEPLOYMENT.md).
       - key: GOOGLE_CLIENT_ID
         sync: false
