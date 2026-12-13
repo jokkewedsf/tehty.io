@@ -68,10 +68,12 @@ class MapTest {
         schedule(owner, b, techId, day + "T10:00:00", day + "T11:00:00");
         schedule(owner, c, techId, day + "T13:00:00", day + "T15:00:00");
 
+        // Newest first: this test's addresses are in the first run; a second run does not ask for them again.
         geocoding.runOnce(false);
-        int asked = QUERIES.size();
         geocoding.runOnce(false);
-        assertThat(QUERIES).hasSize(asked);
+        for (String address : List.of("Hämeenkatu 1, Tampere", "Lempääläntie 10, Lempäälä", "Itsenäisyydenkatu 2, Tampere", "Olematon tie 99, Ei-missään")) {
+            assertThat(QUERIES.stream().filter(address::equals).count()).as(address).isEqualTo(1);
+        }
         assertThat(QUERIES).noneMatch((q) -> q.contains("Kartta"));
 
         JsonNode pins = json(call(HttpMethod.GET, "/api/v1/map/pins?technicianId=" + techId + "&day=" + day, null, owner).andExpect(status().isOk()));
