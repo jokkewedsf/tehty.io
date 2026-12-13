@@ -6,7 +6,8 @@ package com.erp.backend.features;
  */
 public enum FeatureFlag {
     MOBILE_APPS_COMING_SOON(true, "Näytä \"Mobiilisovellukset tulossa\" -ilmoitus"),
-    ONBOARDING_CHECKLIST(true, "Näytä uusille yrityksille aloituslista");
+    ONBOARDING_CHECKLIST(true, "Näytä uusille yrityksille aloituslista"),
+    AI_ASSISTANT(true, "Tekoälyavustaja (luonnokset raporteista, tarjouksista ja laskuista)");
 
     private final boolean defaultValue;
     private final String description;

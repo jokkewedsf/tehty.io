@@ -154,6 +154,12 @@ public class Tenant {
     @Setter
     private String demoSeed;
 
+    /** The company's AI spending limit per calendar month in euros; null uses the platform default. */
+    @Column(name = "ai_monthly_limit_eur", precision = 10, scale = 2)
+    @Getter
+    @Setter
+    private java.math.BigDecimal aiMonthlyLimitEur;
+
     public boolean isActive() {
         return status == Status.ACTIVE;
     }

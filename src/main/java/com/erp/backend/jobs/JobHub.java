@@ -758,6 +758,15 @@ public class JobHub {
         return new BillingPart(key, label, money(total), money(billed), percent(billed, total));
     }
 
+    /** The job for an AI feature, with the same access check as the hub's own views. */
+    public Project projectForAi(User user, Long projectId) {
+        return project(user, projectId);
+    }
+
+    public void requireOfficeForAi(User user) {
+        requireOfficeData(user);
+    }
+
     Project project(User user, Long projectId) {
         return projects.findByIdAndTenantId(projectId, user.getTenant().getId()).orElseThrow(() -> notFound("Työtä ei löydy."));
     }

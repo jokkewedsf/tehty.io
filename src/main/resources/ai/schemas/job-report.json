@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "workDone": {
+      "type": "string"
+    },
+    "deviations": {
+      "type": "string"
+    },
+    "weather": {
+      "type": "string"
+    },
+    "workers": {
+      "type": "string"
+    },
+    "followUps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "customerSummary": {
+      "type": "string"
+    },
+    "missingInfo": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "workDone",
+    "deviations",
+    "weather",
+    "workers",
+    "followUps",
+    "customerSummary",
+    "missingInfo"
+  ],
+  "additionalProperties": false
+}

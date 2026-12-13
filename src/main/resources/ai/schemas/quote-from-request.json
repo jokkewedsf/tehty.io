@@ -1,0 +1,91 @@
+{
+  "type": "object",
+  "properties": {
+    "customerName": {
+      "type": "string"
+    },
+    "customerContact": {
+      "type": "string"
+    },
+    "siteAddress": {
+      "type": "string"
+    },
+    "matchedCustomer": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "workType": {
+      "type": "string"
+    },
+    "laborHours": {
+      "type": "number"
+    },
+    "hoursReasoning": {
+      "type": "string"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "material": {
+            "type": "string"
+          },
+          "inCatalogue": {
+            "type": "boolean"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "material",
+          "inCatalogue",
+          "quantity",
+          "unit",
+          "note"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "quoteText": {
+      "type": "string"
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "customerName",
+    "customerContact",
+    "siteAddress",
+    "matchedCustomer",
+    "title",
+    "description",
+    "source",
+    "workType",
+    "laborHours",
+    "hoursReasoning",
+    "rows",
+    "quoteText",
+    "questions"
+  ],
+  "additionalProperties": false
+}

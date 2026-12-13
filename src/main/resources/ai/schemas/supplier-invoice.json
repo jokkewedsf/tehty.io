@@ -1,0 +1,87 @@
+{
+  "type": "object",
+  "properties": {
+    "supplierName": {
+      "type": "string"
+    },
+    "supplierBusinessId": {
+      "type": "string"
+    },
+    "invoiceNumber": {
+      "type": "string"
+    },
+    "invoiceDate": {
+      "type": "string"
+    },
+    "dueDate": {
+      "type": "string"
+    },
+    "netAmount": {
+      "type": "number"
+    },
+    "vatAmount": {
+      "type": "number"
+    },
+    "reverseCharge": {
+      "type": "boolean"
+    },
+    "purchaseOrderNumber": {
+      "type": "string"
+    },
+    "projectCode": {
+      "type": "string"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "total"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "supplierName",
+    "supplierBusinessId",
+    "invoiceNumber",
+    "invoiceDate",
+    "dueDate",
+    "netAmount",
+    "vatAmount",
+    "reverseCharge",
+    "purchaseOrderNumber",
+    "projectCode",
+    "lines",
+    "warnings"
+  ],
+  "additionalProperties": false
+}

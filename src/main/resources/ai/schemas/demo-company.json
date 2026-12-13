@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "properties": {
+    "industry": {
+      "type": "string",
+      "enum": [
+        "LVI",
+        "SAHKO",
+        "RAKENNUS",
+        "KIINTEISTO"
+      ]
+    },
+    "companyName": {
+      "type": "string"
+    },
+    "businessId": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sampleCustomers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sampleCustomersInvented": {
+      "type": "boolean"
+    },
+    "priceLevel": {
+      "type": "string",
+      "enum": [
+        "LOW",
+        "NORMAL",
+        "HIGH"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "industry",
+    "companyName",
+    "businessId",
+    "city",
+    "services",
+    "sampleCustomers",
+    "sampleCustomersInvented",
+    "priceLevel",
+    "notes"
+  ],
+  "additionalProperties": false
+}
