@@ -1,0 +1,742 @@
+{
+ "schema": "tenant-seed.v1",
+ "company": {
+  "name": "Sähkö-Kallio Oy",
+  "businessId": "1716202-2",
+  "streetAddress": "Itäinen Pitkäkatu 21",
+  "postalCode": "20520",
+  "city": "Turku",
+  "email": "toimisto@sahkokallio.example",
+  "phone": "02 233 9100",
+  "industry": "SAHKO",
+  "paymentTermDays": 14
+ },
+ "workTypes": [
+  {
+   "code": "SA",
+   "name": "Sähköasennus",
+   "hourlyRate": 64,
+   "costRate": 39
+  },
+  {
+   "code": "VI",
+   "name": "Vianetsintä",
+   "hourlyRate": 69,
+   "costRate": 40
+  },
+  {
+   "code": "PV",
+   "name": "Päivystys",
+   "hourlyRate": 95,
+   "costRate": 55
+  },
+  {
+   "code": "SU",
+   "name": "Sähkösuunnittelu",
+   "hourlyRate": 78,
+   "costRate": 46
+  },
+  {
+   "code": "TA",
+   "name": "Käyttöönottotarkastus",
+   "hourlyRate": 82,
+   "costRate": 45
+  }
+ ],
+ "materials": [
+  {
+   "sku": "SH-2001",
+   "name": "Asennuskaapeli MMJ 3x1,5S, 100 m",
+   "category": "Kaapelit",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 62,
+   "salesPrice": 109,
+   "stock": 20
+  },
+  {
+   "sku": "SH-2002",
+   "name": "Asennuskaapeli MMJ 5x2,5S, 50 m",
+   "category": "Kaapelit",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 74,
+   "salesPrice": 129,
+   "stock": 20
+  },
+  {
+   "sku": "SH-2003",
+   "name": "Pistorasia 2-osainen, maadoitettu",
+   "category": "Kalusteet",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 8.9,
+   "salesPrice": 19.5,
+   "stock": 20
+  },
+  {
+   "sku": "SH-2004",
+   "name": "LED-alasvalo 7 W, IP44",
+   "category": "Valaisimet",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 14.5,
+   "salesPrice": 32,
+   "stock": 20
+  },
+  {
+   "sku": "SH-2005",
+   "name": "Ryhmäkeskus 36 moduulia",
+   "category": "Keskukset",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 185,
+   "salesPrice": 310,
+   "stock": 4
+  },
+  {
+   "sku": "SH-2006",
+   "name": "Vikavirtasuojakytkin 40 A 30 mA",
+   "category": "Suojalaitteet",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 39,
+   "salesPrice": 72,
+   "stock": 20
+  },
+  {
+   "sku": "SH-2007",
+   "name": "Sähköauton latausasema 11 kW",
+   "category": "Lataus",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 640,
+   "salesPrice": 989,
+   "stock": 5
+  },
+  {
+   "sku": "SH-2008",
+   "name": "Johdonsuojakatkaisija C16",
+   "category": "Suojalaitteet",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 6.2,
+   "salesPrice": 14,
+   "stock": 20
+  },
+  {
+   "sku": "SH-2009",
+   "name": "Johtokanava 60x40, 2 m",
+   "category": "Asennustarvikkeet",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 7.4,
+   "salesPrice": 15.5,
+   "stock": 20
+  },
+  {
+   "sku": "SH-2010",
+   "name": "Liitin- ja kiinnikesarja",
+   "category": "Asennustarvikkeet",
+   "supplier": "Sähkötukku",
+   "purchasePrice": 9,
+   "salesPrice": 18,
+   "stock": 20
+  }
+ ],
+ "people": [
+  {
+   "key": "tomi",
+   "firstName": "Tomi",
+   "lastName": "Heinonen",
+   "role": "TECHNICIAN",
+   "phone": "040 822 4401"
+  },
+  {
+   "key": "elina",
+   "firstName": "Elina",
+   "lastName": "Saarinen",
+   "role": "TECHNICIAN",
+   "phone": "040 822 4402"
+  },
+  {
+   "key": "ville",
+   "firstName": "Ville",
+   "lastName": "Koivisto",
+   "role": "TECHNICIAN",
+   "phone": "040 822 4403"
+  },
+  {
+   "key": "riikka",
+   "firstName": "Riikka",
+   "lastName": "Lindholm",
+   "role": "OFFICE",
+   "phone": "02 233 9101"
+  }
+ ],
+ "customers": [
+  {
+   "key": "aurajoki",
+   "name": "As Oy Aurajoen Ranta",
+   "type": "COMPANY",
+   "businessId": "6532694-1",
+   "email": "isannointi@aurajoenranta.example",
+   "phone": "02 251 8800",
+   "address": "Läntinen Rantakatu 33, 20100 Turku",
+   "city": "Turku"
+  },
+  {
+   "key": "varasto",
+   "name": "Länsi-Suomen Logistiikka Oy",
+   "type": "COMPANY",
+   "businessId": "1043321-3",
+   "email": "kiinteisto@lslogistiikka.example",
+   "phone": "02 444 2100",
+   "address": "Satakunnantie 210, 20320 Turku",
+   "city": "Turku"
+  },
+  {
+   "key": "toimisto",
+   "name": "Arkkitehtitoimisto Lumo Oy",
+   "type": "COMPANY",
+   "businessId": "1427517-9",
+   "email": "toimisto@lumoarkkitehdit.example",
+   "phone": "040 900 2121",
+   "address": "Linnankatu 9, 20100 Turku",
+   "city": "Turku"
+  },
+  {
+   "key": "nurmi",
+   "name": "Anna Nurmi",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "anna.nurmi@example.fi",
+   "phone": "050 662 1180",
+   "address": "Uudenmaantie 55, 20720 Turku",
+   "city": "Turku"
+  },
+  {
+   "key": "jokinen",
+   "name": "Sami Jokinen",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "sami.jokinen@example.fi",
+   "phone": "044 771 3340",
+   "address": "Kaarinantie 14, 20540 Turku",
+   "city": "Turku"
+  },
+  {
+   "key": "raisio",
+   "name": "Raision Kuntosali Oy",
+   "type": "COMPANY",
+   "businessId": "6881263-8",
+   "email": "sali@raisionkuntosali.example",
+   "phone": "02 438 1100",
+   "address": "Kauppakatu 3, 21200 Raisio",
+   "city": "Raisio"
+  },
+  {
+   "key": "lindqvist",
+   "name": "Eva Lindqvist",
+   "type": "PRIVATE",
+   "businessId": null,
+   "email": "eva.lindqvist@example.fi",
+   "phone": "040 331 9087",
+   "address": "Piikkiöntie 88, 20660 Kaarina",
+   "city": "Kaarina"
+  }
+ ],
+ "jobs": [
+  {
+   "key": "lataus",
+   "customer": "aurajoki",
+   "name": "Latausasemat pihaan, 6 paikkaa",
+   "status": "ACTIVE",
+   "description": "Kuusi 11 kW latausasemaa, kuormanhallinta ja syöttö pääkeskukselta urakkana.",
+   "startDay": -10,
+   "endDay": 15,
+   "progress": 45,
+   "budget": 14200,
+   "billingMode": "FIXED_PRICE",
+   "workSharePercent": 35,
+   "visit": {
+    "technician": "tomi",
+    "day": 0,
+    "start": "07:30",
+    "end": "15:00",
+    "status": "ON_SITE"
+   },
+   "checklist": [
+    {
+     "label": "Kaivuluvat ja johtoselvitys",
+     "done": true
+    },
+    {
+     "label": "Syöttökaapeli vedetty",
+     "done": true
+    },
+    {
+     "label": "Asemat asennettu 3/6",
+     "done": false
+    },
+    {
+     "label": "Kuormanhallinnan käyttöönotto",
+     "done": false
+    },
+    {
+     "label": "Käyttöönottotarkastus",
+     "done": false
+    }
+   ],
+   "photos": [
+    {
+     "kind": "BEFORE",
+     "caption": "Pysäköintialue ennen töitä"
+    },
+    {
+     "kind": "DETAIL",
+     "caption": "Syöttökaapelin liitos keskukseen"
+    },
+    {
+     "kind": "AFTER",
+     "caption": "Ensimmäiset latausasemat"
+    }
+   ],
+   "budgetLines": [
+    {
+     "code": "2410",
+     "name": "Sähkötyöt",
+     "costType": "LABOUR",
+     "amount": 5200,
+     "hours": 80
+    },
+    {
+     "code": "2420",
+     "name": "Latausasemat ja kaapelit",
+     "costType": "MATERIAL",
+     "amount": 4800
+    },
+    {
+     "code": "2490",
+     "name": "Kaivutyö, aliurakka",
+     "costType": "SUBCONTRACT",
+     "amount": 1600
+    }
+   ],
+   "hours": [
+    {
+     "person": "tomi",
+     "workType": "SA",
+     "day": -8,
+     "start": "07:30",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Syöttökaapelin veto",
+     "approved": true
+    },
+    {
+     "person": "elina",
+     "workType": "SA",
+     "day": -7,
+     "start": "07:30",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Keskuksen muutostyöt",
+     "approved": true
+    },
+    {
+     "person": "tomi",
+     "workType": "SA",
+     "day": -1,
+     "start": "07:30",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Latausasemien asennus 1–3",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "SH-2007",
+     "quantity": 3
+    },
+    {
+     "sku": "SH-2002",
+     "quantity": 2
+    },
+    {
+     "sku": "SH-2006",
+     "quantity": 3
+    }
+   ],
+   "instalments": [
+    {
+     "name": "Syöttö ja keskus valmis",
+     "amount": 4500,
+     "day": -7,
+     "invoiced": true
+    },
+    {
+     "name": "Asemat asennettu",
+     "amount": 6200,
+     "day": 6
+    },
+    {
+     "name": "Käyttöönotto ja luovutus",
+     "amount": 3500,
+     "day": 15
+    }
+   ],
+   "extraWorks": [
+    {
+     "title": "Seitsemäs latauspaikka",
+     "description": "Hallituksen päätös lisäpaikasta.",
+     "amount": 1450,
+     "status": "APPROVED",
+     "decidedBy": "Hallituksen pj Jukka Aalto"
+    },
+    {
+     "title": "Valaistuksen lisäys pysäköintiin",
+     "amount": 620,
+     "status": "PENDING"
+    }
+   ]
+  },
+  {
+   "key": "keittio",
+   "customer": "nurmi",
+   "name": "Keittiön sähköremontti",
+   "status": "COMPLETED",
+   "description": "Uudet ryhmät, pistorasiat ja kalusteiden valaistus.",
+   "startDay": -30,
+   "endDay": -26,
+   "progress": 100,
+   "budget": 2600,
+   "photos": [
+    {
+     "kind": "BEFORE",
+     "caption": "Vanha keittiö"
+    },
+    {
+     "kind": "AFTER",
+     "caption": "Valmis työtaso ja valaistus"
+    }
+   ],
+   "hours": [
+    {
+     "person": "elina",
+     "workType": "SA",
+     "day": -29,
+     "start": "08:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Ryhmien uusiminen",
+     "approved": true
+    },
+    {
+     "person": "elina",
+     "workType": "SA",
+     "day": -28,
+     "start": "08:00",
+     "end": "12:00",
+     "breakMinutes": 0,
+     "description": "Valaisimet ja kalusteet",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "SH-2001",
+     "quantity": 1
+    },
+    {
+     "sku": "SH-2003",
+     "quantity": 8
+    },
+    {
+     "sku": "SH-2004",
+     "quantity": 6
+    },
+    {
+     "sku": "SH-2008",
+     "quantity": 2
+    }
+   ],
+   "invoice": {
+    "status": "PAID",
+    "day": -25
+   }
+  },
+  {
+   "key": "vika",
+   "customer": "toimisto",
+   "name": "Vianetsintä, toimiston ryhmät",
+   "status": "COMPLETED",
+   "description": "Vikavirtasuoja laukeaa toistuvasti.",
+   "startDay": -45,
+   "endDay": -45,
+   "progress": 100,
+   "budget": 400,
+   "hours": [
+    {
+     "person": "ville",
+     "workType": "VI",
+     "day": -45,
+     "start": "09:00",
+     "end": "12:30",
+     "breakMinutes": 0,
+     "description": "Vikapaikan haku ja korjaus",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "SH-2006",
+     "quantity": 1
+    }
+   ],
+   "invoice": {
+    "status": "OVERDUE",
+    "day": -40
+   }
+  },
+  {
+   "key": "led",
+   "customer": "varasto",
+   "name": "LED-valaistus, varastohalli",
+   "status": "ACTIVE",
+   "description": "Hallivalaisimien vaihto LEDeihin ja ohjaus liiketunnistimilla.",
+   "startDay": -2,
+   "endDay": 8,
+   "progress": 25,
+   "budget": 6800,
+   "visit": {
+    "technician": "ville",
+    "day": 0,
+    "start": "12:00",
+    "end": "16:00",
+    "status": "SCHEDULED"
+   },
+   "checklist": [
+    {
+     "label": "Nostin varattu",
+     "done": true
+    },
+    {
+     "label": "Vanhat valaisimet purettu",
+     "done": false
+    },
+    {
+     "label": "Ohjaus ohjelmoitu",
+     "done": false
+    }
+   ],
+   "hours": [
+    {
+     "person": "ville",
+     "workType": "SA",
+     "day": -2,
+     "start": "07:00",
+     "end": "15:00",
+     "breakMinutes": 30,
+     "description": "Vanhojen valaisimien purku",
+     "approved": false
+    }
+   ],
+   "materials": [
+    {
+     "sku": "SH-2009",
+     "quantity": 10
+    }
+   ]
+  },
+  {
+   "key": "sauna",
+   "customer": "jokinen",
+   "name": "Saunan kiuas ja valaistus",
+   "status": "ACTIVE",
+   "description": "Kiukaan syöttö ja kosteudenkestävä valaistus.",
+   "startDay": 0,
+   "endDay": 2,
+   "progress": 0,
+   "budget": 900,
+   "visit": {
+    "technician": "elina",
+    "day": 1,
+    "start": "08:00",
+    "end": "11:30",
+    "status": "SCHEDULED"
+   }
+  },
+  {
+   "key": "tarkastus",
+   "customer": "raisio",
+   "name": "Käyttöönottotarkastus, laajennus",
+   "status": "ACTIVE",
+   "description": "Uuden salin sähköasennusten tarkastus ja pöytäkirja.",
+   "startDay": 0,
+   "endDay": 2,
+   "progress": 0,
+   "budget": 700,
+   "visit": {
+    "technician": "tomi",
+    "day": 2,
+    "start": "13:00",
+    "end": "16:00",
+    "status": "SCHEDULED"
+   }
+  },
+  {
+   "key": "omakoti",
+   "customer": "lindqvist",
+   "name": "Omakotitalon pääkeskuksen vaihto",
+   "status": "PLANNING",
+   "description": "Vanha sulakekeskus vaihtuu ryhmäkeskukseen. Tarjous lähetetty.",
+   "startDay": 12,
+   "endDay": 14,
+   "progress": 0,
+   "budget": 2300
+  },
+  {
+   "key": "valot",
+   "customer": "aurajoki",
+   "name": "Porraskäytävien valaistus",
+   "status": "COMPLETED",
+   "description": "Porrasvalojen vaihto LEDeihin, 3 porrasta.",
+   "startDay": -18,
+   "endDay": -16,
+   "progress": 100,
+   "budget": 2100,
+   "hours": [
+    {
+     "person": "tomi",
+     "workType": "SA",
+     "day": -18,
+     "start": "08:00",
+     "end": "15:30",
+     "breakMinutes": 30,
+     "description": "Valaisinten vaihto A- ja B-porras",
+     "approved": true
+    },
+    {
+     "person": "ville",
+     "workType": "SA",
+     "day": -17,
+     "start": "08:00",
+     "end": "12:00",
+     "breakMinutes": 0,
+     "description": "C-porras",
+     "approved": true
+    }
+   ],
+   "materials": [
+    {
+     "sku": "SH-2004",
+     "quantity": 18
+    }
+   ],
+   "invoice": {
+    "status": "SENT",
+    "day": -14
+   }
+  }
+ ],
+ "quotes": [
+  {
+   "customer": "lindqvist",
+   "title": "Pääkeskuksen vaihto",
+   "workType": "SA",
+   "laborHours": 12,
+   "lines": [
+    {
+     "sku": "SH-2005",
+     "quantity": 1
+    },
+    {
+     "sku": "SH-2008",
+     "quantity": 10
+    },
+    {
+     "sku": "SH-2006",
+     "quantity": 2
+    }
+   ],
+   "marginPercent": 12,
+   "status": "SENT"
+  },
+  {
+   "customer": "varasto",
+   "title": "LED-valaistus, varastohalli",
+   "workType": "SA",
+   "laborHours": 64,
+   "lines": [
+    {
+     "sku": "SH-2009",
+     "quantity": 10
+    }
+   ],
+   "marginPercent": 12,
+   "status": "ACCEPTED"
+  },
+  {
+   "customer": "raisio",
+   "title": "Laajennuksen sähkösuunnitelma",
+   "workType": "SU",
+   "laborHours": 16,
+   "lines": [],
+   "marginPercent": 12,
+   "status": "DRAFT"
+  },
+  {
+   "customer": "jokinen",
+   "title": "Ulkovalaistus ja pihapistorasiat",
+   "workType": "SA",
+   "laborHours": 9,
+   "lines": [
+    {
+     "sku": "SH-2003",
+     "quantity": 3
+    },
+    {
+     "sku": "SH-2001",
+     "quantity": 1
+    }
+   ],
+   "marginPercent": 12,
+   "status": "REJECTED"
+  }
+ ],
+ "tasks": [
+  {
+   "job": "lataus",
+   "assignee": "tomi",
+   "title": "Tilaa loput 3 latausasemaa",
+   "priority": "HIGH",
+   "status": "IN_PROGRESS",
+   "dueDay": 0
+  },
+  {
+   "job": "vika",
+   "assignee": "riikka",
+   "title": "Maksumuistutus Arkkitehtitoimisto Lumolle",
+   "priority": "URGENT",
+   "status": "NOT_STARTED",
+   "dueDay": 0
+  },
+  {
+   "job": "led",
+   "assignee": "ville",
+   "title": "Varaa nostin varastolle",
+   "priority": "NORMAL",
+   "status": "COMPLETED",
+   "dueDay": -3
+  },
+  {
+   "job": "tarkastus",
+   "assignee": "tomi",
+   "title": "Tarkastuspöytäkirja Raision Kuntosalille",
+   "priority": "NORMAL",
+   "status": "NOT_STARTED",
+   "dueDay": 3
+  },
+  {
+   "job": null,
+   "assignee": "owner",
+   "title": "Hyväksy viikon tunnit",
+   "priority": "NORMAL",
+   "status": "NOT_STARTED",
+   "dueDay": 2
+  }
+ ]
+}

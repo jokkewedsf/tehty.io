@@ -86,6 +86,8 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
   );
 }
 
+const PHOTO_LABEL: Record<string, string> = { BEFORE: "Ennen", AFTER: "Jälkeen", DETAIL: "Yksityiskohta" };
+
 function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { projectId: number; technicianId: number; isAdmin: boolean; onBack: () => void; onChanged: () => void }) {
   const projectQuery = useData<Project>(`/projects/${projectId}`);
   const customers = useData<Customer[]>("/customers");
@@ -320,8 +322,8 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               {(project.photos ?? []).map((photo) => (
                 <figure key={photo.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo.dataUrl} alt={photo.kind === "BEFORE" ? "Ennen" : "Jälkeen"} />
-                  <figcaption>{photo.kind === "BEFORE" ? "Ennen" : "Jälkeen"}</figcaption>
+                  <img src={photo.dataUrl} alt={PHOTO_LABEL[photo.kind] ?? "Kuva"} />
+                  <figcaption>{PHOTO_LABEL[photo.kind] ?? "Kuva"}</figcaption>
                 </figure>
               ))}
             </div>

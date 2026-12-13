@@ -461,3 +461,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .audit-time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .audit-support { font-style: normal; font-size: 11px; font-weight: 600; color: #7a2e0e; background: #fde9dc; border-radius: 99px; padding: 1px 7px; margin-left: 6px; }
 @media (max-width: 900px) { .platform-search { width: 100%; } .support-banner { flex-direction: column; align-items: stretch; } }
+
+/* Sales demos */
+.demo-company-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 16px; background: #1d5fa8; color: #fff; font-size: 13px; }
+.demo-company-banner b { background: #fff; color: #1d5fa8; border-radius: 4px; padding: 1px 6px; margin-right: 8px; letter-spacing: 0.06em; }
+.demo-actions { display: flex; gap: 8px; }
+.demo-actions button { border: 1px solid rgba(255, 255, 255, 0.6); background: transparent; color: #fff; border-radius: var(--radius-sm); height: 30px; padding: 0 10px; white-space: nowrap; }
+.demo-actions button:disabled { opacity: 0.6; }
+.company-logo { object-fit: contain; border-radius: 8px; background: #fff; }
+.tour-card { position: fixed; right: 24px; bottom: 24px; z-index: 50; width: min(420px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 20px; }
+.tour-card h2 { margin-bottom: 6px; }
+.tour-card p { margin: 0 0 12px; color: #3d4752; }
+.dark-mode .tour-card p { color: var(--muted); }
+.tour-progress { height: 4px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+.tour-progress i { display: block; height: 100%; background: var(--accent); }
+.tour-spacer { flex: 1; }
+.tour-highlight { outline: 3px solid #1d5fa8 !important; outline-offset: 4px; border-radius: var(--radius); transition: outline-color 0.2s; }
+@media (max-width: 900px) {
+  .demo-company-banner { flex-direction: column; align-items: stretch; }
+  .tour-card { right: 16px; bottom: 80px; }
+}
+.purchase-status.demo { background: #e6f0fb; color: #1d5fa8; letter-spacing: 0.05em; }
+.demo-admin { margin: 12px 0; padding: 12px; border: 1px solid #c9dcf3; border-radius: var(--radius-sm); background: #f3f8fd; }
+.dark-mode .demo-admin { background: var(--surface-2); border-color: var(--line); }
+.share-link { margin-top: 10px; }
+.share-link a.ghost-button { text-decoration: none; }
+.create-modal textarea { width: 100%; border: 1px solid #d5dce3; border-radius: var(--radius-sm); padding: 8px 12px; font: inherit; background: var(--surface); }

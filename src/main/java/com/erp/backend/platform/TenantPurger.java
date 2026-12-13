@@ -41,16 +41,26 @@ public class TenantPurger {
     /** Returns how many rows were deleted from each table. */
     @Transactional
     public Map<String, Integer> purge(long tenantId) {
+        return run(tenantId, true);
+    }
+
+    /** Deletes the company's data but keeps the company itself (used to reset a demo). */
+    @Transactional
+    public Map<String, Integer> purgeData(long tenantId) {
+        return run(tenantId, false);
+    }
+
+    private Map<String, Integer> run(long tenantId, boolean includingCompany) {
         return TenantScope.asSystem(() -> {
             try {
-                return deleteAll(tenantId);
+                return deleteAll(tenantId, includingCompany);
             } catch (SQLException e) {
                 throw new IllegalStateException("Yrityksen tietojen poisto epäonnistui", e);
             }
         });
     }
 
-    private Map<String, Integer> deleteAll(long tenantId) throws SQLException {
+    private Map<String, Integer> deleteAll(long tenantId, boolean includingCompany) throws SQLException {
         Schema schema = readSchema();
         Map<String, Integer> deleted = new LinkedHashMap<>();
         for (String table : schema.deletionOrder()) {
@@ -68,7 +78,7 @@ public class TenantPurger {
                 }
             }
         }
-        deleted.put("tenants", jdbc.update("delete from tenants where id = ?", tenantId));
+        if (includingCompany) deleted.put("tenants", jdbc.update("delete from tenants where id = ?", tenantId));
         return deleted;
     }
 

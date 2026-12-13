@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.demo.DemoService;
 import com.erp.backend.platform.Impersonation;
 import com.erp.backend.platform.PlatformAdmins;
 import com.erp.backend.entities.Tenant;
@@ -45,6 +46,7 @@ public class AuthController {
     private final TenantAddresses addresses;
     private final UserRepository users;
     private final PlatformAdmins platformAdmins;
+    private final DemoService demos;
 
     public AuthController(AuthenticationManager authenticationManager,
                           TokenService tokenService,
@@ -55,7 +57,8 @@ public class AuthController {
                           ProvisioningService provisioning,
                           TenantAddresses addresses,
                           UserRepository users,
-                          PlatformAdmins platformAdmins) {
+                          PlatformAdmins platformAdmins,
+                          DemoService demos) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
         this.loginAttempts = loginAttempts;
@@ -66,6 +69,31 @@ public class AuthController {
         this.addresses = addresses;
         this.users = users;
         this.platformAdmins = platformAdmins;
+        this.demos = demos;
+    }
+
+    /**
+     * Logs a prospect into a demo from its share link: as the owner, or as a technician to show the
+     * phone view. No password: the link is the key, and it stops working when the demo expires.
+     */
+    @PostMapping("/demo")
+    public ResponseEntity<Map<String, Object>> demoLogin(@RequestBody DemoLoginRequest request, HttpServletRequest http) {
+        User user = demos.userForShareLink(request.token(), "TECHNICIAN".equals(request.as()));
+        HostMatch host = host(http);
+        if (user == null || (host.isTenant() && !host.tenantId().equals(user.getTenant().getId()))) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Demolinkki ei ole voimassa"));
+        }
+        audit.recordFor(user, "demo.opened", "TECHNICIAN".equals(request.as()) ? "asentajana" : "omistajana");
+        return ResponseEntity.ok(session(user));
+    }
+
+    /** Puts a demo back to its starting state and logs the caller in again (the demo's people are recreated). */
+    @PostMapping("/demo-reset")
+    public Map<String, Object> demoReset() {
+        User current = currentTenant.requireUser();
+        if (!current.getTenant().isDemo()) throw new IllegalStateException("Vain demon voi palauttaa alkutilaan");
+        User owner = demos.reset(current.getTenant().getId());
+        return session(TenantScope.asSystem(() -> users.findWithTenantById(owner.getId())).orElseThrow());
     }
 
     @PostMapping("/login")
@@ -196,6 +224,8 @@ public class AuthController {
         Impersonation impersonation = Impersonation.current();
         body.put("platformAdmin", impersonation == null && platformAdmins.isPlatformAdmin(user));
         body.put("impersonatedBy", impersonation == null ? null : impersonation.adminEmail());
+        body.put("demo", user.getTenant().isDemo());
+        body.put("demoExpiresAt", user.getTenant().getDemoExpiresAt());
         return body;
     }
 
@@ -203,5 +233,9 @@ public class AuthController {
     }
 
     public record AcceptInviteRequest(String token, String password) {
+    }
+
+    /** as: OWNER (default) or TECHNICIAN. */
+    public record DemoLoginRequest(String token, String as) {
     }
 }

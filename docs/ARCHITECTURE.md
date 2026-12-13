@@ -24,8 +24,8 @@ Kenttä is becoming a multi-tenant SaaS for Finnish trade companies (HVAC/plumbi
 | 0 | Foundations | CI with PostgreSQL, `/api/v1` and OpenAPI, four roles, audit log, encrypted secrets, docs | Done |
 | 1 | Tenancy and domains | Row-level security on all tables, Host-header tenant routing, slug rules and reserved names, idempotent logged provisioning (tenant, owner, defaults, subdomain, welcome email via outbox), slug change, custom domains, isolation tests | Done |
 | 2 | Super-admin | All tenants with status, plan and usage; create customers through provisioning; suspend and delete; impersonation with audit; rate limiting | Done |
-| 3 | Demo system | Demo tenants (label, one-click reset, expiry, share link), four Finnish industry templates, guided 10-minute tour; retire the in-browser demo store | Next |
-| 4 | PWA and UX | Installable PWA with offline queue, at most six navigation items, Finnish/English/Swedish, onboarding checklist, WCAG AA, "mobile apps coming soon" flag | |
+| 3 | Demo system | Demo tenants (label, one-click reset, expiry, share link), four Finnish industry templates, demo from company info, guided 10-minute tour (see docs/DEMO.md). The in-browser demo on GitHub Pages stays until the server is hosted | Done |
+| 4 | PWA and UX | Installable PWA with offline queue, at most six navigation items, Finnish/English/Swedish, onboarding checklist, WCAG AA, "mobile apps coming soon" flag | Next |
 | 5 | AI | Job reports from notes and photos, checklist suggestions, job history summaries, invoice drafts with anomaly checks, quote text, demo generation from company info | |
 | 6 | Import wizard | Upload, column detection, AI-assisted mapping, preview with errors and duplicates, dry run, rollback, saved mappings, Finnish formats, SKU-matched price list updates | |
 | 7 | Integrations and public API | Adapter interface, encrypted credentials, sync status, retries, error log, webhooks, API keys; accounting adapters once partner access exists | |
