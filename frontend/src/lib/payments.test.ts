@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { code128Modules } from "./code128";
 import { DEMO_IBAN, DEMO_SELLER, ibanIsValid, invoiceSheet, quoteSheet, sellerFromInvoice, viitenumero, virtuaaliviivakoodi, type Seller } from "./payments";
-import { COMPANY } from "./money";
+import { COMPANY, todayIso } from "./money";
 
 test("demo IBAN passes the checksum and is obviously not a real account", () => {
   assert.equal(ibanIsValid(DEMO_IBAN), true);
@@ -113,3 +113,11 @@ test("an issued invoice keeps its stored seller details", () => {
 function ibanCompact(value: string) {
   return value.replace(/\s/g, "");
 }
+
+test("today is the local calendar date, not the UTC one", () => {
+  // 01:30 local on 13 December: in Helsinki the UTC date is still the 12th.
+  const earlyMorning = new Date(2026, 11, 13, 1, 30);
+  assert.equal(todayIso(earlyMorning), "2026-12-13");
+  assert.equal(todayIso(new Date(2026, 11, 13, 23, 59)), "2026-12-13");
+  assert.equal(todayIso(new Date(2027, 0, 1, 0, 5)), "2027-01-01");
+});

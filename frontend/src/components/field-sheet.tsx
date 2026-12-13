@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react";
 import { request } from "@/lib/api";
-import { formatEuro } from "@/lib/money";
+import { formatEuro, todayIso } from "@/lib/money";
 import { defaultChecklist, displayStamp, formatElapsed, timerEntries, localStamp, type JobPhoto, type Technician } from "@/lib/schedule";
 import type { BudgetLineOption, ChecklistItem, ExtraWork, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
@@ -25,7 +25,7 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
   const projects = useData<Project[]>("/projects");
   const customers = useData<Customer[]>("/customers");
   const [techId, setTechId] = useState(session.userId);
-  const [day] = useState(() => new Date().toISOString().slice(0, 10));
+  const [day] = useState(() => todayIso());
   const [openId, setOpenId] = useState<number | null>(focusId);
   const techs = useMemo(() => technicians.data ?? [], [technicians.data]);
 

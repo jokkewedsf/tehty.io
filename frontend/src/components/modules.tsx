@@ -7,7 +7,7 @@ import { portalHref } from "@/lib/portal-link";
 import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
-import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
+import { VAT_LABEL, formatEuro, formatViite, householdCredit, money, todayIso } from "@/lib/money";
 import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
 import { displayStamp, type Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
@@ -64,8 +64,8 @@ export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: stri
   const openTasks = (tasks.data ?? []).filter((task) => task.status !== "COMPLETED" && task.status !== "CANCELLED").length;
   const overdue = (invoices.data ?? []).filter((invoice) => invoice.status === "OVERDUE");
   const overdueSum = overdue.reduce((sum, invoice) => sum + invoice.total, 0);
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const todays = (projects.data ?? []).filter((item) => item.scheduledStart?.startsWith(todayIso))
+  const today = todayIso();
+  const todays = (projects.data ?? []).filter((item) => item.scheduledStart?.startsWith(today))
     .sort((x, y) => (x.scheduledStart ?? "").localeCompare(y.scheduledStart ?? ""));
   return (
     <div className="page-content">
