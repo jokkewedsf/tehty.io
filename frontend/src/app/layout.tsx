@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
-const plex = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600"] });
+const inter = Inter({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
   title: "Kenttä - Kenttäpalvelut",
@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fi"><body className={plex.className}>{children}</body></html>;
+  return <html lang="fi"><body className={inter.className}>{children}</body></html>;
 }

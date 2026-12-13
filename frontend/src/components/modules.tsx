@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, CalendarCheck, Clock, FileText, ListChecks, MapPin, Plus } from "lucide-react";
 import { request } from "@/lib/api";
 import { portalHref } from "@/lib/portal-link";
 import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
@@ -64,13 +64,9 @@ export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: stri
   const openTasks = (tasks.data ?? []).filter((task) => task.status !== "COMPLETED" && task.status !== "CANCELLED").length;
   const overdue = (invoices.data ?? []).filter((invoice) => invoice.status === "OVERDUE");
   const overdueSum = overdue.reduce((sum, invoice) => sum + invoice.total, 0);
-  const counts = [
-    { label: "Suunnittelu", count: (projects.data ?? []).filter((item) => item.status === "PLANNING" || item.status === "LEAD").length },
-    { label: "Käynnissä", count: (projects.data ?? []).filter((item) => item.status === "ACTIVE").length },
-    { label: "Valmis", count: (projects.data ?? []).filter((item) => item.status === "COMPLETED").length },
-  ];
-  const maxBar = Math.max(1, ...counts.map((item) => item.count));
-  const statusBars = counts.map((item) => ({ ...item, share: Math.round((item.count / maxBar) * 100) }));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todays = (projects.data ?? []).filter((item) => item.scheduledStart?.startsWith(todayIso))
+    .sort((x, y) => (x.scheduledStart ?? "").localeCompare(y.scheduledStart ?? ""));
   return (
     <div className="page-content">
       <div className="welcome-row">
@@ -86,41 +82,44 @@ export function Overview({ onOpen, userName, isAdmin }: { onOpen: (section: stri
       </div>
       <StateMessage loading={dashboard.loading} error={dashboard.error} onRetry={() => void dashboard.reload()} />
       <div className="jobber-summary">
-        <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><span>Käynnissä tänään</span><strong>{dashboard.data?.todayJobCount ?? (projects.data ?? []).filter((item) => item.status === "ACTIVE").length}</strong><small>Aktiiviset työmaat</small></button>
+        <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><CalendarCheck className="card-icon" size={22} /><span>Käynnissä tänään</span><strong>{dashboard.data?.todayJobCount ?? (projects.data ?? []).filter((item) => item.status === "ACTIVE").length}</strong><small>Aktiiviset työmaat</small></button>
         {isAdmin ? (
           <>
-            <button className="summary-card" type="button" onClick={() => onOpen("Tunnit")}><span>Tunnit ilman laskua</span><strong>{dashboard.data?.unbilledHours ?? "–"} h</strong><small>Ei vielä laskutettu</small></button>
-            <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><span>Avoimet tarjoukset</span><strong>{dashboard.data?.openQuoteCount ?? "–"}</strong><small>Luonnos tai lähetetty</small></button>
-            <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><span>Erääntyneet</span><strong>{formatEuro(overdueSum)}</strong><small>{overdue.length} laskua</small></button>
+            <button className="summary-card" type="button" onClick={() => onOpen("Tunnit")}><Clock className="card-icon" size={22} /><span>Tunnit ilman laskua</span><strong>{dashboard.data?.unbilledHours ?? "–"} h</strong><small>Ei vielä laskutettu</small></button>
+            <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><FileText className="card-icon" size={22} /><span>Avoimet tarjoukset</span><strong>{dashboard.data?.openQuoteCount ?? "–"}</strong><small>Luonnos tai lähetetty</small></button>
+            <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><AlertCircle className="card-icon bad" size={22} /><span>Erääntyneet</span><strong>{formatEuro(overdueSum)}</strong><small>{overdue.length} laskua</small></button>
           </>
         ) : (
           <>
-            <button className="summary-card" type="button" onClick={() => onOpen("Tehtävät")}><span>Avoimet tehtävät</span><strong>{openTasks}</strong><small>Aloittamatta tai käynnissä</small></button>
+            <button className="summary-card" type="button" onClick={() => onOpen("Tehtävät")}><ListChecks className="card-icon" size={22} /><span>Avoimet tehtävät</span><strong>{openTasks}</strong><small>Aloittamatta tai käynnissä</small></button>
           </>
         )}
       </div>
-      <section className="panel" style={{ marginBottom: 16 }}>
-        <p className="section-kicker">Työmaiden tila</p>
-        <h2>Jakautuma</h2>
-        <div className="chart" aria-label="Työt tiloittain">
-          {statusBars.map((bar) => <div key={bar.label} style={{ height: `${bar.share}%` }}><span>{bar.count}</span></div>)}
-        </div>
-        <div className="task-row">{statusBars.map((bar) => <span key={bar.label}>{bar.label}</span>)}</div>
-      </section>
       <div className="lower-grid">
         <section className="panel">
-          <div className="panel-heading"><div><p className="section-kicker">Työmaalla</p><h2>Aktiiviset työt</h2></div></div>
+          <div className="panel-heading"><div><p className="section-kicker">{new Date().toLocaleDateString("fi-FI", { weekday: "long", day: "numeric", month: "numeric" })}</p><h2>Tänään työmailla</h2></div>
+            <button className="ghost-button small-button" type="button" onClick={() => onOpen("Aikataulu")}>Aikataulu</button></div>
+          {todays.length === 0 && !projects.loading && <p className="empty-state">Ei ajoitettuja käyntejä tänään.</p>}
+          <div className="today-list">
+            {todays.map((project) => (
+              <button className="today-row" type="button" key={project.id} onClick={() => onOpen("Työt")}>
+                <span className="today-time">{project.scheduledStart?.slice(11, 16)}<small>{project.scheduledEnd?.slice(11, 16)}</small></span>
+                <span className="today-main"><b>{project.name}</b><small><MapPin size={13} /> {project.siteAddress || project.clientName}</small></span>
+                <StatusBadge status={project.status} />
+              </button>
+            ))}
+          </div>
+          <div className="panel-heading jobs-heading"><div><p className="section-kicker">Työmaalla</p><h2>Käynnissä olevat työt</h2></div></div>
           <StateMessage loading={projects.loading} error={projects.error} empty={(projects.data ?? []).length === 0} onRetry={() => void projects.reload()} />
-          {(projects.data ?? []).length > 0 && <div className="table-wrap">
-            <table>
-              <thead><tr><th>Työ</th><th>Asiakas</th><th>Tila</th><th>Eteneminen</th></tr></thead>
-              <tbody>
-                {(projects.data ?? []).map((project) => (
-                  <tr key={project.id}><td><b>{project.name}</b><span>{project.code}</span></td><td>{project.clientName}</td><td><StatusBadge status={project.status} /></td><td>{project.progressPercent} %</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>}
+          <div className="progress-list">
+            {(projects.data ?? []).filter((project) => project.status !== "COMPLETED").map((project) => (
+              <button className="progress-row" type="button" key={project.id} onClick={() => onOpen("Työt")}>
+                <span><b>{project.name}</b><small>{project.code} · {project.clientName}</small></span>
+                <span className="progress-meter"><i style={{ width: `${Math.min(100, project.progressPercent)}%` }} /></span>
+                <em>{project.progressPercent} %</em>
+              </button>
+            ))}
+          </div>
         </section>
         <section className="panel">
           <div className="panel-heading"><div><p className="section-kicker">Tehtävät</p><h2>Seuraavat työt</h2></div></div>
@@ -296,16 +295,24 @@ export function Jobs({ search, focusId = null, isAdmin = false }: { search: stri
   const selected = rows.find((item) => item.id === selectedId) ?? query.data?.find((item) => item.id === selectedId) ?? null;
   return (
     <ModuleFrame title="Työt" kicker="Työmääräys" text="Tunnit ja materiaalit kirjataan työlle, ja niistä syntyy lasku." action="Uusi työ" onAction={() => setCreating(true)}>
-      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
-      <div className="module-list panel">
-        {rows.map((project) => (
-          <button className="module-row row-button" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
-            <div><b>{project.code} · {project.name}</b><span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}</span></div>
-            <StatusBadge status={project.status} /><ArrowUpRight size={16} />
-          </button>
-        ))}
-      </div>
-      {selected && <JobDetail key={selected.id} project={selected} isAdmin={isAdmin} onChanged={() => void query.reload()} />}
+      {selected ? (
+        <>
+          <button className="back-link" type="button" onClick={() => setSelectedId(null)}><ArrowLeft size={16} /> Kaikki työt</button>
+          <JobDetail key={selected.id} project={selected} isAdmin={isAdmin} onChanged={() => void query.reload()} />
+        </>
+      ) : (
+        <>
+          <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+          <div className="module-list panel">
+            {rows.map((project) => (
+              <button className="module-row row-button" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
+                <div><b>{project.code} · {project.name}</b><span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}</span></div>
+                <StatusBadge status={project.status} /><ArrowUpRight size={16} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {creating && (
         <Editor title="Uusi työ" kicker="Työ" onClose={() => setCreating(false)} saving={save.saving} error={save.error} submitLabel="Luo työ" onSubmit={(event) => {
           const form = readForm(event);
@@ -343,20 +350,36 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
     onChanged();
   });
   const [editing, setEditing] = useState(false);
+  const tabs = isAdmin
+    ? [["work", "Tunnit ja materiaalit"], ["billing", "Laskutus"], ["costs", "Kustannukset"]] as const
+    : [["work", "Tunnit ja materiaalit"]] as const;
+  const [tab, setTab] = useState<string>("work");
+  const hours = (timesheets.data ?? []).reduce((sum, entry) => sum + entry.totalHours, 0);
   return (
     <div className="detail-stack">
-      <section className="panel">
-        <div className="panel-heading"><div><p className="section-kicker">{project.code} · {labelStatus(project.status)}</p><h2>{project.name}</h2></div><button className="ghost-button" type="button" onClick={() => setEditing(true)}>Muokkaa</button></div>
-        <p className="subheading">{project.clientName} · {project.siteAddress || "Osoite puuttuu"}</p>
-        {isAdmin && <div className="kv"><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>}
-        <div className="kv"><span>Eteneminen</span><b>{project.progressPercent} %</b></div>
-        <div className="kv"><span>Toteutuneet tunnit</span><b>{(timesheets.data ?? []).reduce((sum, entry) => sum + entry.totalHours, 0)} h</b></div>
-        {isAdmin && <div className="kv"><span>Työmyynti</span><b>{formatEuro(profit.data?.laborRevenue)}</b></div>}
+      <section className="panel job-header">
+        <div className="panel-heading">
+          <div><p className="section-kicker">{project.code}</p><h1>{project.name}</h1>
+            <p className="subheading job-meta"><StatusBadge status={project.status} /> <span>{project.clientName}</span><span><MapPin size={14} /> {project.siteAddress || "Osoite puuttuu"}</span></p></div>
+          <button className="ghost-button" type="button" onClick={() => setEditing(true)}>Muokkaa</button>
+        </div>
+        {project.description && <p className="job-description">{project.description}</p>}
+        <div className="job-stats">
+          <div><span>Eteneminen</span><b>{project.progressPercent} %</b><i className="progress-meter"><i style={{ width: `${Math.min(100, project.progressPercent)}%` }} /></i></div>
+          <div><span>Tunnit</span><b>{hours} h</b></div>
+          {isAdmin && <div><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>}
+          {isAdmin && <div><span>Työmyynti</span><b>{formatEuro(profit.data?.laborRevenue)}</b></div>}
+        </div>
         {save.error && <p className="form-error">{save.error}</p>}
+        {tabs.length > 1 && (
+          <nav className="tabs" role="tablist" aria-label="Työn osiot">
+            {tabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
+          </nav>
+        )}
       </section>
-      {isAdmin && <BillingPanel projectId={project.id} version={costVersion} onChanged={() => { void save.run(async () => undefined); }} />}
-      {isAdmin && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
-      <div className="split">
+      {isAdmin && tab === "billing" && <BillingPanel projectId={project.id} version={costVersion} onChanged={() => { void save.run(async () => undefined); }} />}
+      {isAdmin && tab === "costs" && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
+      {tab === "work" && <div className="split">
         <section className="panel">
           <h2>Tunnit</h2>
           <StateMessage loading={timesheets.loading} error={timesheets.error} empty={(timesheets.data ?? []).length === 0} onRetry={() => void timesheets.reload()} />
@@ -367,7 +390,7 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
               <b>{entry.totalHours} h</b>
             </div>
           ))}
-          <form className="inline-form" onSubmit={(event) => {
+          <form className="inline-form entry-form" onSubmit={(event) => {
             const form = readForm(event);
             void save.run(async () => { await request("POST", "/timesheets", { projectId: project.id, workTypeId: Number(form.get("workTypeId")), workDate: form.get("workDate"), startTime: form.get("startTime"), endTime: form.get("endTime"), breakMinutes: Number(form.get("breakMinutes") || 0), description: form.get("description"), budgetLineId: readBudgetLine(form) }); });
           }}>
@@ -376,9 +399,9 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
             <Field label="Alku"><input name="startTime" type="time" required defaultValue="08:00" /></Field>
             <Field label="Loppu"><input name="endTime" type="time" required defaultValue="16:00" /></Field>
             <Field label="Tauko min"><input name="breakMinutes" type="number" min="0" defaultValue="30" /></Field>
-            <Field label="Kuvaus"><input name="description" placeholder="Mitä työmaalla tehtiin?" /></Field>
-            {labourLines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect key={labourLines[0].id} lines={labourLines} defaultValue={labourLines[0].id} /></Field>}
-            <button className="ghost-button" type="submit">Kirjaa tunnit</button>
+            <div className="wide"><Field label="Kuvaus"><input name="description" placeholder="Mitä työmaalla tehtiin?" /></Field></div>
+            {labourLines.length > 0 && <div className="wide"><Field label="Budjettirivi"><BudgetLineSelect key={labourLines[0].id} lines={labourLines} defaultValue={labourLines[0].id} /></Field></div>}
+            <button className="primary-button wide" type="submit">Kirjaa tunnit</button>
           </form>
         </section>
         <section className="panel">
@@ -398,10 +421,10 @@ function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChange
             <Field label="Tuote"><select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
             <Field label="Määrä"><input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></Field>
             {otherLines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect key={otherLines[0].id} lines={otherLines} defaultValue={otherLines[0].id} /></Field>}
-            <button className="ghost-button" type="submit">Lisää työlle</button>
+            <button className="primary-button" type="submit">Lisää työlle</button>
           </form>
         </section>
-      </div>
+      </div>}
       {editing && (
         <Editor title="Muokkaa työtä" kicker={project.code} onClose={() => setEditing(false)} saving={save.saving} error={save.error} submitLabel="Tallenna" onSubmit={(event) => {
           const form = readForm(event);
