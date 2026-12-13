@@ -18,6 +18,8 @@ import { PurchasesView } from "./purchases-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
 import { HomeExtras } from "./getting-started";
+import { BoardsView } from "./boards-view";
+import { CalendarView } from "./calendar-view";
 import { ReportsView } from "./reports-view";
 
 const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
@@ -42,9 +44,22 @@ function App() {
   const [demoVersion, setDemoVersion] = useState(0);
   const [focusJob, setFocusJob] = useState<number | null>(null);
   const [touring, setTouring] = useState(false);
+  const [calendarResult, setCalendarResult] = useState<string | null>(null);
   useServiceWorker();
   const [resetting, setResetting] = useState(false);
   const company_ = useData<Company>(session?.mode === "api" ? "/company" : null);
+  // Back from connecting Google or Outlook (?kalenteri=ok|peruttu|virhe): open the calendar page.
+  useEffect(() => {
+    if (!session) return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("kalenteri");
+    if (!result) return;
+    setCalendarResult(result);
+    setSection("Kalenteri");
+    params.delete("kalenteri");
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}${window.location.hash}`);
+  }, [session]);
+
   // A demo opens with the guided tour the first time.
   useEffect(() => {
     if (!session?.demo) return;
@@ -187,6 +202,8 @@ function App() {
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} />}
+            {section === "Taulut" && <BoardsView search={search} userId={session.userId} canManage={session.role === "OWNER" || session.role === "OFFICE"} readOnly={isReadOnly(session.role)} />}
+            {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}

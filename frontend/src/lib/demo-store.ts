@@ -3,6 +3,7 @@ import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
 import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
+import { boardRequest } from "./demo-boards";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -396,6 +397,9 @@ export function demoRequest(method: string, path: string, body?: unknown): unkno
 function route(db: DemoDb, method: string, path: string, body: unknown, query: URLSearchParams): unknown {
   const record = (body ?? {}) as Record<string, unknown>;
 
+  const boards = boardRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
+  if (boards.handled) return boards.result;
+
   if (method === "GET" && path === "/dashboard") {
     const open = db.projects.filter((project) => project.status !== "COMPLETED" && project.status !== "CANCELLED").length;
     const unbilled = db.timesheets.filter((entry) => !entry.invoiceId).reduce((sum, entry) => sum + entry.totalHours, 0);
@@ -416,6 +420,15 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   // Browser demo: the switches at their defaults; no first-steps list, the data is already there.
   if (method === "GET" && path === "/features") return { MOBILE_APPS_COMING_SOON: true, ONBOARDING_CHECKLIST: false };
+  // Browser demo: calendar sync needs the server, so it shows as not available.
+  if (method === "GET" && path === "/calendar") {
+    return { feed: null, providers: [
+      { provider: "GOOGLE", name: "Google-kalenteri", configured: false, connected: false, accountEmail: null, status: null, lastSyncAt: null, lastError: null },
+      { provider: "MICROSOFT", name: "Outlook / Microsoft 365", configured: false, connected: false, accountEmail: null, status: null, lastSyncAt: null, lastError: null },
+    ] };
+  }
+  if (path === "/calendar/feed") throw new DemoError("Kalenterilinkki toimii vain oikeassa palvelussa, ei selaimen demossa.");
+  if (method === "GET" && path === "/calendar/busy") return [];
   if (method === "GET" && path === "/company") {
     return companyOf(db);
   }

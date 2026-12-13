@@ -56,6 +56,9 @@ class DemoTest {
         // HIGH prices: the template's 62 €/h installation rate is 15 % higher.
         assertThat(workTypes.toString()).contains("71.3");
         assertThat(json(call(HttpMethod.GET, "/api/v1/projects", null, session)).size()).isEqualTo(8);
+        JsonNode boards = json(call(HttpMethod.GET, "/api/v1/boards", null, session));
+        assertThat(boards.get(0).get("name").asText()).isEqualTo("Työt");
+        assertThat(boards.get(0).get("cards").asLong()).isEqualTo(8 + 3);
         assertThat(json(call(HttpMethod.GET, "/api/v1/invoices", null, session)).size()).isGreaterThanOrEqualTo(3);
 
         JsonNode technician = json(demoLogin(token(link), "TECHNICIAN").andExpect(status().isOk()));

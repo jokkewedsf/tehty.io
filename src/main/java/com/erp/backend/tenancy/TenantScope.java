@@ -48,9 +48,14 @@ public record TenantScope(Long tenantId, boolean system) {
      * transaction the open connection is switched too, and switched back afterwards.
      */
     public static <T> T asSystem(Supplier<T> work) {
+        return callAs(SYSTEM, work);
+    }
+
+    /** Runs work in the given scope, then restores the previous one (the open transaction is switched too). */
+    public static <T> T callAs(TenantScope scope, Supplier<T> work) {
         TenantScope previous = CURRENT.get();
-        CURRENT.set(SYSTEM);
-        ScopeSettings.applyToCurrentTransaction(SYSTEM);
+        CURRENT.set(scope);
+        ScopeSettings.applyToCurrentTransaction(scope);
         try {
             return work.get();
         } finally {

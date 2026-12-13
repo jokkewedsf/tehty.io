@@ -29,7 +29,8 @@ public class TenantScopeFilter extends OncePerRequestFilter {
 
     /** Keep in step with the public endpoints in SecurityConfig. Paths are after ApiVersionFilter. */
     static final List<String> SYSTEM_PATHS = List.of(
-        "/api/auth/login", "/api/auth/signup", "/api/auth/demo", "/api/auth/invites/", "/api/portal/");
+        "/api/auth/login", "/api/auth/signup", "/api/auth/demo", "/api/auth/invites/", "/api/portal/",
+        "/api/calendar/ics/", "/api/calendar/oauth/");
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

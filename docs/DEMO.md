@@ -26,7 +26,7 @@ The demo opens with **Esittelykierros**, a guided tour that moves through these 
 | 1–2 | Asiakkaat | Housing companies, businesses, private customers | "Kotitalousvähennys lasketaan yksityisasiakkaille automaattisesti." |
 | 2–3 | Tarjoukset | Open the sent quote, then *Avaa asiakkaan näkymä* | "Asiakas hyväksyy tarjouksen omasta linkistään, ja siitä syntyy työ yhdellä napilla." |
 | 3–5 | Työt | Open the fixed-price job (urakka): tabs *Laskutus* (payment schedule, extra work waiting for approval) and *Kustannukset* (budget vs. actual) | "Maksuerät ja lisätyöt ovat samassa paikassa, eikä mitään unohdu laskuttamatta." |
-| 5–6 | Aikataulu | Drag a job to another technician | "Asentaja näkee muutoksen heti puhelimessaan." |
+| 5–6 | Taulut, then Aikataulu | On the board, drag a new request to *Sovittu*; then in the schedule drag a job to another technician | "Kaikki työt näkyvät taululla, ja asentaja näkee aikataulun muutoksen heti puhelimessaan ja omassa kalenterissaan." |
 | 6–7 | Oma päivä (or the `&rooli=asentaja` link on a phone) | Open today's visit: timer, checklist, photos, extra work, signature | "Asentaja kirjaa kaiken työmaalla, ja toimisto näkee sen saman tien." |
 | 7–8 | Tunnit | Approve the week's hours | "Hyväksytyt tunnit menevät laskulle ja palkanlaskentaan." |
 | 8–9 | Laskut | Open an invoice: reference number, bank barcode, VAT 25.5 %, household credit; download the PDF | "Lasku on valmis lähetettäväksi suoraan työstä." |

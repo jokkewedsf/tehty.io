@@ -23,6 +23,7 @@ export const MESSAGES = m({
   "section.Koti": { fi: "Koti", sv: "Hem", en: "Home" },
   "section.Oma päivä": { fi: "Oma päivä", sv: "Min dag", en: "My day" },
   "section.Työt": { fi: "Työt", sv: "Jobb", en: "Jobs" },
+  "section.Taulut": { fi: "Taulut", sv: "Tavlor", en: "Boards" },
   "section.Aikataulu": { fi: "Aikataulu", sv: "Schema", en: "Schedule" },
   "section.Tehtävät": { fi: "Tehtävät", sv: "Uppgifter", en: "Tasks" },
   "section.Asiakkaat": { fi: "Asiakkaat", sv: "Kunder", en: "Customers" },
@@ -34,6 +35,7 @@ export const MESSAGES = m({
   "section.Asetukset": { fi: "Yritys", sv: "Företag", en: "Company" },
   "section.Materiaalit": { fi: "Materiaalit", sv: "Material", en: "Materials" },
   "section.Käyttäjät": { fi: "Käyttäjät", sv: "Användare", en: "Users" },
+  "section.Kalenteri": { fi: "Kalenteri", sv: "Kalender", en: "Calendar" },
   "section.Ylläpito": { fi: "Ylläpito", sv: "Administration", en: "Administration" },
 
   // App frame

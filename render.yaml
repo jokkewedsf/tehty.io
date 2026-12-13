@@ -53,3 +53,12 @@ services:
       # Sign up with the email first, then set it here.
       - key: PLATFORM_ADMIN_EMAILS
         sync: false
+      # Calendar sync: OAuth apps registered in Google Cloud and Microsoft Entra (see DEPLOYMENT.md).
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_CLIENT_SECRET
+        sync: false

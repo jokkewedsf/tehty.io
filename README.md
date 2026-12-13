@@ -21,6 +21,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, [docs/ARCHITECT
 | Purchase invoices | Supplier invoices (incl. construction reverse charge) split over jobs and budget lines; duplicate check |
 | Invoicing | Invoice from a job's unbilled hours and materials; Finnish reference number and bank barcode; PDF; household tax credit estimate |
 | Reports | Open, overdue and paid invoices; every job's costs, invoicing and margin |
+| Work boards | Trello-style boards (Työt > Taulut) from templates (jobs, maintenance, sales or empty): drag cards between columns, labels, due dates, assignee, checklist, link to a job; filter by person or label |
+| Calendars | Personal calendar link for any calendar app; two-way sync with Google Calendar and Outlook: visits go to the user's calendar, busy times show on the schedule (Asetukset > Kalenteri) |
 | Phone app | Installable from the browser (home screen); the technician's work card works without a connection and sends its entries when the connection returns, each exactly once |
 | Languages | Finnish (default), Swedish and English for the menu, login and the technician's screens; the rest of the app is still Finnish |
 | First steps | Checklist on the home page for a new company's owner and office, ticked from the company's own data |
