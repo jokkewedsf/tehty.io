@@ -75,6 +75,17 @@ public class IntegrationController {
         }
     }
 
+    @PostMapping("/api/integrations/{provider}/payroll.csv")
+    public ResponseEntity<byte[]> payroll(@PathVariable String provider, @RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to) {
+        IntegrationService.Payroll payroll = integrations.exportPayroll(currentTenant.requireUser(), provider(provider), from, to);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + payroll.fileName() + "\"")
+            .header("X-Rows", String.valueOf(payroll.rows()))
+            .header("X-Unapproved", String.valueOf(payroll.unapproved()))
+            .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+            .body(payroll.csv());
+    }
+
     @GetMapping("/api/integrations/transfers")
     public List<IntegrationService.TransferView> transfers() {
         return integrations.log(currentTenant.requireUser());

@@ -43,7 +43,8 @@ public class IntegrationService {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    public record Card(String provider, String label, String kind, String description, List<String> transfers, boolean connected, String mode,
+    public record Card(String provider, String label, String kind, String description, List<String> transfers, boolean salesInvoices,
+                       boolean purchaseInvoices, boolean payroll, boolean connected, String mode,
                        boolean hasCredentials, String connectedByName, Instant connectedAt, Instant lastTransferAt, int waitingInvoices,
                        String apiStatus) {
     }
@@ -72,11 +73,13 @@ public class IntegrationService {
     private final Plans plans;
     private final AuditService audit;
     private final TransferLog failures;
+    private final com.erp.backend.repositories.TimesheetEntryRepository hours;
 
     public IntegrationService(IntegrationConnectionRepository connections, IntegrationTransferRepository transfers, InvoiceRepository invoices,
                               PurchaseInvoiceService purchaseInvoices, PurchaseOrderRepository orders, SecretCipher cipher, Plans plans, AuditService audit,
-                              TransferLog failures) {
+                              TransferLog failures, com.erp.backend.repositories.TimesheetEntryRepository hours) {
         this.failures = failures;
+        this.hours = hours;
         this.connections = connections;
         this.transfers = transfers;
         this.invoices = invoices;
@@ -99,7 +102,7 @@ public class IntegrationService {
             String apiStatus = c != null && "API".equals(c.getMode())
                 ? "Tunnukset tallennettu. Suora rajapintayhteys otetaan käyttöön, kun " + p.apiNeeds() + " ovat saatavilla; siihen asti siirrot tehdään tiedostona."
                 : "Suora rajapintayhteys vaatii: " + p.apiNeeds() + ".";
-            cards.add(new Card(p.name(), p.label(), p.kind().name(), p.description(), p.transfers(), c != null, c == null ? null : c.getMode(),
+            cards.add(new Card(p.name(), p.label(), p.kind().name(), p.description(), p.transfers(), p.salesInvoices(), p.purchaseInvoices(), p.payroll(), c != null, c == null ? null : c.getMode(),
                 c != null && c.getCredentialsEncrypted() != null, c == null ? null : c.getConnectedByName(), c == null ? null : c.getConnectedAt(),
                 c == null ? null : c.getLastTransferAt(), waiting, apiStatus));
         }
@@ -151,6 +154,7 @@ public class IntegrationService {
     public Batch exportInvoices(User user, Provider provider, boolean includeAlreadySent) {
         requireOffice(user);
         Long tenantId = user.getTenant().getId();
+        if (!provider.salesInvoices()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, provider.label() + " ei vastaanota myyntilaskuja.");
         IntegrationRows.Connection c = connection(tenantId, provider);
         List<Invoice> chosen = sendable(tenantId).stream()
             .filter((i) -> includeAlreadySent || !transferred(tenantId, provider, i.getId()))
@@ -178,6 +182,7 @@ public class IntegrationService {
     public Imported importPurchaseInvoice(User user, Provider provider, String fileName, byte[] xml) {
         requireOffice(user);
         Long tenantId = user.getTenant().getId();
+        if (!provider.purchaseInvoices()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, provider.label() + " ei välitä ostolaskuja.");
         connection(tenantId, provider);
         plans.require(user.getTenant(), Plan.Feature.PURCHASES);
         FinvoiceReader.Read read;
@@ -214,6 +219,60 @@ public class IntegrationService {
         String message = linked ? "Yhdistetty tilaukseen " + read.orderNumber() : read.orderNumber() != null ? "Tilausta " + read.orderNumber() + " ei löytynyt" : "Tallennettu";
         log(tenantId, provider, "IN", "PURCHASE_INVOICE", created.getId(), read.invoiceNumber(), "DONE", message, fileName, name(user));
         return new Imported(created.getId(), created.getSupplierName(), created.getInvoiceNumber(), created.getNetAmount(), read.orderNumber(), linked, message);
+    }
+
+    public record Payroll(String fileName, byte[] csv, int rows, java.math.BigDecimal hours, int unapproved) {
+    }
+
+    /**
+     * Approved hours in a period as payroll material: one row per entry with the person, date, hours,
+     * work type (as the pay type) and job. Entries not yet approved are left out and counted, so the
+     * office can approve them first. The same CSV suits each payroll system's import (semicolons,
+     * decimal comma, UTF-8 with BOM); the columns are mapped once in the payroll system.
+     */
+    @Transactional
+    public Payroll exportPayroll(User user, Provider provider, LocalDate from, LocalDate to) {
+        requireOffice(user);
+        if (!provider.payroll()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, provider.label() + " ei ole palkanlaskentajärjestelmä.");
+        if (from == null || to == null || to.isBefore(from) || from.plusDays(62).isBefore(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valitse jakso, enintään kaksi kuukautta.");
+        }
+        Long tenantId = user.getTenant().getId();
+        IntegrationRows.Connection c = connection(tenantId, provider);
+        List<com.erp.backend.entities.TimesheetEntry> entries = hours.findByTenantAndDateRange(tenantId, from, to);
+        List<com.erp.backend.entities.TimesheetEntry> approved = entries.stream()
+            .filter((e) -> e.getStatus() == com.erp.backend.enums.TimesheetStatus.APPROVED)
+            .sorted(Comparator.comparing((com.erp.backend.entities.TimesheetEntry e) -> e.getUser().getId()).thenComparing(com.erp.backend.entities.TimesheetEntry::getWorkDate))
+            .toList();
+        int unapproved = (int) entries.stream().filter((e) -> e.getStatus() == com.erp.backend.enums.TimesheetStatus.SUBMITTED
+            || e.getStatus() == com.erp.backend.enums.TimesheetStatus.DRAFT).count();
+        if (approved.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Jaksolla ei ole hyväksyttyjä tunteja." + (unapproved > 0 ? " Hyväksymättä " + unapproved + " kirjausta." : ""));
+        StringBuilder csv = new StringBuilder("\ufeffHenkilönumero;Henkilö;Sähköposti;Päivä;Tunnit;Palkkalaji;Työlaji;Työ;Kuvaus\r\n");
+        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+        for (var e : approved) {
+            var u = e.getUser();
+            var w = e.getWorkType();
+            java.math.BigDecimal h = e.getTotalHours() == null ? java.math.BigDecimal.ZERO : e.getTotalHours();
+            total = total.add(h);
+            csv.append(String.join(";", String.valueOf(u.getId()), cell((u.getFirstName() + " " + u.getLastName()).strip()), cell(u.getEmail()),
+                e.getWorkDate().format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy")), h.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ','),
+                cell(w == null ? "TYO" : w.getCode()), cell(w == null ? "Työ" : w.getName()),
+                cell(e.getProject() == null ? "" : e.getProject().getCode() + " " + e.getProject().getName()), cell(e.getDescription()))).append("\r\n");
+        }
+        String period = from.format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy")) + "–" + to.format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy"));
+        String fileName = "palkka-aineisto-" + provider.name().toLowerCase() + "-" + from + "-" + to + ".csv";
+        log(tenantId, provider, "OUT", "PAYROLL", null, period, "DONE",
+            approved.size() + " kirjausta, " + total.stripTrailingZeros().toPlainString().replace('.', ',') + " h" + (unapproved > 0 ? "; hyväksymättä " + unapproved : ""), fileName, name(user));
+        c.setLastTransferAt(Instant.now());
+        connections.save(c);
+        return new Payroll(fileName, csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), approved.size(), total, unapproved);
+    }
+
+    private static String cell(String value) {
+        if (value == null) return "";
+        String safe = value.replace("\r", " ").replace("\n", " ").replace(";", ",");
+        if (!safe.isEmpty() && "=+-@".indexOf(safe.charAt(0)) >= 0) safe = "'" + safe;
+        return safe;
     }
 
     @Transactional(readOnly = true)

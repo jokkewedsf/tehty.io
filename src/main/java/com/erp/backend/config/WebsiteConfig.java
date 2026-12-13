@@ -25,7 +25,7 @@ public class WebsiteConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        for (String page : new String[] {"kutsu", "portaali", "lisatyo", "reklamaatio", "demo"}) {
+        for (String page : new String[] {"kutsu", "portaali", "lisatyo", "reklamaatio", "palaute", "demo"}) {
             registry.addRedirectViewController("/" + page, "/" + page + "/").setKeepQueryParams(true);
             registry.addViewController("/" + page + "/").setViewName("forward:/" + page + "/index.html");
         }
