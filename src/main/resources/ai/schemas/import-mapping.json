@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "mapping": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "integer"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "column",
+          "field"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "mapping",
+    "notes"
+  ],
+  "additionalProperties": false
+}

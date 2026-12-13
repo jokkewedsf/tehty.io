@@ -118,6 +118,7 @@ public class AiFeatures {
             case COMPLAINT_TRIAGE -> complaint(user, need(projectId), p);
             case SUPPLIER_INVOICE -> supplierInvoice(user);
             case DEMO_COMPANY -> throw bad("Demo tehdään ylläpidon kautta.");
+            case IMPORT_MAPPING -> importMapping(user, p);
         });
     }
 
@@ -303,6 +304,48 @@ public class AiFeatures {
             if (order != null) links.put("orderDifferences", differences(lines.getOrDefault(order.getId(), List.of()), draft.path("lines")));
             return links;
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private Prepared importMapping(User user, Map<String, Object> p) {
+        hub.requireOfficeForAi(user);
+        com.erp.backend.imports.ImportKind kind;
+        try {
+            kind = com.erp.backend.imports.ImportKind.parse(String.valueOf(p.get("kind")));
+        } catch (IllegalArgumentException e) {
+            throw bad(e.getMessage());
+        }
+        List<String> headers = p.get("headers") instanceof List<?> list ? list.stream().map(String::valueOf).limit(100).toList() : List.of();
+        if (headers.isEmpty()) throw bad("Sarakkeet puuttuvat.");
+        List<List<String>> sample = new ArrayList<>();
+        if (p.get("sample") instanceof List<?> rows) {
+            for (Object row : rows) {
+                if (sample.size() >= 5 || !(row instanceof List<?> cells)) continue;
+                sample.add(cells.stream().limit(100).map((cell) -> mask(String.valueOf(cell))).toList());
+            }
+        }
+        List<Map<String, Object>> fields = kind.fields().stream().map((f) -> map("key", f.key(), "label", f.label(), "required", f.required())).toList();
+        com.erp.backend.imports.ImportKind finalKind = kind;
+        return new Prepared(map("importing", kind.label(), "fields", fields, "columns", headers, "sampleRows", sample), List.of(), (draft) -> {
+            Map<String, Object> mapping = new LinkedHashMap<>();
+            for (JsonNode m : draft.path("mapping")) {
+                String field = m.path("field").asText("");
+                int column = m.path("column").asInt(-1);
+                if (finalKind.field(field) != null && column >= 0 && column < headers.size() && !mapping.containsValue(column)) mapping.putIfAbsent(field, column);
+            }
+            return Map.of("mapping", mapping);
+        });
+    }
+
+    /** Sample values keep their shape but not their content: letters become x and digits 9 after the first two characters. */
+    static String mask(String value) {
+        String v = value.length() > 40 ? value.substring(0, 40) : value;
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            out.append(i < 2 ? c : Character.isLetter(c) ? 'x' : Character.isDigit(c) ? '9' : c);
+        }
+        return out.toString();
     }
 
     /** Plain comparison of order rows and invoice rows by description; the model's own warnings come in addition. */

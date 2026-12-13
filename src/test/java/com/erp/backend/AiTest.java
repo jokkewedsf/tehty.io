@@ -196,6 +196,20 @@ class AiTest {
     }
 
     @Test
+    void importMappingSendsOnlyTheShapeOfValues() throws Exception {
+        String owner = TestAuth.login(mockMvc, "admin@demo.local", "admin123");
+        CLAUDE.reply(Map.of("mapping", List.of(Map.of("column", 0, "field", "name"), Map.of("column", 1, "field", "businessId"),
+            Map.of("column", 1, "field", "notes"), Map.of("column", 7, "field", "email"), Map.of("column", 2, "field", "nonsense")), "notes", ""), 300, 60);
+        String params = JSON.writeValueAsString(Map.of("kind", "CUSTOMERS", "headers", List.of("Firma", "Tunnus", "Muuta"),
+            "sample", List.of(List.of("Salainen Asiakas Oy", "0112038-9", "040 123 4567"))));
+        JsonNode draft = json(ai("import-mapping", null, null, params, owner).andExpect(status().isOk()));
+        assertThat(draft.get("links").get("mapping").toString()).isEqualTo("{\"name\":0,\"businessId\":1}");
+        String sent = CLAUDE.requests.getLast().toString();
+        assertThat(sent).contains("Firma", "Saxxxxxx").doesNotContain("Salainen", "0112038", "123 4567");
+        ai("import-mapping", null, null, params, TestAuth.login(mockMvc, "field@demo.local", "field123")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void platformAdminSetsPromptModelAndEffort() throws Exception {
         String admin = TestAuth.login(mockMvc, "admin@demo.local", "admin123");
         long job = newJob(admin, "Asetukset " + unique());
