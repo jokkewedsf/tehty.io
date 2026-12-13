@@ -1,7 +1,6 @@
 package com.erp.backend.tenancy;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 import javax.sql.DataSource;
@@ -15,8 +14,6 @@ import org.springframework.jdbc.datasource.DelegatingDataSource;
  * at each transaction start, for connections held across a request (open-in-view).
  */
 public class TenantScopedDataSource extends DelegatingDataSource {
-
-    private volatile Boolean postgres;
 
     public TenantScopedDataSource(DataSource target) {
         super(target);
@@ -42,18 +39,9 @@ public class TenantScopedDataSource extends DelegatingDataSource {
         }
     }
 
-    void apply(Connection connection, TenantScope scope) throws SQLException {
-        if (postgres == null) {
-            postgres = connection.getMetaData().getDatabaseProductName().toLowerCase().contains("postgres");
-        }
-        if (!postgres) return;
+    private static void apply(Connection connection, TenantScope scope) throws SQLException {
         boolean autoCommit = connection.getAutoCommit();
-        try (PreparedStatement statement = connection.prepareStatement(
-                "select set_config('app.tenant_id', ?, false), set_config('app.bypass_rls', ?, false)")) {
-            statement.setString(1, scope.tenantSetting());
-            statement.setString(2, scope.bypassSetting());
-            statement.execute();
-        }
+        ScopeSettings.apply(connection, scope);
         // Outside autocommit the select opened a transaction; end it so the caller starts clean.
         if (!autoCommit) connection.commit();
     }

@@ -1,9 +1,5 @@
 package com.erp.backend.tenancy;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-
 import org.hibernate.Session;
 import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.orm.jpa.JpaTransactionManager;
@@ -21,27 +17,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 public class TenantAwareTransactionManager extends JpaTransactionManager {
 
-    private volatile Boolean postgres;
-
     @Override
     protected void doBegin(Object transaction, TransactionDefinition definition) {
         super.doBegin(transaction, definition);
         EntityManagerHolder holder = (EntityManagerHolder) TransactionSynchronizationManager.getResource(obtainEntityManagerFactory());
         if (holder == null) return;
         TenantScope scope = TenantScope.current();
-        holder.getEntityManager().unwrap(Session.class).doWork(connection -> apply(connection, scope));
+        holder.getEntityManager().unwrap(Session.class).doWork(connection -> ScopeSettings.apply(connection, scope));
     }
 
-    private void apply(Connection connection, TenantScope scope) throws SQLException {
-        if (postgres == null) {
-            postgres = connection.getMetaData().getDatabaseProductName().toLowerCase().contains("postgres");
-        }
-        if (!postgres) return;
-        try (PreparedStatement statement = connection.prepareStatement(
-                "select set_config('app.tenant_id', ?, false), set_config('app.bypass_rls', ?, false)")) {
-            statement.setString(1, scope.tenantSetting());
-            statement.setString(2, scope.bypassSetting());
-            statement.execute();
-        }
-    }
 }

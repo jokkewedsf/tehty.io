@@ -32,23 +32,31 @@ public record TenantScope(Long tenantId, boolean system) {
         return scope == null ? SYSTEM : scope;
     }
 
+    /** Sets the thread's scope, and the open connection's if a transaction is already running. */
     public static void set(TenantScope scope) {
         CURRENT.set(scope);
+        ScopeSettings.applyToCurrentTransaction(scope);
     }
 
     public static void clear() {
         CURRENT.remove();
+        ScopeSettings.applyToCurrentTransaction(current());
     }
 
-    /** Runs work across companies on purpose, then restores the previous scope. */
+    /**
+     * Runs work across companies on purpose, then restores the previous scope. Inside a running
+     * transaction the open connection is switched too, and switched back afterwards.
+     */
     public static <T> T asSystem(Supplier<T> work) {
         TenantScope previous = CURRENT.get();
         CURRENT.set(SYSTEM);
+        ScopeSettings.applyToCurrentTransaction(SYSTEM);
         try {
             return work.get();
         } finally {
             if (previous == null) CURRENT.remove();
             else CURRENT.set(previous);
+            ScopeSettings.applyToCurrentTransaction(current());
         }
     }
 

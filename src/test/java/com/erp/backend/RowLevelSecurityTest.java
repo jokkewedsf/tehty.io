@@ -94,6 +94,19 @@ class RowLevelSecurityTest {
         assertThat(visible).containsExactly(companyA, companyB);
     }
 
+    @Test
+    void lookingAcrossCompaniesInsideATransactionSwitchesBackAfterwards() {
+        TenantScope.set(TenantScope.tenant(companyA));
+        List<Integer> counts = inTransaction(() -> {
+            String sql = "select count(distinct tenant_id) from customers where tenant_id in (" + companyA + ", " + companyB + ")";
+            int before = jdbc.queryForObject(sql, Integer.class);
+            int across = TenantScope.asSystem(() -> jdbc.queryForObject(sql, Integer.class));
+            int after = jdbc.queryForObject(sql, Integer.class);
+            return List.of(before, across, after);
+        });
+        assertThat(counts).containsExactly(1, 2, 1);
+    }
+
     private <T> T inTransaction(java.util.function.Supplier<T> work) {
         return transactions.execute(status -> work.get());
     }

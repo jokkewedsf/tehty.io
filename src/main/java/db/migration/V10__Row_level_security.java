@@ -25,30 +25,20 @@ import org.flywaydb.core.api.migration.Context;
  */
 public class V10__Row_level_security extends BaseJavaMigration {
 
-    static final String BYPASS = "current_setting('app.bypass_rls', true) = 'on'";
-    static final String CURRENT_TENANT = "nullif(current_setting('app.tenant_id', true), '')::bigint";
-
     @Override
     public void migrate(Context context) throws Exception {
         Connection connection = context.getConnection();
-        if (!connection.getMetaData().getDatabaseProductName().toLowerCase().contains("postgres")) return;
+        if (!RowLevelSecurity.isPostgres(connection)) return;
         try (Statement statement = connection.createStatement()) {
             for (String table : tablesWithTenantColumn(connection)) {
-                protect(statement, table, "tenant_id = " + CURRENT_TENANT);
+                RowLevelSecurity.byTenantColumn(statement, table);
             }
-            protect(statement, "tenants", "id = " + CURRENT_TENANT);
+            RowLevelSecurity.protect(statement, "tenants", "id = " + RowLevelSecurity.CURRENT_TENANT);
             // Child rows without their own tenant_id belong to their parent's company. The parent
             // table's own policy applies inside the subquery.
-            protect(statement, "invoice_lines", "exists (select 1 from invoices parent where parent.id = invoice_id)");
-            protect(statement, "work_phases", "exists (select 1 from projects parent where parent.id = project_id)");
+            RowLevelSecurity.protect(statement, "invoice_lines", "exists (select 1 from invoices parent where parent.id = invoice_id)");
+            RowLevelSecurity.protect(statement, "work_phases", "exists (select 1 from projects parent where parent.id = project_id)");
         }
-    }
-
-    private static void protect(Statement statement, String table, String rule) throws SQLException {
-        String condition = "(" + BYPASS + " or " + rule + ")";
-        statement.execute("alter table " + table + " enable row level security");
-        statement.execute("alter table " + table + " force row level security");
-        statement.execute("create policy tenant_isolation on " + table + " using " + condition + " with check " + condition);
     }
 
     private static List<String> tablesWithTenantColumn(Connection connection) throws SQLException {

@@ -50,6 +50,12 @@ public class AuditService {
         record(actor, actor.getTenant().getId(), action, "User", actor.getId(), details);
     }
 
+    /** A system action in a company, with no logged-in user (provisioning, platform jobs). */
+    @Transactional
+    public void recordSystem(Long tenantId, String action, String entityType, Object entityId, String details) {
+        record(null, tenantId, action, entityType, entityId, details);
+    }
+
     /** A failed login. The company is recorded when the email belongs to a user. */
     @Transactional
     public void recordFailedLogin(String email) {

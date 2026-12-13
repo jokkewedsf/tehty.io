@@ -34,12 +34,26 @@ public class TenantScopeFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        if (belongsToAnotherCompany(request)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"message\":\"Tunnus kuuluu toiseen yritykseen. Kirjaudu oman yrityksesi osoitteessa.\"}");
+            return;
+        }
         TenantScope.set(scopeFor(request));
         try {
             chain.doFilter(request, response);
         } finally {
             TenantScope.clear();
         }
+    }
+
+    /** A login of one company used at another company's address. */
+    private static boolean belongsToAnotherCompany(HttpServletRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getPrincipal() instanceof User user
+            && request.getAttribute(HostMatch.REQUEST_ATTRIBUTE) instanceof HostMatch host && host.isTenant()
+            && !host.tenantId().equals(user.getTenant().getId());
     }
 
     private static TenantScope scopeFor(HttpServletRequest request) {

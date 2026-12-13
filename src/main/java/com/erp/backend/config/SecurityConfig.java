@@ -55,7 +55,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
-                    "/api/auth/health", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
+                    "/api/auth/health", "/api/auth/tenant", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("OWNER")
                 // Read-only users may look but never change anything.
                 .requestMatchers(SecurityConfig::isWrite).access((authentication, context) ->
