@@ -619,3 +619,23 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .form-grid.two { grid-template-columns: 1fr; }
 }
 .dark-mode .board-card-meta .avatar, .dark-mode .board-card-meta .check.complete { color: #6fd8a8; }
+
+/* Calendar page and busy times on the schedule. */
+.calendar-section { margin-bottom: 16px; }
+.calendar-section h2 { margin: 0 0 4px; }
+.provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.provider-card { display: grid; gap: 10px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.provider-head { display: flex; gap: 10px; align-items: center; }
+.provider-head > svg { color: var(--accent); flex-shrink: 0; }
+.provider-head div { display: grid; flex: 1; min-width: 0; }
+.provider-head small { color: var(--muted); overflow-wrap: anywhere; }
+.provider-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.provider-actions a { text-decoration: none; }
+.provider-actions.secondary { gap: 16px; }
+.link-button.danger { color: var(--bad); }
+.feed-url { display: flex; gap: 8px; margin-top: 10px; }
+.feed-url input { flex: 1; min-width: 0; height: 40px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 10px; background: var(--surface-2); color: var(--ink); font-size: 13px; }
+.cal-busy-chip { display: block; margin: 2px 0; padding: 2px 6px; border-radius: 6px; font-size: 11px; color: var(--muted);
+  background: repeating-linear-gradient(135deg, var(--surface-2), var(--surface-2) 4px, var(--line) 4px, var(--line) 6px); }
+.cal-busy { position: absolute; top: 4px; bottom: 4px; z-index: 0; pointer-events: none; border-radius: 6px; padding: 2px 6px; font-size: 11px; color: var(--muted); overflow: hidden; white-space: nowrap;
+  background: repeating-linear-gradient(135deg, var(--surface-2), var(--surface-2) 4px, var(--line) 4px, var(--line) 6px); }

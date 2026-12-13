@@ -420,6 +420,15 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   // Browser demo: the switches at their defaults; no first-steps list, the data is already there.
   if (method === "GET" && path === "/features") return { MOBILE_APPS_COMING_SOON: true, ONBOARDING_CHECKLIST: false };
+  // Browser demo: calendar sync needs the server, so it shows as not available.
+  if (method === "GET" && path === "/calendar") {
+    return { feed: null, providers: [
+      { provider: "GOOGLE", name: "Google-kalenteri", configured: false, connected: false, accountEmail: null, status: null, lastSyncAt: null, lastError: null },
+      { provider: "MICROSOFT", name: "Outlook / Microsoft 365", configured: false, connected: false, accountEmail: null, status: null, lastSyncAt: null, lastError: null },
+    ] };
+  }
+  if (path === "/calendar/feed") throw new DemoError("Kalenterilinkki toimii vain oikeassa palvelussa, ei selaimen demossa.");
+  if (method === "GET" && path === "/calendar/busy") return [];
   if (method === "GET" && path === "/company") {
     return companyOf(db);
   }

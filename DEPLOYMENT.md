@@ -47,6 +47,8 @@ Optional:
 | `DB_URL` | A full JDBC URL instead of the separate `DB_*` parts. |
 | `DB_SSL_MODE` | `require` to insist on SSL to the database. Default `prefer`. |
 | `JWT_LIFETIME_HOURS` | Login lifetime. Default 12. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Lets users connect Google Calendar (below). Without them, Google shows as "not available yet". |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Lets users connect Outlook / Microsoft 365 (below). |
 
 Render sets `PORT`; the server listens on it.
 
@@ -62,6 +64,33 @@ Every company gets `<slug>.tehty.io`. The server works out the company from the 
 Check: `https://tehty.io` shows the login with **Luo yritystili**; after signing up, `https://<slug>.tehty.io` shows the company's name on its login page; `https://ei-ole.tehty.io` says the address has no company.
 
 Reserved names (`www`, `app`, `api`, `admin`, `mail`, …) are never given to companies; see `CompanySlugs`.
+
+### Calendar sync: Google and Microsoft
+
+Every user can add a **calendar link** (Asetukset > Kalenteri) to any calendar app without any setup here. Connecting Google
+or Outlook directly, which updates within minutes and shows busy times on the schedule, needs one app registration per
+provider under the service's own accounts. Set `APP_PUBLIC_URL` to the main address (for example `https://tehty.io`) first:
+the sign-in always returns there.
+
+**Google**
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project and enable **Google Calendar API**.
+2. *OAuth consent screen*: External; app name Kenttä; support email; scopes `openid`, `email` and
+   `https://www.googleapis.com/auth/calendar.events`. The calendar scope is "sensitive": until Google verifies the app
+   (days to weeks), only listed test users can connect and their connections expire after 7 days.
+3. *Credentials > Create OAuth client ID*: Web application; authorised redirect URI
+   `https://tehty.io/api/v1/calendar/oauth/google/callback`.
+4. Put the client id and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**Microsoft (Outlook, Microsoft 365)**
+1. In [Microsoft Entra admin center](https://entra.microsoft.com/) > *App registrations* > *New registration*: accounts in
+   any organisational directory and personal Microsoft accounts; redirect URI (Web)
+   `https://tehty.io/api/v1/calendar/oauth/microsoft/callback`.
+2. *Certificates & secrets*: a new client secret (it expires; note the date and renew it before).
+3. *API permissions*: Microsoft Graph, delegated: `Calendars.ReadWrite`, `User.Read`, `offline_access`, `openid`, `email`.
+   Some companies' IT only lets an admin approve new apps; their admin then consents once for the company.
+4. Put the application (client) id and the secret value in `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`.
+
+Visits are sent every 10 minutes and right after connecting. Tokens are encrypted with `APP_SECRET_KEY`.
 
 ### Customers' own domains
 
