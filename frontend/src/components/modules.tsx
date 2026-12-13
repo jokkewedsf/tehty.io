@@ -9,7 +9,7 @@ import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFr
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
 import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
-import type { Technician } from "@/lib/schedule";
+import { displayStamp, type Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
@@ -249,7 +249,7 @@ export function Quotes({ search }: { search: string }) {
               <h2>{selected.title}</h2>
               <p className="subheading">{selected.customerName} · voimassa {selected.validityDate} · {selected.paymentTerms}</p>
               <Breakdown labour={selected.labourAmount} material={selected.materialAmount} marginPercent={selected.marginPercent} vat={selected.vat} total={selected.totalAmount} customerType={selected.customerType} />
-              {selected.responseName && <p className="subheading">Allekirjoitus: {selected.responseName}{selected.respondedAt ? ` · ${selected.respondedAt.slice(0, 16).replace("T", " ")}` : ""}{selected.responseComment ? ` · ${selected.responseComment}` : ""}</p>}
+              {selected.responseName && <p className="subheading">Allekirjoitus: {selected.responseName}{selected.respondedAt ? ` · ${displayStamp(selected.respondedAt)}` : ""}{selected.responseComment ? ` · ${selected.responseComment}` : ""}</p>}
               <div className="modal-actions">
                 <button className="ghost-button" type="button" disabled={!company.data} onClick={() => company.data && void downloadQuotePdf(quoteSheet(selected, sellerFromCompany(company.data)))}>Lataa PDF</button>
                 <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {

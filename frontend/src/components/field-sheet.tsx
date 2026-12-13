@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react";
 import { request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
-import { defaultChecklist, elapsedHours, type JobPhoto, type Technician } from "@/lib/schedule";
+import { defaultChecklist, displayStamp, elapsedHours, formatElapsed, localStamp, type JobPhoto, type Technician } from "@/lib/schedule";
 import type { BudgetLineOption, ChecklistItem, ExtraWork, Customer, JobMaterial, Material, Project, Session, Timesheet, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { useSave } from "@/lib/use-save";
@@ -158,13 +158,12 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
     setTimer(next);
   };
 
-  const stopTimer = () => save.run(async () => {
+  /** Stops the running timer and logs its time; a timer stopped within its first minute logs one minute. */
+  const logTimer = async () => {
     const current = readTimer();
     if (!current || current.projectId !== projectId) return;
     const workTypeId = timerWorkType();
     const logged = elapsedHours(current.startedAt, new Date().toISOString());
-    sessionStorage.removeItem(TIMER_KEY);
-    setTimer(null);
     await request("POST", "/timesheets", {
       projectId,
       userId: technicianId,
@@ -176,7 +175,12 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
       description: "Työmaakirjaus",
       budgetLineId: hoursLine,
     });
-  });
+    // Clear the timer only once the hours are saved, so a failed save can be retried.
+    sessionStorage.removeItem(TIMER_KEY);
+    setTimer(null);
+  };
+
+  const stopTimer = () => save.run(logTimer);
 
   const addPhoto = async (file: File, kind: JobPhoto["kind"]) => {
     const dataUrl = await compressImage(file);
@@ -193,33 +197,14 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
     const canvas = canvasRef.current;
     if (!canvas || !signatureName.trim() || !ink) return;
     void save.run(async () => {
-      if (running) {
-        const current = readTimer();
-        if (current) {
-          const workTypeId = timerWorkType();
-          const logged = elapsedHours(current.startedAt, new Date().toISOString());
-          sessionStorage.removeItem(TIMER_KEY);
-          setTimer(null);
-          await request("POST", "/timesheets", {
-            projectId,
-            userId: technicianId,
-            workTypeId,
-            workDate: logged.workDate,
-            startTime: logged.startTime,
-            endTime: logged.endTime,
-            breakMinutes: 0,
-            description: "Työmaakirjaus",
-            budgetLineId: hoursLine,
-          });
-        }
-      }
+      if (running) await logTimer();
       await request("PUT", `/projects/${projectId}/sheet`, {
         visitStatus: "DONE",
         status: "COMPLETED",
         progressPercent: 100,
         signatureName: signatureName.trim(),
         signatureData: canvas.toDataURL("image/png"),
-        signedAt: new Date().toISOString(),
+        signedAt: localStamp(),
         fieldNotes: notes,
         checklist,
       });
@@ -338,7 +323,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               <figure className="sig-done">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={project.signatureData} alt="Allekirjoitus" />
-                <figcaption>{project.signatureName} · {project.signedAt?.slice(0, 16).replace("T", " ")}</figcaption>
+                <figcaption>{project.signatureName} · {displayStamp(project.signedAt)}</figcaption>
               </figure>
             ) : (
               <>
@@ -411,13 +396,6 @@ function readTimer(): RunningTimer | null {
   } catch {
     return null;
   }
-}
-
-function formatElapsed(ms: number) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
 async function compressImage(file: File): Promise<string> {

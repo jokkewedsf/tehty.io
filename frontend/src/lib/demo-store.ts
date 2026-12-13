@@ -1110,9 +1110,11 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     const workType = must(db.workTypes.find((item) => item.id === Number(record.workTypeId)), "Työlajia ei löydy");
     const start = text(record.startTime, "08:00");
     const end = text(record.endTime, "16:00");
-    const breakMinutes = number(record.breakMinutes);
+    // Same rule as TimesheetService.create: negative breaks count as none, and the
+    // entry must leave at least one minute of work. The field timer never sends less.
+    const breakMinutes = Math.max(0, number(record.breakMinutes));
     const total = hoursBetween(start, end, breakMinutes);
-    if (total <= 0) throw new DemoError("Lopetusajan pitää olla aloituksen jälkeen");
+    if (total <= 0) throw new DemoError("Lopetusajan pitää olla aloituksen jälkeen ja tauon mahtua työaikaan");
     const budget = lineOrNull(db, Number(record.projectId), record.budgetLineId);
     const entry: Timesheet = {
       id: nextId(db),

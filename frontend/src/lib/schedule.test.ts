@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   conflicts,
+  displayStamp,
   durationMinutes,
   easterSunday,
   elapsedHours,
+  formatElapsed,
   holidayName,
   hoursFromClock,
   isoWeek,
+  localStamp,
   moveVisit,
   placeVisit,
   resizeVisit,
@@ -58,7 +61,38 @@ test("timer hours use the elapsed minutes", () => {
   const logged = elapsedHours("2026-12-06T08:00:00.000Z", "2026-12-06T09:30:00.000Z");
   assert.equal(logged.totalHours, 1.5);
   assert.equal(logged.workDate, "2026-12-06");
-  assert.throws(() => elapsedHours("2026-12-06T10:00:00.000Z", "2026-12-06T10:00:00.000Z"), /Lopetusajan/);
+  assert.throws(() => elapsedHours("2026-12-06T10:00:00.000Z", "2026-12-06T09:59:00.000Z"), /Lopetusajan/);
+});
+
+test("a timer stopped within its first minute logs one minute, not a zero-length entry", () => {
+  const sameMinute = elapsedHours("2026-12-06T10:00:05.000Z", "2026-12-06T10:00:40.000Z");
+  assert.notEqual(sameMinute.startTime, sameMinute.endTime);
+  assert.equal(hoursFromClock(sameMinute.startTime, sameMinute.endTime), 0.02);
+  assert.equal(sameMinute.totalHours, 0.02);
+  const instant = elapsedHours("2026-12-06T10:00:00.000Z", "2026-12-06T10:00:00.000Z");
+  assert.equal(instant.totalHours, 0.02);
+  // Hours match the clock times that are sent, so the server computes the same total.
+  const long = elapsedHours("2026-12-06T08:51:50.000Z", "2026-12-06T11:05:10.000Z");
+  assert.equal(long.totalHours, hoursFromClock(long.startTime, long.endTime));
+  assert.equal(long.totalHours, 2.23);
+});
+
+test("the timer readout shows hours once past an hour", () => {
+  assert.equal(formatElapsed(0), "00:00");
+  assert.equal(formatElapsed(-5000), "00:00");
+  assert.equal(formatElapsed(59 * 60_000 + 59_000), "59:59");
+  assert.equal(formatElapsed(60 * 60_000), "1:00:00");
+  assert.equal(formatElapsed((2 * 3600 + 14 * 60 + 3) * 1000), "2:14:03");
+  assert.equal(formatElapsed(11 * 3600_000 + 5 * 60_000 + 7_000), "11:05:07");
+});
+
+test("sign-off stamps are local wall time and display in local time", () => {
+  const moment = new Date(2026, 11, 13, 8, 51, 7);
+  assert.equal(localStamp(moment), "2026-12-13T08:51:07");
+  assert.equal(displayStamp(localStamp(moment)), "2026-12-13 08:51");
+  // Older stamps saved as UTC are shown in the viewer's time zone.
+  assert.equal(displayStamp(moment.toISOString()), "2026-12-13 08:51");
+  assert.equal(displayStamp(null), "");
 });
 
 test("finnish week starts on monday and marks public holidays", () => {
