@@ -174,6 +174,8 @@ export function Customers({ search }: { search: string }) {
             address: String(form.get("address") || ""),
             businessId: String(form.get("businessId") || ""),
             type: String(form.get("type") || "COMPANY"),
+            einvoiceAddress: String(form.get("einvoiceAddress") || ""),
+            einvoiceOperator: String(form.get("einvoiceOperator") || ""),
           };
           void save.run(async () => {
             const saved = await request<Customer>(draft ? "PUT" : "POST", draft ? `/customers/${draft.id}` : "/customers", body);
@@ -188,6 +190,8 @@ export function Customers({ search }: { search: string }) {
           <Field label="Kaupunki"><input name="city" defaultValue={draft?.city ?? ""} /></Field>
           <Field label="Osoite"><input name="address" defaultValue={draft?.address ?? ""} /></Field>
           <Field label="Y-tunnus"><input name="businessId" defaultValue={draft?.businessId ?? ""} /></Field>
+          <Field label="Verkkolaskuosoite (esim. 003712345678)"><input name="einvoiceAddress" defaultValue={draft?.einvoiceAddress ?? ""} /></Field>
+          <Field label="Välittäjän tunnus (esim. E204503)"><input name="einvoiceOperator" defaultValue={draft?.einvoiceOperator ?? ""} /></Field>
         </Editor>
       )}
     </ModuleFrame>
@@ -204,6 +208,7 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
       <div className="kv"><span>Puhelin</span><b>{customer.phone || "—"}</b></div>
       <div className="kv"><span>Osoite</span><b>{customer.address || customer.city || "—"}</b></div>
       <div className="kv"><span>Y-tunnus</span><b>{customer.businessId || "—"}</b></div>
+      {customer.einvoiceAddress && <div className="kv"><span>Verkkolasku</span><b>{customer.einvoiceAddress}{customer.einvoiceOperator ? ` / ${customer.einvoiceOperator}` : ""}</b></div>}
       <button className="ghost-button" type="button" onClick={onEdit}>Muokkaa</button>
     </>
   );

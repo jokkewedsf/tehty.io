@@ -933,3 +933,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .map-missing summary { cursor: pointer; margin-top: 8px; font-weight: 600; }
 .route-number span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #127a52; color: #fff; font-weight: 700; font-size: 13px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } .map-canvas { height: 55vh; } .map-side { max-height: none; } }
+.integration-list { list-style: none; margin: 0; padding: 0; }
+.integration-list > li { border-bottom: 1px solid var(--line); }
+.integration-head { width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 16px 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; min-height: 56px; }
+.integration-head b { font-size: 18px; flex: 1; }
+.integration-body { padding: 0 0 16px; display: grid; gap: 8px; }
+.integration-body p { margin: 0; }
+.integration-body ul { margin: 0; padding-left: 22px; }
+.integrations-page label.file-pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

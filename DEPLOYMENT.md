@@ -102,6 +102,12 @@ Visits are sent every 10 minutes and right after connecting. Tokens are encrypte
 
 Each company's owner and office see their own use and every draft in Asetukset > Tekoäly. Cost per draft is typically 1–5 cents.
 
+### Accounting and e-invoicing
+
+Nothing to set up for file transfers: in Asetukset > Integraatiot the owner turns a system on, the office downloads new invoices as a ZIP of Finvoice files and imports them in the accounting system, and supplier e-invoices are imported as Finvoice files.
+
+Live API connections need, per vendor, a partner or developer agreement and test credentials (Procountor, Visma Netvisor, Fennoa, Easor, Visma Fivaldi, Maventa). With those and the vendor's API documentation, each connection is added as its own adapter; credentials companies save are already stored encrypted with `APP_SECRET_KEY`.
+
 ### Map
 
 The map (Työt > Kartta) works without settings: tiles come from OpenStreetMap and, in production, addresses are looked up from OpenStreetMap's public search one a second.
