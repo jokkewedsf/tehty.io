@@ -258,7 +258,7 @@ public class SeedImporter {
             List<ProjectController.JobPhoto> photos = new ArrayList<>();
             for (int i = 0; i < list(job.photos()).size(); i++) {
                 TenantSeed.Photo photo = job.photos().get(i);
-                photos.add(new ProjectController.JobPhoto("p" + randomSuffix(), photo.kind().toLowerCase(Locale.ROOT),
+                photos.add(new ProjectController.JobPhoto("p" + randomSuffix(), photo.kind(),
                     DemoPhotos.dataUrl(photo.kind(), photo.caption(), seed.company().industry(), i),
                     day(job.startDay(), -3).atTime(9 + i, 15).toString()));
             }

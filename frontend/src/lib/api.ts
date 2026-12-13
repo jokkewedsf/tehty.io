@@ -24,6 +24,8 @@ type AuthResponse = {
   url?: string | null;
   platformAdmin?: boolean;
   impersonatedBy?: string | null;
+  demo?: boolean;
+  demoExpiresAt?: string | null;
   token: string;
   expiresAt: string;
 };
@@ -144,6 +146,8 @@ function startSession(body: AuthResponse): Session {
     url: body.url ?? null,
     platformAdmin: body.platformAdmin === true,
     impersonatedBy: body.impersonatedBy ?? null,
+    demo: body.demo === true,
+    demoExpiresAt: body.demoExpiresAt ?? null,
     token: body.token,
     expiresAt: body.expiresAt,
     mode: "api",
@@ -187,6 +191,20 @@ export type SignUpForm = {
  */
 export function signUp(form: SignUpForm, idempotencyKey: string): Promise<Session> {
   return authPost("/auth/signup", form, "Tilin luominen epäonnistui", { "Idempotency-Key": idempotencyKey });
+}
+
+/** Opens a demo from its share link, as the owner or as a technician (the phone view). */
+export function demoLogin(token: string, asTechnician: boolean): Promise<Session> {
+  return authPost("/auth/demo", { token, as: asTechnician ? "TECHNICIAN" : "OWNER" }, "Demolinkki ei ole voimassa");
+}
+
+/** Puts the demo back to its starting state; the demo's people are recreated, so this logs in again. */
+export async function resetDemoCompany(): Promise<Session> {
+  const session = currentSession();
+  if (!session?.token) throw new Error("Kirjaudu sisään");
+  const response = await fetch(`${API_BASE}/auth/demo-reset`, { method: "POST", headers: { Authorization: `Bearer ${session.token}` } });
+  if (!response.ok) throw new Error(await errorMessage(response, "Palautus epäonnistui"));
+  return startSession(await response.json() as AuthResponse);
 }
 
 /** Which company this address belongs to, for its login page. */

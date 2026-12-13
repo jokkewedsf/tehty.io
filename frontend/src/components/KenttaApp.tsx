@@ -3,11 +3,14 @@
 import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "@/lib/roles";
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Shield, Sun, UserCog, Users, X } from "lucide-react";
-import { type AddressOwner, currentSession, fetchAddressOwner, startSupportLoginFromUrl, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
+import { type AddressOwner, currentSession, fetchAddressOwner, resetDemoCompany, startSupportLoginFromUrl, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
 import { PlatformView } from "./platform-view";
+import { GuidedTour } from "./guided-tour";
+import { useData } from "@/lib/use-data";
+import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
@@ -40,6 +43,18 @@ export function KenttaApp() {
   const [open, setOpen] = useState(false);
   const [demoVersion, setDemoVersion] = useState(0);
   const [focusJob, setFocusJob] = useState<number | null>(null);
+  const [touring, setTouring] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const company_ = useData<Company>(session?.mode === "api" ? "/company" : null);
+  // A demo opens with the guided tour the first time.
+  useEffect(() => {
+    if (!session?.demo) return;
+    const key = `kentta-tour-${session.tenantId}`;
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, "shown");
+      setTouring(true);
+    }
+  }, [session?.demo, session?.tenantId]);
 
   useEffect(() => {
     // A support login opened from the platform panel replaces any session in this tab.
@@ -84,6 +99,22 @@ export function KenttaApp() {
       {session.url && typeof window !== "undefined" && window.location.origin !== session.url && (
         <div className="readonly-banner" role="status">Yrityksesi oma osoite on <a href={session.url}>{session.url}</a>. Käytä sitä jatkossa.</div>
       )}
+      {session.demo && (
+        <div className="demo-company-banner" role="status">
+          <span><b>DEMO</b> Esittelyympäristö: kaikki tiedot ovat keksittyjä.{session.demoExpiresAt ? ` Voimassa ${new Date(session.demoExpiresAt).toLocaleDateString("fi-FI")} asti.` : ""}</span>
+          <span className="demo-actions">
+            <button type="button" onClick={() => setTouring(true)}>Esittelykierros</button>
+            <button type="button" disabled={resetting} onClick={() => {
+              if (!window.confirm("Palautetaanko demo alkutilaan? Tekemäsi muutokset poistuvat.")) return;
+              setResetting(true);
+              void resetDemoCompany().then((next) => { setSession(next); setSection("Koti"); setDemoVersion((value) => value + 1); })
+                .catch((reason: unknown) => window.alert(reason instanceof Error ? reason.message : "Palautus epäonnistui"))
+                .finally(() => setResetting(false));
+            }}>{resetting ? "Palautetaan…" : "Palauta alkutilanne"}</button>
+          </span>
+        </div>
+      )}
+      {touring && <GuidedTour onNavigate={setSection} onClose={() => setTouring(false)} />}
       {session.impersonatedBy && (
         <div className="support-banner" role="alert">
           <span><b>Tukitila:</b> olet kirjautunut käyttäjänä {session.name} ({session.email}). Kaikki toimet kirjataan tapahtumalokiin nimelläsi {session.impersonatedBy}.</span>
@@ -96,7 +127,8 @@ export function KenttaApp() {
       <main className="app-shell">
         <aside className={open ? "sidebar sidebar-open" : "sidebar"}>
           <div className="brand-row">
-            <Logo />
+            {/* eslint-disable-next-line @next/next/no-img-element -- the logo is a data URL; nothing to optimise */}
+            {company_.data?.logoDataUrl ? <img className="logo company-logo" src={company_.data.logoDataUrl} alt="" /> : <Logo />}
             <div><strong>Kenttä</strong><span>{company}</span></div>
             <button className="icon-button mobile-close" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko"><X size={18} /></button>
           </div>

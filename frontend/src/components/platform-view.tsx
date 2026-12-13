@@ -12,8 +12,10 @@ type Usage = { users: number; activeUsers30d: number; jobs: number; invoicesThis
 type TenantSummary = {
   id: number; name: string; businessId: string | null; slug: string; url: string | null; status: "ACTIVE" | "SUSPENDED" | "DELETED";
   plan: string; trialEndsAt: string | null; createdAt: string | null; suspendedReason: string | null; deletedAt: string | null;
-  purgeAfter: string | null; usage: Usage;
+  purgeAfter: string | null; demo: boolean; demoIndustry: string | null; demoExpiresAt: string | null; usage: Usage;
 };
+type Industry = { code: string; name: string };
+type DemoCreated = { tenantId: number; name: string; url: string | null; expiresAt: string; shareLink: string | null };
 type UserRow = { id: number; name: string; email: string; role: string; active: boolean; lastLoginAt: string | null };
 type AuditRow = { at: string; actor: string | null; impersonated: boolean; action: string; details: string | null; tenantId: number | null };
 type TenantDetail = { tenant: TenantSummary; users: UserRow[]; audit: AuditRow[] };
@@ -35,6 +37,12 @@ const ACTIONS: Record<string, string> = {
   "platform.tenant_purged": "Poistettu pysyvästi",
   "platform.tenant_purged_automatically": "Poistettu pysyvästi (30 päivää)",
   "platform.impersonation_started": "Tukikirjautuminen",
+  "platform.demo_created": "Demo luotu",
+  "platform.demo_extended": "Demoa jatkettu",
+  "platform.demo_deleted": "Demo poistettu",
+  "platform.demo_expired": "Demo vanheni ja poistettiin",
+  "demo.reset": "Demo palautettu alkutilaan",
+  "demo.opened": "Demo avattu linkistä",
   "support.request": "Muutos tukitilassa",
   "tenant.provisioned": "Yritys perustettu",
   "account.signup": "Rekisteröityminen",
@@ -54,14 +62,16 @@ const megabytes = (bytes: number) => bytes < 100_000 ? "< 0,1 Mt" : `${(bytes / 
 export function PlatformView() {
   const tenants = useData<TenantSummary[]>("/platform/tenants");
   const [tab, setTab] = useState<"tenants" | "log">("tenants");
-  const [filter, setFilter] = useState<"ALL" | TenantSummary["status"]>("ALL");
+  const [filter, setFilter] = useState<"ALL" | "DEMO" | TenantSummary["status"]>("ALL");
+  const [creatingDemo, setCreatingDemo] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const rows = (tenants.data ?? [])
-    .filter((tenant) => filter === "ALL" || tenant.status === filter)
+    .filter((tenant) => filter === "ALL" || (filter === "DEMO" ? tenant.demo : !tenant.demo && tenant.status === filter))
     .filter((tenant) => `${tenant.name} ${tenant.slug} ${tenant.businessId ?? ""}`.toLowerCase().includes(search.toLowerCase()));
-  const count = (status: TenantSummary["status"]) => (tenants.data ?? []).filter((tenant) => tenant.status === status).length;
+  const count = (status: TenantSummary["status"]) => (tenants.data ?? []).filter((tenant) => !tenant.demo && tenant.status === status).length;
+  const demoCount = (tenants.data ?? []).filter((tenant) => tenant.demo).length;
 
   return (
     <div className="page-content module-page platform-page">
@@ -71,7 +81,10 @@ export function PlatformView() {
           <h1>Ylläpito</h1>
           <p className="subheading">Kaikki asiakasyritykset, niiden käyttö ja tila. Jokainen muutos kirjataan tapahtumalokiin.</p>
         </div>
-        <button className="primary-button" type="button" onClick={() => setCreating(true)}><Plus size={16} /> Uusi asiakas</button>
+        <div className="quick-create">
+          <button className="ghost-button" type="button" onClick={() => setCreatingDemo(true)}><Plus size={16} /> Uusi demo</button>
+          <button className="primary-button" type="button" onClick={() => setCreating(true)}><Plus size={16} /> Uusi asiakas</button>
+        </div>
       </div>
       <nav className="invoice-filters" aria-label="Näkymä">
         <button type="button" className={tab === "tenants" ? "active" : ""} onClick={() => setTab("tenants")}>Asiakkaat</button>
@@ -87,6 +100,7 @@ export function PlatformView() {
                   {status === "ALL" ? `Kaikki · ${(tenants.data ?? []).length}` : `${STATUS[status].label} · ${count(status)}`}
                 </button>
               ))}
+              <button type="button" className={filter === "DEMO" ? "active" : ""} onClick={() => setFilter("DEMO")}>Demot · {demoCount}</button>
             </div>
             <label className="search-box platform-search"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hae nimellä tai osoitteella" aria-label="Hae asiakasta" /></label>
           </div>
@@ -101,8 +115,10 @@ export function PlatformView() {
                       <tr key={tenant.id} className={selectedId === tenant.id ? "selected" : ""} onClick={() => setSelectedId(tenant.id)} tabIndex={0}
                         onKeyDown={(event) => { if (event.key === "Enter") setSelectedId(tenant.id); }}>
                         <td><b>{tenant.name}</b><span>{tenant.url ?? tenant.slug}</span></td>
-                        <td><span className={`purchase-status ${STATUS[tenant.status].css}`}>{STATUS[tenant.status].label}</span></td>
-                        <td>{tenant.plan === "TRIAL" ? <>Kokeilu<span>{tenant.trialEndsAt ? `päättyy ${date(tenant.trialEndsAt)}` : ""}</span></> : tenant.plan}</td>
+                        <td>{tenant.demo
+                          ? <span className="purchase-status demo">DEMO</span>
+                          : <span className={`purchase-status ${STATUS[tenant.status].css}`}>{STATUS[tenant.status].label}</span>}</td>
+                        <td>{tenant.demo ? <>Demo<span>{`voimassa ${date(tenant.demoExpiresAt)} asti`}</span></> : tenant.plan === "TRIAL" ? <>Kokeilu<span>{tenant.trialEndsAt ? `päättyy ${date(tenant.trialEndsAt)}` : ""}</span></> : tenant.plan}</td>
                         <td>{tenant.usage.activeUsers30d} / {tenant.usage.users}<span>aktiivisia / kaikki</span></td>
                         <td>{tenant.usage.jobs}</td>
                         <td>{formatEuro(tenant.usage.invoicedThisMonth)}<span>{tenant.usage.invoicesThisMonth} laskua</span></td>
@@ -117,6 +133,7 @@ export function PlatformView() {
           </div>
         </>
       )}
+      {creatingDemo && <NewDemo onClose={() => setCreatingDemo(false)} onCreated={(id) => { void tenants.reload(); setSelectedId(id); setTab("tenants"); }} />}
       {creating && <NewCustomer onClose={() => setCreating(false)} onCreated={(id) => { void tenants.reload(); setSelectedId(id); setTab("tenants"); }} />}
     </div>
   );
@@ -168,7 +185,8 @@ function TenantPanel({ id, onChanged, onClose }: { id: number; onChanged: () => 
           <div className="kv"><span>Laskutettu tässä kuussa</span><b>{formatEuro(tenant.usage.invoicedThisMonth)}</b></div>
           <div className="kv"><span>Kuvat ja allekirjoitukset</span><b>{megabytes(tenant.usage.photoBytes)}</b></div>
 
-          <div className="tenant-actions">
+          {tenant.demo && <DemoActions tenant={tenant} onChanged={() => { void detail.reload(); onChanged(); }} onDeleted={() => { onChanged(); onClose(); }} />}
+          <div className="tenant-actions" hidden={tenant.demo}>
             {tenant.status === "ACTIVE" && <button className="ghost-button" type="button" onClick={() => { setError(""); setAction("suspend"); }}>Jäädytä</button>}
             {tenant.status === "SUSPENDED" && <button className="primary-button" type="button" disabled={saving} onClick={() => void run(async () => { await request("POST", `${path}/resume`); })}>Palauta käyttöön</button>}
             {tenant.status !== "DELETED" && <button className="ghost-button danger" type="button" onClick={() => { setError(""); setAction("delete"); }}>Poista</button>}
@@ -290,6 +308,138 @@ function NewCustomer({ onClose, onCreated }: { onClose: () => void; onCreated: (
       <Field label="Omistajan etunimi"><input name="firstName" required /></Field>
       <Field label="Omistajan sukunimi"><input name="lastName" required /></Field>
       <Field label="Omistajan sähköposti"><input name="email" type="email" required /></Field>
+    </Editor>
+  );
+}
+
+function DemoActions({ tenant, onChanged, onDeleted }: { tenant: TenantSummary; onChanged: () => void; onDeleted: () => void }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const run = async (work: () => Promise<string | void>) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const done = await work();
+      if (done) setNotice(done);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Toiminto epäonnistui");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const path = `/platform/demos/${tenant.id}`;
+  return (
+    <div className="demo-admin">
+      <p className="subheading">Demo · voimassa {date(tenant.demoExpiresAt)} asti, poistetaan sen jälkeen automaattisesti.</p>
+      <div className="tenant-actions">
+        <button className="primary-button" type="button" disabled={saving} onClick={() => void run(async () => {
+          const result = await request<{ shareLink: string }>("POST", `${path}/share-link`);
+          setLink(result.shareLink);
+          return "Uusi linkki luotu. Vanha linkki ei enää toimi.";
+        })}>Uusi jakolinkki</button>
+        <button className="ghost-button" type="button" disabled={saving} onClick={() => void run(async () => {
+          if (!window.confirm("Palautetaanko demo alkutilaan? Kaikki muutokset poistuvat.")) return;
+          await request("POST", `${path}/reset`);
+          onChanged();
+          return "Demo palautettu alkutilaan.";
+        })}>Palauta alkutilaan</button>
+        <button className="ghost-button" type="button" disabled={saving} onClick={() => void run(async () => {
+          await request("POST", `${path}/extend`, { days: 14 });
+          onChanged();
+          return "Demoa jatkettiin 14 päivää.";
+        })}>Jatka 14 päivää</button>
+        <button className="ghost-button danger" type="button" disabled={saving} onClick={() => void run(async () => {
+          if (!window.confirm(`Poistetaanko ${tenant.name} pysyvästi?`)) return;
+          await request("DELETE", path);
+          onDeleted();
+        })}>Poista demo</button>
+      </div>
+      {link && <ShareLink link={link} />}
+      {notice && <p className="form-success">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
+    </div>
+  );
+}
+
+function ShareLink({ link }: { link: string }) {
+  return (
+    <div className="share-link">
+      <input className="invite-link" readOnly value={link} onFocus={(event) => event.currentTarget.select()} aria-label="Jakolinkki" />
+      <div className="modal-actions">
+        <button className="ghost-button" type="button" onClick={() => void navigator.clipboard?.writeText(link)}>Kopioi linkki</button>
+        <a className="ghost-button" href={link} target="_blank" rel="noreferrer">Avaa omistajana</a>
+        <a className="ghost-button" href={`${link}&rooli=asentaja`} target="_blank" rel="noreferrer">Avaa asentajana</a>
+      </div>
+      <p className="subheading">Linkki näytetään vain nyt. Se kirjaa avaajan demoon ilman salasanaa ja lakkaa toimimasta, kun demo vanhenee tai teet uuden linkin.</p>
+    </div>
+  );
+}
+
+const LOGO_LIMIT = 300_000;
+
+function NewDemo({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const industries = useData<Industry[]>("/platform/demos/industries");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [logo, setLogo] = useState<string | null>(null);
+  const [created, setCreated] = useState<DemoCreated | null>(null);
+  const lines = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) || "").trim();
+    setSaving(true);
+    setError("");
+    void request<DemoCreated>("POST", "/platform/demos", {
+      industry: value("industry"), days: Number(value("days") || 14),
+      companyName: value("companyName") || null, businessId: value("businessId") || null, city: value("city") || null,
+      services: lines(value("services")), sampleCustomers: lines(value("customers")), priceLevel: value("priceLevel"),
+      logoDataUrl: logo,
+    })
+      .then((result) => { setCreated(result); onCreated(result.tenantId); })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : "Demon luonti epäonnistui"))
+      .finally(() => setSaving(false));
+  };
+  if (created) {
+    return (
+      <Modal title="Demo valmis" kicker={created.name} onClose={onClose}>
+        <p>Demo on voimassa {date(created.expiresAt)} asti. Lähetä linkki asiakkaalle tai avaa se itse esitystä varten.</p>
+        {created.shareLink && <ShareLink link={created.shareLink} />}
+        <div className="modal-actions"><button className="primary-button" type="button" onClick={onClose}>Valmis</button></div>
+      </Modal>
+    );
+  }
+  return (
+    <Editor title="Uusi demo" kicker="Myynti" submitLabel={saving ? "Luodaan demoa…" : "Luo demo"} saving={saving} error={error} onClose={onClose} onSubmit={submit}>
+      <p className="subheading">Demo rakennetaan toimialan esimerkkiaineistosta. Täytä yrityksen tiedot, niin demo näyttää asiakkaan omalta – kaikki kentät ovat valinnaisia.</p>
+      <Field label="Toimiala">
+        <select name="industry" required defaultValue="LVI">
+          {(industries.data ?? []).map((industry) => <option key={industry.code} value={industry.code}>{industry.name}</option>)}
+        </select>
+      </Field>
+      <Field label="Yrityksen nimi"><input name="companyName" placeholder="esim. Putki Pro Oy" /></Field>
+      <Field label="Y-tunnus"><input name="businessId" placeholder="1234567-8" pattern="\d{7}-\d" /></Field>
+      <Field label="Paikkakunta"><input name="city" placeholder="esim. Lahti" /></Field>
+      <Field label="Palvelut (yksi per rivi, tulevat työlajeiksi)"><textarea name="services" rows={3} placeholder={"Putkiremontit\nLämpöpumput"} /></Field>
+      <Field label="Esimerkkiasiakkaat (yksi per rivi)"><textarea name="customers" rows={3} placeholder={"As Oy Esimerkki\nMatti Meikäläinen"} /></Field>
+      <Field label="Hintataso">
+        <select name="priceLevel" defaultValue="NORMAL"><option value="LOW">Edullinen (−10 %)</option><option value="NORMAL">Tavallinen</option><option value="HIGH">Korkea (+15 %)</option></select>
+      </Field>
+      <Field label="Logo (PNG, JPG tai SVG, enintään 300 kt)">
+        <input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          setError("");
+          if (!file) { setLogo(null); return; }
+          if (file.size > LOGO_LIMIT * 0.74) { setError("Logo on liian suuri (enintään noin 220 kt)"); setLogo(null); return; }
+          const reader = new FileReader();
+          reader.onload = () => setLogo(String(reader.result));
+          reader.readAsDataURL(file);
+        }} />
+      </Field>
+      <Field label="Voimassa, päivää"><input name="days" type="number" min={1} max={90} defaultValue={14} /></Field>
     </Editor>
   );
 }

@@ -12,6 +12,9 @@ export type Session = {
   platformAdmin?: boolean;
   /** Set on a support login: the platform admin acting as this user. */
   impersonatedBy?: string | null;
+  /** A sales demo company (sample data, can be reset, expires). */
+  demo?: boolean;
+  demoExpiresAt?: string | null;
   token?: string;
   expiresAt?: string;
 };
@@ -59,7 +62,7 @@ export type ChecklistItem = {
 
 export type JobPhoto = {
   id: string;
-  kind: "BEFORE" | "AFTER";
+  kind: "BEFORE" | "AFTER" | "DETAIL";
   dataUrl: string;
   createdAt: string;
 };
@@ -336,6 +339,7 @@ export type Company = {
   bic: string | null;
   paymentTermDays: number;
   paymentTerms: string;
+  logoDataUrl?: string | null;
 };
 
 export type DashboardSummary = {

@@ -6,7 +6,7 @@ Kenttä is an operations system (toiminnanohjausjärjestelmä) for Finnish const
 - **Frontend:** Next.js static export (`frontend/`), bundled into the backend for production
 - **Hosting:** Render, Frankfurt (`render.yaml`); a browser-only demo on GitHub Pages
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture and the roadmap to a multi-tenant SaaS.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture and the roadmap to a multi-tenant SaaS, and [docs/DEMO.md](docs/DEMO.md) for sales demos and the 10-minute demo script.
 
 ## Features
 

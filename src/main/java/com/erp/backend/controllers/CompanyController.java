@@ -36,12 +36,12 @@ public class CompanyController {
 
     public record CompanyResponse(String name, String businessId, String streetAddress, String postalCode, String city,
                                   String address, String email, String phone, String iban, String bic,
-                                  int paymentTermDays, String paymentTerms) {
+                                  int paymentTermDays, String paymentTerms, String logoDataUrl) {
         public static CompanyResponse from(Tenant tenant) {
             return new CompanyResponse(tenant.getName(), tenant.getBusinessId(), tenant.getStreetAddress(),
                 tenant.getPostalCode(), tenant.getCity(), tenant.postalAddress(), tenant.getEmail(), tenant.getPhone(),
                 FinnishIban.format(tenant.getIban()), tenant.getBic(), tenant.getPaymentTermDays(),
-                CompanyService.paymentTerms(tenant.getPaymentTermDays()));
+                CompanyService.paymentTerms(tenant.getPaymentTermDays()), tenant.getLogoDataUrl());
         }
     }
 }
