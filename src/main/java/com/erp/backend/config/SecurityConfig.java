@@ -42,7 +42,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/error", "/api/auth/login", "/api/auth/signup",
-                    "/api/auth/health", "/api/auth/invites/**", "/api/portal/**").permitAll()
+                    "/api/auth/health", "/api/auth/invites/**", "/api/portal/**", "/api/openapi.json").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/**").authenticated()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")

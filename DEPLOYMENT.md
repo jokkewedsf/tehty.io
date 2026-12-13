@@ -64,7 +64,7 @@ After renaming or deleting a migration locally, run `mvn clean`: stale copies in
 
 ```bash
 createdb kentta
-cd frontend && NEXT_PUBLIC_API_BASE=/api npm run build && cd ..
+cd frontend && NEXT_PUBLIC_API_BASE=/api/v1 npm run build && cd ..
 cp -r frontend/out src/main/resources/static     # what the Dockerfile does; ignored by git
 mvn -DskipTests clean package
 SPRING_PROFILES_ACTIVE=prod PORT=10000 DB_HOST=localhost DB_NAME=kentta \

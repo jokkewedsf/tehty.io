@@ -6,8 +6,8 @@ const SESSION_KEY = "kentta-session";
 
 /**
  * Where the API answers. "/backend" when a proxy forwards to the API (local development);
- * "/api" when the backend serves this site itself (the Render deployment builds with
- * NEXT_PUBLIC_API_BASE=/api).
+ * "/api/v1" when the backend serves this site itself (the Render deployment builds with
+ * NEXT_PUBLIC_API_BASE=/api/v1, the versioned API; plain /api is kept as an alias).
  */
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/backend";
 
