@@ -54,6 +54,19 @@ public class Project {
     @Column(length = 500)
     private String siteAddress;
 
+    /** Map (V25): where the address is, the address it was looked up for, and AUTO, MANUAL or FAILED. */
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "geocoded_address", length = 300)
+    private String geocodedAddress;
+
+    @Column(name = "geo_source", length = 10)
+    private String geoSource;
+
     private Long technicianId;
 
     private LocalDateTime scheduledStart;

@@ -916,3 +916,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .plan-card li { display: flex; gap: 6px; align-items: center; }
 .plan-card li.off { color: var(--muted); }
 .trial-banner { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--warn-soft); border-bottom: 1px solid var(--line); padding: 8px 16px; font-size: 14px; }
+.map-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
+.map-toolbar .map-field { display: grid; gap: 4px; font-size: 13px; }
+.map-toolbar label.check-label { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.map-toolbar select, .map-toolbar input[type=date] { min-height: 40px; }
+.map-toolbar .ghost-button.active, .map-selected .ghost-button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+.map-canvas { height: 68vh; min-height: 420px; border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; z-index: 0; }
+.map-side { display: grid; gap: 12px; max-height: 68vh; overflow-y: auto; }
+.map-side h2 { font-size: 16px; display: flex; gap: 6px; align-items: center; }
+.map-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.map-list li { display: grid; gap: 2px; }
+.map-list small { color: var(--muted); }
+.map-list .link-button { text-align: left; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.map-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.map-missing summary { cursor: pointer; margin-top: 8px; font-weight: 600; }
+.route-number span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #127a52; color: #fff; font-weight: 700; font-size: 13px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+@media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } .map-canvas { height: 55vh; } .map-side { max-height: none; } }

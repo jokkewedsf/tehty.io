@@ -23,6 +23,7 @@ import { CalendarView } from "./calendar-view";
 import { FormTemplatesView } from "./form-templates-view";
 import { AiUsageView } from "./ai-usage-view";
 import { ImportView } from "./import-view";
+import { MapView } from "./map-view";
 import { BillingView } from "./billing-view";
 import { TrialBanner } from "./trial-banner";
 import { QuotesPipeline } from "./quotes-pipeline";
@@ -33,7 +34,7 @@ const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
 };
 
 /** Pages that show the company's sales and finances: owner, office and read-only users. */
-const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti", "Paketti"];
+const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti", "Paketti", "Kartta"];
 
 export function KenttaApp() {
   return <I18nProvider><App /></I18nProvider>;
@@ -216,6 +217,7 @@ function App() {
             {section === "Tuonti" && <ImportView />}
             {section === "Paketti" && <BillingView />}
             {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
+            {section === "Kartta" && <MapView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}

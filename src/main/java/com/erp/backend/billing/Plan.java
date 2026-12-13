@@ -23,6 +23,7 @@ public enum Plan {
         OWN_FORMS("Omat lomakepohjat"),
         CALENDAR_SYNC("Google- ja Outlook-kalenterit"),
         BOARDS("Useita työtauluja"),
+        MAP("Kartta ja reitit"),
         CUSTOM_DOMAIN("Oma verkko-osoite");
 
         private final String label;
