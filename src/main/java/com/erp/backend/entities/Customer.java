@@ -53,6 +53,13 @@ public class Customer {
     @Column(length = 500)
     private String address;
 
+    /** Verkkolaskuosoite (OVT or IBAN form) and the operator's code, for sending e-invoices (V26). */
+    @Column(name = "einvoice_address", length = 40)
+    private String einvoiceAddress;
+
+    @Column(name = "einvoice_operator", length = 40)
+    private String einvoiceOperator;
+
     /** Map (V25): where the address is, the address it was looked up for, and AUTO, MANUAL or FAILED. */
     @Column(name = "latitude")
     private Double latitude;

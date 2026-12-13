@@ -80,6 +80,20 @@ public class CustomerService {
         return customerRepository.save(customer);
     }
 
+    /** E-invoice address (OVT 0037… or IBAN form) and operator code; empty clears them. */
+    @Transactional
+    public Customer setEinvoice(Long tenantId, Long customerId, String address, String operator) {
+        Customer customer = findById(tenantId, customerId).orElseThrow(() -> new IllegalArgumentException("Asiakasta ei löydy"));
+        String a = blankToNull(address == null ? null : address.replace(" ", ""));
+        String o = blankToNull(operator == null ? null : operator.replace(" ", ""));
+        if (a != null && !a.matches("[A-Za-z0-9]{4,40}")) throw new IllegalArgumentException("Verkkolaskuosoite ei kelpaa");
+        if (o != null && !o.matches("[A-Za-z0-9]{4,40}")) throw new IllegalArgumentException("Välittäjän tunnus ei kelpaa");
+        customer.setEinvoiceAddress(a == null ? null : a.toUpperCase());
+        customer.setEinvoiceOperator(o == null ? null : o.toUpperCase());
+        customer.setUpdatedAt(LocalDateTime.now());
+        return customerRepository.save(customer);
+    }
+
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }

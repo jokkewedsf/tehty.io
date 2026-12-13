@@ -24,6 +24,7 @@ public enum Plan {
         CALENDAR_SYNC("Google- ja Outlook-kalenterit"),
         BOARDS("Useita työtauluja"),
         MAP("Kartta ja reitit"),
+        INTEGRATIONS("Rajapintayhteydet taloushallintoon ja verkkolaskutukseen"),
         CUSTOM_DOMAIN("Oma verkko-osoite");
 
         private final String label;
@@ -61,7 +62,7 @@ public enum Plan {
         return switch (this) {
             case PERUS -> EnumSet.noneOf(Feature.class);
             case YRITYS -> EnumSet.allOf(Feature.class);
-            default -> EnumSet.complementOf(EnumSet.of(Feature.CUSTOM_DOMAIN));
+            default -> EnumSet.complementOf(EnumSet.of(Feature.CUSTOM_DOMAIN, Feature.INTEGRATIONS));
         };
     }
 

@@ -1,0 +1,263 @@
+package com.erp.backend.integrations;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.erp.backend.billing.Plan;
+import com.erp.backend.billing.Plans;
+import com.erp.backend.entities.Invoice;
+import com.erp.backend.entities.PurchaseInvoice;
+import com.erp.backend.entities.User;
+import com.erp.backend.enums.InvoiceStatus;
+import com.erp.backend.enums.Role;
+import com.erp.backend.orders.OrderRows;
+import com.erp.backend.orders.PurchaseOrderRepository;
+import com.erp.backend.repositories.InvoiceRepository;
+import com.erp.backend.services.AuditService;
+import com.erp.backend.services.PurchaseInvoiceService;
+import com.erp.backend.services.SecretCipher;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/**
+ * Integrations with accounting systems and e-invoice operators. Works today by Finvoice files:
+ * sales invoices go out in a batch (each invoice once per system), supplier e-invoices come in as
+ * purchase invoices and are matched to purchase orders. API credentials can be saved (encrypted,
+ * Yritys plan) for the live connection that each vendor's partner access will enable.
+ */
+@Service
+public class IntegrationService {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    public record Card(String provider, String label, String kind, String description, List<String> transfers, boolean connected, String mode,
+                       boolean hasCredentials, String connectedByName, Instant connectedAt, Instant lastTransferAt, int waitingInvoices,
+                       String apiStatus) {
+    }
+
+    public record TransferView(Long id, String provider, String direction, String entityType, Long entityId, String documentNumber, String status,
+                               String message, String batchName, String createdByName, Instant createdAt) {
+        static TransferView of(IntegrationRows.Transfer t) {
+            return new TransferView(t.getId(), t.getProvider(), t.getDirection(), t.getEntityType(), t.getEntityId(), t.getDocumentNumber(), t.getStatus(),
+                t.getMessage(), t.getBatchName(), t.getCreatedByName(), t.getCreatedAt());
+        }
+    }
+
+    public record Batch(String fileName, byte[] zip, int invoices) {
+    }
+
+    public record Imported(Long purchaseInvoiceId, String supplierName, String invoiceNumber, java.math.BigDecimal netAmount, String orderNumber,
+                           boolean orderLinked, String message) {
+    }
+
+    private final IntegrationConnectionRepository connections;
+    private final IntegrationTransferRepository transfers;
+    private final InvoiceRepository invoices;
+    private final PurchaseInvoiceService purchaseInvoices;
+    private final PurchaseOrderRepository orders;
+    private final SecretCipher cipher;
+    private final Plans plans;
+    private final AuditService audit;
+    private final TransferLog failures;
+
+    public IntegrationService(IntegrationConnectionRepository connections, IntegrationTransferRepository transfers, InvoiceRepository invoices,
+                              PurchaseInvoiceService purchaseInvoices, PurchaseOrderRepository orders, SecretCipher cipher, Plans plans, AuditService audit,
+                              TransferLog failures) {
+        this.failures = failures;
+        this.connections = connections;
+        this.transfers = transfers;
+        this.invoices = invoices;
+        this.purchaseInvoices = purchaseInvoices;
+        this.orders = orders;
+        this.cipher = cipher;
+        this.plans = plans;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Card> cards(User user) {
+        requireOffice(user);
+        Long tenantId = user.getTenant().getId();
+        List<Invoice> sent = sendable(tenantId);
+        List<Card> cards = new ArrayList<>();
+        for (Provider p : Provider.values()) {
+            IntegrationRows.Connection c = connections.findByTenantIdAndProvider(tenantId, p.name()).orElse(null);
+            int waiting = c == null ? 0 : (int) sent.stream().filter((i) -> !transferred(tenantId, p, i.getId())).count();
+            String apiStatus = c != null && "API".equals(c.getMode())
+                ? "Tunnukset tallennettu. Suora rajapintayhteys otetaan käyttöön, kun " + p.apiNeeds() + " ovat saatavilla; siihen asti siirrot tehdään tiedostona."
+                : "Suora rajapintayhteys vaatii: " + p.apiNeeds() + ".";
+            cards.add(new Card(p.name(), p.label(), p.kind().name(), p.description(), p.transfers(), c != null, c == null ? null : c.getMode(),
+                c != null && c.getCredentialsEncrypted() != null, c == null ? null : c.getConnectedByName(), c == null ? null : c.getConnectedAt(),
+                c == null ? null : c.getLastTransferAt(), waiting, apiStatus));
+        }
+        return cards;
+    }
+
+    /** Turns a system on for file transfers, or saves API credentials (encrypted; Yritys plan). Owner only. */
+    @Transactional
+    public Card connect(User user, Provider provider, String mode, Map<String, String> credentials) {
+        if (user.getRole() != Role.OWNER) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Integraatiot ottaa käyttöön yrityksen omistaja.");
+        if (!"FILE".equals(mode) && !"API".equals(mode)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tapa on FILE tai API.");
+        Long tenantId = user.getTenant().getId();
+        IntegrationRows.Connection c = connections.findByTenantIdAndProvider(tenantId, provider.name()).orElseGet(IntegrationRows.Connection::new);
+        c.setTenantId(tenantId);
+        c.setProvider(provider.name());
+        c.setMode(mode);
+        if ("API".equals(mode)) {
+            plans.require(user.getTenant(), Plan.Feature.INTEGRATIONS);
+            Map<String, String> clean = new LinkedHashMap<>();
+            if (credentials != null) credentials.forEach((k, v) -> { if (k != null && v != null && !v.isBlank() && k.length() <= 60 && v.length() <= 2000) clean.put(k, v.strip()); });
+            if (clean.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Anna järjestelmän rajapintatunnukset.");
+            try {
+                c.setCredentialsEncrypted(cipher.encrypt(JSON.writeValueAsString(clean), tenantId));
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        } else {
+            c.setCredentialsEncrypted(null);
+        }
+        c.setConnectedByName(name(user));
+        c.setConnectedAt(Instant.now());
+        c.setLastError(null);
+        connections.save(c);
+        audit.record("INTEGRATION_CONNECTED", "Integration", c.getId(), provider.name() + " " + mode);
+        return cards(user).stream().filter((card) -> card.provider().equals(provider.name())).findFirst().orElseThrow();
+    }
+
+    @Transactional
+    public void disconnect(User user, Provider provider) {
+        if (user.getRole() != Role.OWNER) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Integraatiot poistaa yrityksen omistaja.");
+        connections.findByTenantIdAndProvider(user.getTenant().getId(), provider.name()).ifPresent((c) -> {
+            connections.delete(c);
+            audit.record("INTEGRATION_DISCONNECTED", "Integration", c.getId(), provider.name());
+        });
+    }
+
+    /** Sales invoices not yet sent to this system as Finvoice files in a ZIP; each is logged as transferred. */
+    @Transactional
+    public Batch exportInvoices(User user, Provider provider, boolean includeAlreadySent) {
+        requireOffice(user);
+        Long tenantId = user.getTenant().getId();
+        IntegrationRows.Connection c = connection(tenantId, provider);
+        List<Invoice> chosen = sendable(tenantId).stream()
+            .filter((i) -> includeAlreadySent || !transferred(tenantId, provider, i.getId()))
+            .sorted(Comparator.comparing(Invoice::getNumber)).toList();
+        if (chosen.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ei uusia laskuja siirrettäväksi.");
+        String batch = provider.name().toLowerCase() + "-laskut-" + LocalDate.now() + ".zip";
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            for (Invoice invoice : chosen) {
+                zip.putNextEntry(new ZipEntry("lasku-" + invoice.getNumber().replaceAll("[^A-Za-z0-9-]", "_") + ".xml"));
+                zip.write(FinvoiceWriter.write(invoice).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zip.closeEntry();
+                log(tenantId, provider, "OUT", "INVOICE", invoice.getId(), invoice.getNumber(), "DONE", "Finvoice-tiedostona", batch, name(user));
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        c.setLastTransferAt(Instant.now());
+        connections.save(c);
+        return new Batch(batch, bytes.toByteArray(), chosen.size());
+    }
+
+    /** A supplier's Finvoice e-invoice becomes a purchase invoice; an order number on it links the purchase order. */
+    @Transactional
+    public Imported importPurchaseInvoice(User user, Provider provider, String fileName, byte[] xml) {
+        requireOffice(user);
+        Long tenantId = user.getTenant().getId();
+        connection(tenantId, provider);
+        plans.require(user.getTenant(), Plan.Feature.PURCHASES);
+        FinvoiceReader.Read read;
+        try {
+            read = FinvoiceReader.read(xml);
+        } catch (FinvoiceReader.Invalid e) {
+            log(tenantId, provider, "IN", "PURCHASE_INVOICE", null, fileName, "FAILED", e.getMessage(), fileName, name(user));
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+        String description = read.rows().stream().map(FinvoiceReader.Row::name).filter((n) -> n != null).limit(3)
+            .reduce((a, b) -> a + ", " + b).orElse(null);
+        PurchaseInvoice created;
+        try {
+            created = purchaseInvoices.create(tenantId, new PurchaseInvoiceService.InvoiceRequest(
+                read.supplierName() == null ? "Tuntematon toimittaja" : read.supplierName(), read.supplierBusinessId(), read.invoiceNumber(),
+                read.invoiceDate() == null ? LocalDate.now() : read.invoiceDate(), read.dueDate(), read.netAmount(), read.vatAmount(),
+                read.reverseCharge(), description == null ? null : description.substring(0, Math.min(250, description.length()))));
+        } catch (RuntimeException e) {
+            String message = e instanceof ResponseStatusException r && r.getReason() != null ? r.getReason() : e.getMessage();
+            log(tenantId, provider, "IN", "PURCHASE_INVOICE", null, read.invoiceNumber(), "FAILED", message, fileName, name(user));
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message == null ? "Laskua ei voitu tallentaa." : message);
+        }
+        boolean linked = false;
+        if (read.orderNumber() != null) {
+            for (OrderRows.Order order : orders.findByTenantIdOrderByCreatedAtDesc(tenantId)) {
+                if (order.getNumber().equalsIgnoreCase(read.orderNumber().strip()) && order.getPurchaseInvoiceId() == null) {
+                    order.setPurchaseInvoiceId(created.getId());
+                    orders.save(order);
+                    linked = true;
+                    break;
+                }
+            }
+        }
+        String message = linked ? "Yhdistetty tilaukseen " + read.orderNumber() : read.orderNumber() != null ? "Tilausta " + read.orderNumber() + " ei löytynyt" : "Tallennettu";
+        log(tenantId, provider, "IN", "PURCHASE_INVOICE", created.getId(), read.invoiceNumber(), "DONE", message, fileName, name(user));
+        return new Imported(created.getId(), created.getSupplierName(), created.getInvoiceNumber(), created.getNetAmount(), read.orderNumber(), linked, message);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransferView> log(User user) {
+        requireOffice(user);
+        return transfers.findTop200ByTenantIdOrderByCreatedAtDescIdDesc(user.getTenant().getId()).stream().map(TransferView::of).toList();
+    }
+
+    private List<Invoice> sendable(Long tenantId) {
+        return invoices.findByTenantId(tenantId).stream().filter((i) -> i.getStatus() != InvoiceStatus.DRAFT).toList();
+    }
+
+    private boolean transferred(Long tenantId, Provider provider, Long invoiceId) {
+        return transfers.existsByTenantIdAndProviderAndEntityTypeAndEntityIdAndStatus(tenantId, provider.name(), "INVOICE", invoiceId, "DONE");
+    }
+
+    private IntegrationRows.Connection connection(Long tenantId, Provider provider) {
+        return connections.findByTenantIdAndProvider(tenantId, provider.name())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, provider.label() + " ei ole käytössä. Ota se käyttöön ensin."));
+    }
+
+    private void log(Long tenantId, Provider provider, String direction, String type, Long entityId, String number, String status, String message,
+                     String batch, String by) {
+        IntegrationRows.Transfer t = new IntegrationRows.Transfer();
+        t.setTenantId(tenantId);
+        t.setProvider(provider.name());
+        t.setDirection(direction);
+        t.setEntityType(type);
+        t.setEntityId(entityId);
+        t.setDocumentNumber(number == null ? null : number.substring(0, Math.min(60, number.length())));
+        t.setStatus(status);
+        t.setMessage(message == null ? null : message.substring(0, Math.min(500, message.length())));
+        t.setBatchName(batch == null ? null : batch.substring(0, Math.min(120, batch.length())));
+        t.setCreatedByName(by);
+        if ("FAILED".equals(status)) failures.failed(t);
+        else transfers.save(t);
+    }
+
+    private static void requireOffice(User user) {
+        if (!user.getRole().actsForOthers()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Integraatiot ovat toimiston tehtävä.");
+    }
+
+    private static String name(User user) {
+        String full = ((user.getFirstName() == null ? "" : user.getFirstName()) + " " + (user.getLastName() == null ? "" : user.getLastName())).trim();
+        return full.isEmpty() ? user.getEmail() : full;
+    }
+}
