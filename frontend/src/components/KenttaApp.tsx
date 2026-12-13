@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "@/lib/roles";
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
 import { currentSession, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
@@ -50,8 +51,10 @@ export function KenttaApp() {
   if (!session) return <Login onSuccess={setSession} />;
 
   const company = session.company ?? "Nordic Service Oy";
-  const canManageUsers = session.mode === "api" && session.role === "ADMIN";
-  const isAdmin = session.role === "ADMIN";
+  const canManageUsers = session.mode === "api" && isOwner(session.role);
+  // Office data (quotes, invoices, purchases, reports) is for owner, office and read-only users.
+  const isAdmin = seesOfficeData(session.role);
+  const readOnly = isReadOnly(session.role);
   // Field workers get their work tools; sales and finances are for admins.
   // Purchase invoices go right after sales invoices in the menu.
   const withPurchases = isAdmin
@@ -73,6 +76,9 @@ export function KenttaApp() {
           <button type="button" onClick={refreshDemo}>Palauta demotiedot</button>
         </div>
       )}
+      {readOnly && (
+        <div className="readonly-banner" role="status">Sinulla on lukuoikeus: voit katsoa tietoja, mutta et muuttaa niitä.</div>
+      )}
       <main className="app-shell">
         <aside className={open ? "sidebar sidebar-open" : "sidebar"}>
           <div className="brand-row">
@@ -89,7 +95,7 @@ export function KenttaApp() {
             ))}
           </nav>
           <div className="sidebar-footer">
-            <div className="user-row"><div className="user-avatar">{initials(session.name)}</div><div><b>{session.name}</b><span>{session.role === "ADMIN" ? "Ylläpitäjä" : "Kenttä"}</span></div></div>
+            <div className="user-row"><div className="user-avatar">{initials(session.name)}</div><div><b>{session.name}</b><span>{ROLE_LABEL[normalizeRole(session.role)]}</span></div></div>
           </div>
         </aside>
         {open && <button className="sidebar-scrim" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko" />}
@@ -108,7 +114,7 @@ export function KenttaApp() {
             {section === "Koti" && <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin} />}
             {section === "Asiakkaat" && <Customers search={search} />}
             {section === "Tarjoukset" && isAdmin && <Quotes search={search} />}
-            {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={session.role === "ADMIN"} />}
+            {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}
@@ -117,7 +123,7 @@ export function KenttaApp() {
             {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
-            {section === "Asetukset" && <SettingsView canEdit={session.role === "ADMIN"} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
+            {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
           </div>
         </section>

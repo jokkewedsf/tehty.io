@@ -17,7 +17,7 @@ import java.util.List;
 /** Company-wide figures for admins. */
 @RestController
 @RequestMapping("/api/reports")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('OFFICE')")
 public class ReportController {
 
     private final ProjectRepository projectRepository;

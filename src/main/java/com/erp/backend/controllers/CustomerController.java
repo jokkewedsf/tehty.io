@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/customers")
-@PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+@PreAuthorize("hasRole('TECHNICIAN')")
 public class CustomerController {
 
     private final CustomerService customerService;

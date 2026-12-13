@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/timesheets")
-@PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+@PreAuthorize("hasRole('TECHNICIAN')")
 public class TimesheetController {
 
     private final TimesheetService timesheetService;
@@ -48,12 +48,12 @@ public class TimesheetController {
                                    @RequestParam LocalDate to,
                                    @RequestParam(required = false) Long userId) {
         User current = currentTenant.requireUser();
-        Long person = current.getRole() == Role.ADMIN ? userId : current.getId();
+        Long person = current.getRole().seesOfficeData() ? userId : current.getId();
         return timesheetService.findInRange(tenantId, from, to, person).stream().map(TimesheetRow::from).toList();
     }
 
     @PostMapping("/approve")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('OFFICE')")
     public java.util.Map<String, Integer> approve(@CompanyId Long tenantId, @RequestBody ApproveRequest request) {
         return java.util.Map.of("approved", timesheetService.approve(tenantId, request.ids()));
     }
@@ -63,7 +63,7 @@ public class TimesheetController {
                                                    @RequestBody CreateTimesheetRequest request) {
         User current = currentTenant.requireUser();
         // Field workers log their own hours. Admins may log them for anyone in their company.
-        Long userId = current.getRole() == Role.ADMIN && request.userId() != null ? request.userId() : current.getId();
+        Long userId = current.getRole().actsForOthers() && request.userId() != null ? request.userId() : current.getId();
         Long companyId = current.getTenant().getId();
         if (request.projectId() == null) throw new IllegalArgumentException("Valitse työ");
         return ResponseEntity.ok(TimesheetSummary.from(timesheetService.create(

@@ -14,7 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/invoices")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('OFFICE')")
 public class InvoiceController {
 
     private final InvoiceService invoiceService;

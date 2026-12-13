@@ -424,3 +424,4 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .demo-banner button { height: 28px; font-size: 12px; white-space: nowrap; }
   .tap { border-radius: var(--radius-sm); }
 }
+.readonly-banner { padding: 6px 16px; background: var(--info-soft); color: var(--info); font-size: 13px; text-align: center; }

@@ -1,6 +1,7 @@
 import { DemoError, demoRequest, resetDemo } from "./demo-store";
 import { DEMO_USERS } from "./seed";
 import type { Session } from "./types";
+import { normalizeRole } from "./roles";
 
 const SESSION_KEY = "kentta-session";
 
@@ -36,8 +37,9 @@ export function loadSession(): Session | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Session;
     if (!parsed.email || expired(parsed)) return null;
-    memorySession = parsed;
-    return parsed;
+    // Sessions saved before the four-role model carry ADMIN or FIELD_WORKER.
+    memorySession = { ...parsed, role: normalizeRole(parsed.role) };
+    return memorySession;
   } catch {
     return null;
   }
@@ -103,7 +105,7 @@ export async function login(email: string, password: string): Promise<Session> {
   const session: Session = {
     email: user.email,
     name: user.name,
-    role: user.role,
+    role: normalizeRole(user.role),
     tenantId: user.tenantId,
     userId: user.userId,
     mode: "demo",
@@ -116,7 +118,7 @@ function startSession(body: AuthResponse): Session {
   const session: Session = {
     email: body.email,
     name: body.name,
-    role: body.role,
+    role: normalizeRole(body.role),
     tenantId: String(body.tenantId),
     userId: body.userId,
     company: body.company,

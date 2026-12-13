@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLE_HINT, ROLE_LABEL, normalizeRole, type Role } from "@/lib/roles";
 import { FormEvent, useState } from "react";
 import { Plus } from "lucide-react";
 import { request } from "@/lib/api";
@@ -9,7 +10,7 @@ import { Editor, Field, Modal, StateMessage } from "./ui";
 type CompanyUser = { id: number; name: string; email: string; role: string; active: boolean };
 type Invite = { id: number; name: string; email: string; role: string; expiresAt: string; link?: string };
 
-const ROLE_LABEL: Record<string, string> = { ADMIN: "Ylläpitäjä", FIELD_WORKER: "Asentaja" };
+
 
 /** The company's users and open invites. Admins only, and only against the real API. */
 export function UsersView({ currentUserId }: { currentUserId: number }) {
@@ -39,7 +40,7 @@ export function UsersView({ currentUserId }: { currentUserId: number }) {
       email: String(form.get("email") || ""),
       firstName: String(form.get("firstName") || ""),
       lastName: String(form.get("lastName") || ""),
-      role: String(form.get("role") || "FIELD_WORKER"),
+      role: String(form.get("role") || "TECHNICIAN"),
     };
     void run(async () => {
       const invite = await request<Invite>("POST", "/admin/invites", body);
@@ -67,7 +68,7 @@ export function UsersView({ currentUserId }: { currentUserId: number }) {
                 {users.data.map((user) => (
                   <tr key={user.id}>
                     <td><b>{user.name}</b><span>{user.email}</span></td>
-                    <td>{ROLE_LABEL[user.role] ?? user.role}</td>
+                    <td>{ROLE_LABEL[normalizeRole(user.role)]}</td>
                     <td>{user.active ? "Käytössä" : "Poistettu käytöstä"}</td>
                     <td>
                       {user.id !== currentUserId && (
@@ -97,7 +98,7 @@ export function UsersView({ currentUserId }: { currentUserId: number }) {
                 {invites.data.map((invite) => (
                   <tr key={invite.id}>
                     <td><b>{invite.name}</b><span>{invite.email}</span></td>
-                    <td>{ROLE_LABEL[invite.role] ?? invite.role}</td>
+                    <td>{ROLE_LABEL[normalizeRole(invite.role)]}</td>
                     <td>{new Date(invite.expiresAt).toLocaleDateString("fi-FI")} asti</td>
                     <td>
                       <button className="ghost-button" type="button" disabled={saving} onClick={() => void run(async () => {
@@ -119,9 +120,8 @@ export function UsersView({ currentUserId }: { currentUserId: number }) {
           <Field label="Sukunimi"><input name="lastName" required /></Field>
           <Field label="Sähköposti"><input name="email" type="email" required /></Field>
           <Field label="Rooli">
-            <select name="role" defaultValue="FIELD_WORKER">
-              <option value="FIELD_WORKER">Asentaja</option>
-              <option value="ADMIN">Ylläpitäjä</option>
+            <select name="role" defaultValue="TECHNICIAN">
+              {(Object.keys(ROLE_LABEL) as Role[]).map((role) => <option key={role} value={role}>{ROLE_LABEL[role]} – {ROLE_HINT[role]}</option>)}
             </select>
           </Field>
         </Editor>

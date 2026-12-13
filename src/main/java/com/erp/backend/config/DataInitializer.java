@@ -126,7 +126,7 @@ public class DataInitializer implements CommandLineRunner {
         admin.setLastName("Laine");
         admin.setEmail("admin@demo.local");
         admin.setPassword(passwordEncoder.encode("admin123"));
-        admin.setRole(Role.ADMIN);
+        admin.setRole(Role.OWNER);
         userRepository.save(admin);
 
         User fieldWorker = new User();
@@ -135,7 +135,7 @@ public class DataInitializer implements CommandLineRunner {
         fieldWorker.setLastName("Korhonen");
         fieldWorker.setEmail("field@demo.local");
         fieldWorker.setPassword(passwordEncoder.encode("field123"));
-        fieldWorker.setRole(Role.FIELD_WORKER);
+        fieldWorker.setRole(Role.TECHNICIAN);
         userRepository.save(fieldWorker);
         seedTechnicians(tenant);
 
@@ -201,7 +201,7 @@ public class DataInitializer implements CommandLineRunner {
         user.setLastName(last);
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode("field123"));
-        user.setRole(Role.FIELD_WORKER);
+        user.setRole(Role.TECHNICIAN);
         userRepository.save(user);
     }
 

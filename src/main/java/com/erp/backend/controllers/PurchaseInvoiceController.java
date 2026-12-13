@@ -16,7 +16,7 @@ import java.util.List;
 /** Supplier invoices and their split over projects. Admins only. */
 @RestController
 @RequestMapping("/api/purchase-invoices")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('OFFICE')")
 public class PurchaseInvoiceController {
 
     private final PurchaseInvoiceService service;

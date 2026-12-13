@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/worktypes")
-@PreAuthorize("hasAnyRole('ADMIN','FIELD_WORKER')")
+@PreAuthorize("hasRole('TECHNICIAN')")
 public class WorkTypeController {
 
     private final WorkTypeService workTypeService;
@@ -30,7 +30,7 @@ public class WorkTypeController {
     }
 
     @PostMapping
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<WorkTypeSummary> createWorkType(@CompanyId Long tenantId,
                                                          @RequestBody CreateWorkTypeRequest request) {
         WorkType workType = workTypeService.createWorkType(
@@ -46,7 +46,7 @@ public class WorkTypeController {
     }
 
     @PutMapping("/{workTypeId}")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('OFFICE')")
     public WorkTypeSummary updateWorkType(@CompanyId Long tenantId, @PathVariable Long workTypeId,
                                           @RequestBody CreateWorkTypeRequest request) {
         return WorkTypeSummary.from(workTypeService.updateWorkType(tenantId, workTypeId, request.name(),

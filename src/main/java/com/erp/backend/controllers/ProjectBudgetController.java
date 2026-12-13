@@ -33,39 +33,39 @@ public class ProjectBudgetController {
     }
 
     @PostMapping("/budget-lines")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<LineDetail> create(@PathVariable Long projectId, @RequestBody ProjectBudgetService.LineRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(LineDetail.from(budgetService.create(tenantId(), projectId, request)));
     }
 
     @PutMapping("/budget-lines/{lineId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public LineDetail update(@PathVariable Long projectId, @PathVariable Long lineId,
                              @RequestBody ProjectBudgetService.LineRequest request) {
         return LineDetail.from(budgetService.update(tenantId(), projectId, lineId, request));
     }
 
     @DeleteMapping("/budget-lines/{lineId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<Void> delete(@PathVariable Long projectId, @PathVariable Long lineId) {
         budgetService.delete(tenantId(), projectId, lineId);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/cost-report")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ProjectBudgetService.CostReport report(@PathVariable Long projectId) {
         return budgetService.report(tenantId(), projectId);
     }
 
     @GetMapping("/purchases")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public List<ProjectBudgetService.PurchaseLine> purchases(@PathVariable Long projectId) {
         return budgetService.purchases(tenantId(), projectId);
     }
 
     @PutMapping("/timesheets/{entryId}/budget-line")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<Void> bookTimesheet(@PathVariable Long projectId, @PathVariable Long entryId,
                                               @RequestBody BookingRequest request) {
         budgetService.bookTimesheet(tenantId(), projectId, entryId, request.budgetLineId());
@@ -73,7 +73,7 @@ public class ProjectBudgetController {
     }
 
     @PutMapping("/materials/{jobMaterialId}/budget-line")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('OFFICE')")
     public ResponseEntity<Void> bookMaterial(@PathVariable Long projectId, @PathVariable Long jobMaterialId,
                                              @RequestBody BookingRequest request) {
         budgetService.bookMaterial(tenantId(), projectId, jobMaterialId, request.budgetLineId());
