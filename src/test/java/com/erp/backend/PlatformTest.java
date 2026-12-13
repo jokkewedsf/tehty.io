@@ -123,6 +123,8 @@ class PlatformTest {
 
         JsonNode log = json(call(HttpMethod.GET, "/api/v1/admin/audit-log", null, token));
         assertThat(log.toString()).contains("platform.impersonation_started", "Asiakas pyysi apua laskun kanssa");
+        // Each change made with it is in the log too, under the admin's name.
+        assertThat(log.toString()).contains("support.request", "POST /api/customers → 200");
         String platformLog = json(call(HttpMethod.GET, "/api/v1/platform/audit", null, admin())).toString();
         assertThat(platformLog).contains("Tukikirjautuminen käyttäjänä " + company.email());
 

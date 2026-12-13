@@ -2,11 +2,12 @@
 
 import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "@/lib/roles";
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
-import { type AddressOwner, currentSession, fetchAddressOwner, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
+import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Shield, Sun, UserCog, Users, X } from "lucide-react";
+import { type AddressOwner, currentSession, fetchAddressOwner, startSupportLoginFromUrl, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
+import { PlatformView } from "./platform-view";
 import { PurchasesView } from "./purchases-view";
 import { Customers, Invoices, Jobs, Materials, Overview, Quotes, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
@@ -41,8 +42,11 @@ export function KenttaApp() {
   const [focusJob, setFocusJob] = useState<number | null>(null);
 
   useEffect(() => {
-    setSession(currentSession());
-    setReady(true);
+    // A support login opened from the platform panel replaces any session in this tab.
+    void startSupportLoginFromUrl()
+      .then((support) => setSession(support ?? currentSession()))
+      .catch(() => setSession(currentSession()))
+      .finally(() => setReady(true));
   }, []);
 
   if (!ready) {
@@ -60,7 +64,8 @@ export function KenttaApp() {
   const withPurchases = isAdmin
     ? NAV.flatMap((item) => item.id === "Laskut" ? [item, { id: "Ostolaskut", icon: ReceiptText }] : [item])
     : NAV.filter((item) => !ADMIN_ONLY.includes(item.id));
-  const nav = canManageUsers ? [...withPurchases, { id: "Käyttäjät", icon: UserCog }] : withPurchases;
+  const withUsers = canManageUsers ? [...withPurchases, { id: "Käyttäjät", icon: UserCog }] : withPurchases;
+  const nav = session.platformAdmin ? [...withUsers, { id: "Ylläpito", icon: Shield }] : withUsers;
 
   const refreshDemo = () => {
     resetDemoData();
@@ -78,6 +83,12 @@ export function KenttaApp() {
       )}
       {session.url && typeof window !== "undefined" && window.location.origin !== session.url && (
         <div className="readonly-banner" role="status">Yrityksesi oma osoite on <a href={session.url}>{session.url}</a>. Käytä sitä jatkossa.</div>
+      )}
+      {session.impersonatedBy && (
+        <div className="support-banner" role="alert">
+          <span><b>Tukitila:</b> olet kirjautunut käyttäjänä {session.name} ({session.email}). Kaikki toimet kirjataan tapahtumalokiin nimelläsi {session.impersonatedBy}.</span>
+          <button type="button" onClick={() => { logout(); setSession(null); window.close(); }}>Lopeta tukitila</button>
+        </div>
       )}
       {readOnly && (
         <div className="readonly-banner" role="status">Sinulla on lukuoikeus: voit katsoa tietoja, mutta et muuttaa niitä.</div>
@@ -128,6 +139,7 @@ export function KenttaApp() {
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
+            {section === "Ylläpito" && session.platformAdmin && <PlatformView />}
           </div>
         </section>
       </main>

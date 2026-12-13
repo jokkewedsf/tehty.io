@@ -22,6 +22,8 @@ type AuthResponse = {
   userId: number;
   company: string;
   url?: string | null;
+  platformAdmin?: boolean;
+  impersonatedBy?: string | null;
   token: string;
   expiresAt: string;
 };
@@ -44,6 +46,22 @@ export function loadSession(): Session | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Starts a support login opened from the platform panel: the token arrives in the address fragment
+ * (#tuki=...&exp=...), which browsers never send to the server. Returns the new session, or null.
+ */
+export async function startSupportLoginFromUrl(): Promise<Session | null> {
+  if (typeof window === "undefined" || !window.location.hash.startsWith("#tuki=")) return null;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  const token = params.get("tuki");
+  const expiresAt = params.get("exp");
+  if (!token || !expiresAt) return null;
+  const response = await fetch(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  if (!response.ok) throw new Error(await errorMessage(response, "Tukikirjautuminen ei ole voimassa"));
+  return startSession({ ...(await response.json() as Omit<AuthResponse, "token" | "expiresAt">), token, expiresAt });
 }
 
 export function currentSession(): Session | null {
@@ -124,6 +142,8 @@ function startSession(body: AuthResponse): Session {
     userId: body.userId,
     company: body.company,
     url: body.url ?? null,
+    platformAdmin: body.platformAdmin === true,
+    impersonatedBy: body.impersonatedBy ?? null,
     token: body.token,
     expiresAt: body.expiresAt,
     mode: "api",
@@ -223,7 +243,7 @@ export async function publicRequest<T>(method: string, path: string, body?: unkn
   return response.json() as Promise<T>;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<T> {
   const session = currentSession();
   if (!session) throw new Error("Kirjaudu sisään");
   const [pathname, search = ""] = path.split("?");
@@ -237,7 +257,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     }
   }
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...extraHeaders };
   if (expired(session)) {
     logout();
     throw new Error("Kirjautuminen vanheni. Kirjaudu uudelleen.");
