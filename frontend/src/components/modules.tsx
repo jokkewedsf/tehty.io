@@ -1,22 +1,22 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, TrendingUp } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
-import { portalHref } from "@/lib/portal-link";
-import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
-import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
+import { downloadInvoicePdf } from "@/lib/pdf";
+import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Task, Timesheet, WorkType } from "@/lib/types";
 import type { Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
-import { QuoteEditor } from "./quote-editor";
 import { BillingPanel } from "./billing-panel";
 import { WorkTypesPanel } from "./work-types-panel";
 import { AddressPanel } from "./address-panel";
+import { FormsPanel } from "./forms-panel";
+import { OrdersPanel } from "./orders-panel";
 import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
@@ -209,83 +209,6 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
   );
 }
 
-export function Quotes({ search }: { search: string }) {
-  const query = useData<Quote[]>("/quotes");
-  const company = useData<Company>("/company");
-  const rows = (query.data ?? []).filter((item) => `${item.quoteNumber} ${item.title} ${item.customerName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
-  const [selected, setSelected] = useState<Quote | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [notice, setNotice] = useState("");
-  const reloadQuotes = query.reload;
-  const save = useSave(async () => { await reloadQuotes(); });
-  const approved = (query.data ?? []).filter((item) => item.respondedAt && item.status === "ACCEPTED");
-  useEffect(() => {
-    const refresh = () => void reloadQuotes();
-    window.addEventListener("focus", refresh);
-    window.addEventListener("storage", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("storage", refresh);
-    };
-  }, [reloadQuotes]);
-  return (
-    <ModuleFrame title="Tarjoukset" kicker="Myynti" text="Laske työ ja materiaalit, hyväksy tarjous ja siirrä se työksi." action="Laske tarjous" onAction={() => setCreating(true)}>
-      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
-      {approved.length > 0 && <p className="form-error">Asiakas hyväksyi: {approved.map((item) => item.quoteNumber).join(", ")}. Luo työ hyväksytystä tarjouksesta.</p>}
-      {save.error && <p className="form-error">{save.error}</p>}
-      {notice && <p className="subheading">{notice}</p>}
-      <div className="split">
-        <section className="panel module-panel">
-          <div className="module-list">
-            {rows.map((quote) => (
-              <button className="module-row row-button" type="button" key={quote.id} onClick={() => setSelected(quote)}>
-                <div><b>{quote.quoteNumber} · {quote.title}</b><span>{quote.customerName} · {formatEuro(quote.totalAmount)}</span></div>
-                <StatusBadge status={quote.status} /><ArrowUpRight size={16} />
-              </button>
-            ))}
-          </div>
-        </section>
-        <aside className="panel">
-          {selected ? (
-            <>
-              <p className="section-kicker">{selected.quoteNumber}</p>
-              <h2>{selected.title}</h2>
-              <p className="subheading">{selected.customerName} · voimassa {selected.validityDate} · {selected.paymentTerms}</p>
-              <Breakdown labour={selected.labourAmount} material={selected.materialAmount} marginPercent={selected.marginPercent} vat={selected.vat} total={selected.totalAmount} customerType={selected.customerType} />
-              {selected.responseName && <p className="subheading">Allekirjoitus: {selected.responseName}{selected.respondedAt ? ` · ${selected.respondedAt.slice(0, 16).replace("T", " ")}` : ""}{selected.responseComment ? ` · ${selected.responseComment}` : ""}</p>}
-              <div className="modal-actions">
-                <button className="ghost-button" type="button" disabled={!company.data} onClick={() => company.data && void downloadQuotePdf(quoteSheet(selected, sellerFromCompany(company.data)))}>Lataa PDF</button>
-                <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {
-                  const updated = await request<Quote>("POST", `/quotes/${selected.id}/share`);
-                  setSelected(updated);
-                  const link = portalHref(updated.shareToken || "");
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    setNotice("Asiakaslinkki kopioitu");
-                  } catch {
-                    setNotice(link);
-                  }
-                })}>Kopioi asiakaslinkki</button>
-                <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => {
-                  const updated = selected.shareToken ? selected : await request<Quote>("POST", `/quotes/${selected.id}/share`);
-                  setSelected(updated);
-                  window.open(portalHref(updated.shareToken || ""), "_blank", "noopener");
-                })}>Avaa asiakkaan näkymä</button>
-                {selected.status !== "ACCEPTED" && selected.status !== "REJECTED" && <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const updated = await request<Quote>("POST", `/quotes/${selected.id}/accept`); setSelected(updated); })}>Hyväksy</button>}
-                {selected.status === "ACCEPTED" && !selected.convertedProjectId && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { const project = await request<Project>("POST", `/quotes/${selected.id}/convert-to-project`, { name: selected.title }); setSelected({ ...selected, convertedProjectId: project.id }); })}>Luo työ</button>}
-                {selected.convertedProjectId && <p className="subheading">Työ on luotu tästä tarjouksesta.</p>}
-              </div>
-            </>
-          ) : <div className="empty-state">Valitse tarjous nähdäksesi ALV-erittelyn.</div>}
-        </aside>
-      </div>
-      {creating && (
-        <QuoteEditor onClose={() => setCreating(false)} onCreated={(created) => { setCreating(false); setSelected(created); void query.reload(); }} />
-      )}
-    </ModuleFrame>
-  );
-}
-
 export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", userName = "" }: { search: string; focusId?: number | null; isAdmin?: boolean; role?: string; userName?: string }) {
   const query = useData<Project[]>("/projects");
   const rows = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
@@ -335,7 +258,7 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
   );
 }
 
-type HubSection = "info" | "work" | "tasks" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget";
+type HubSection = "info" | "work" | "tasks" | "forms" | "orders" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget";
 const HUB_COLLAPSED_KEY = "kentta-hub-collapsed";
 
 function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
@@ -373,6 +296,9 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
     { id: "info", label: "Tiedot", icon: <Info size={20} />, badge: summary?.contacts ? String(summary.contacts) : null, show: true },
     { id: "work", label: "Tunnit ja materiaalit", icon: <Clock size={20} />, badge: hours ? `${hours} h` : null, show: true },
     { id: "tasks", label: "Tehtävät", icon: <ListChecks size={20} />, badge: summary?.tasksTotal ? `${summary.tasksDone}/${summary.tasksTotal}` : null, show: true },
+    { id: "forms", label: "Lomakkeet", icon: <ClipboardCheck size={20} />, badge: summary?.formsTotal ? `${summary.formsDone}/${summary.formsTotal}` : null,
+      tone: summary && summary.formsTotal > summary.formsDone ? "warn" : null, show: true },
+    { id: "orders", label: "Tilaukset", icon: <ShoppingCart size={20} />, badge: summary?.ordersOpen ? String(summary.ordersOpen) : null, tone: summary?.ordersOpen ? "warn" : null, show: isAdmin },
     { id: "files", label: "Tiedostot", icon: <FolderOpen size={20} />, badge: summary?.files || project.photos.length ? String((summary?.files ?? 0) + project.photos.length) : null, show: true },
     { id: "diary", label: "Päiväkirja", icon: <BookOpen size={20} />, badge: summary?.diaryEntries ? String(summary.diaryEntries) : null, show: true },
     { id: "signoffs", label: "Kuittaukset", icon: <PenLine size={20} />, badge: summary?.signoffs ? String(summary.signoffs) : null, show: true },
@@ -455,6 +381,8 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           {isAdmin && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
         </div>
       )}
+      {current.id === "orders" && <OrdersPanel project={project} onChanged={refresh} />}
+      {current.id === "forms" && <FormsPanel project={project} canEdit={canWrite} office={office} onChanged={refresh} />}
       {current.id === "tasks" && <TasksPanel projectId={project.id} canEdit={canWrite} onChanged={refresh} />}
       {current.id === "files" && <FilesPanel projectId={project.id} photos={project.photos} canEdit={canWrite} canDeleteOthers={office} userName={userName} onChanged={refresh} />}
       {current.id === "diary" && <DiaryPanel projectId={project.id} canEdit={canWrite} canDeleteOthers={office} userName={userName} onChanged={refresh} />}

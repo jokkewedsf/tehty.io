@@ -52,6 +52,14 @@ export type Quote = {
   responseName: string | null;
   responseComment: string | null;
   respondedAt: string | null;
+  ownerId?: number | null;
+  ownerName?: string | null;
+  followUpDate?: string | null;
+  source?: string | null;
+  requestDescription?: string | null;
+  lostReason?: string | null;
+  decidedAt?: string | null;
+  createdAt?: string | null;
 };
 
 export type ChecklistItem = {
@@ -482,6 +490,7 @@ export type CardInput = {
 export type HubSummary = {
   contacts: number; subJobs: number; files: number; diaryEntries: number; signoffs: number; complaintsOpen: number;
   tasksDone: number; tasksTotal: number; unbilled: number | null; marginPercent: number | null; billingState: "NOTHING" | "TO_BILL" | "BILLED" | null;
+  formsDone: number; formsTotal: number; ordersOpen?: number;
 };
 export type JobContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null };
 export type SubJob = { id: number; code: string; name: string; status: string; progressPercent: number };
@@ -506,4 +515,24 @@ export type DemoJobHub = {
   complaints: (Complaint & { projectId: number })[];
   costs: (JobCost & { projectId: number })[];
   files: (JobFile & { dataUrl: string })[];
+  forms?: (JobForm & { projectId: number })[];
+  orders?: PurchaseOrder[];
+  formTemplates?: FormTemplate[];
+};
+
+/** Forms on jobs (see Forms on the server). */
+export type FormField = { key: string; type: "heading" | "text" | "textarea" | "number" | "yesno" | "choice" | "date" | "photo" | "signature"; label: string; required: boolean; unit?: string | null; options?: string[] | null; help?: string | null };
+export type FormTemplate = { key: string; name: string; industry: string; description: string | null; builtIn: boolean; fields: FormField[] };
+export type JobForm = {
+  id: number; templateKey: string; name: string; status: "DRAFT" | "DONE"; fields: FormField[]; values: Record<string, unknown>;
+  createdByName: string | null; updatedByName: string | null; completedAt: string | null; updatedAt: string; missing: string[];
+};
+
+/** Purchase orders (see PurchaseOrders on the server). */
+export type PurchaseOrderLine = { id?: number; materialId: number | null; description: string; quantity: number; unit: string | null; unitPrice: number | null; total?: number | null };
+export type PurchaseOrder = {
+  id: number; projectId: number; number: string; supplierName: string; supplierEmail: string | null; deliveryAddress: string | null;
+  deliveryDate: string | null; notes: string | null; status: "DRAFT" | "SENT" | "CONFIRMED" | "RECEIVED" | "CANCELLED"; total: number;
+  lines: PurchaseOrderLine[]; purchaseInvoiceId: number | null; purchaseInvoiceNumber: string | null; invoicedNet: number | null;
+  difference: number | null; createdByName: string | null; sentAt: string | null; receivedAt: string | null; createdAt: string;
 };

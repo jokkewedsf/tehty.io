@@ -1,0 +1,15 @@
+{
+  "key": "luovutus",
+  "name": "Luovutustarkastus",
+  "industry": "YLEINEN",
+  "description": "Työn luovutus asiakkaalle: tarkastetut kohdat, puutteet ja kuittaus.",
+  "fields": [
+    {"key": "checked", "type": "textarea", "label": "Tarkastetut kohteet", "required": true},
+    {"key": "defects", "type": "yesno", "label": "Puutteita havaittu", "required": true},
+    {"key": "defectList", "type": "textarea", "label": "Puutteet ja korjausaikataulu", "required": false},
+    {"key": "instructions", "type": "yesno", "label": "Käyttö- ja huolto-ohjeet luovutettu", "required": false},
+    {"key": "photos", "type": "photo", "label": "Kuvat valmiista työstä", "required": false},
+    {"key": "date", "type": "date", "label": "Luovutuspäivä", "required": true},
+    {"key": "signature", "type": "signature", "label": "Asiakkaan kuittaus", "required": true}
+  ]
+}

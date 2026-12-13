@@ -81,13 +81,25 @@ public class JobHub {
     private final TaskRepository tasks;
     private final AuditService audit;
     private final long companyQuotaBytes;
+    private final com.erp.backend.forms.JobFormRepository jobFormRows;
+    private final FormCounts jobForms;
+    private final java.util.function.ToIntFunction<Long> openOrders;
 
     public JobHub(ProjectRepository projects, JobContactRepository contacts, JobDiaryRepository diary, JobSignoffRepository signoffs,
                   JobComplaintRepository complaints, JobCostRepository costs, JobFileRepository files,
                   TimesheetEntryRepository timesheets, JobMaterialRepository materials, PurchaseAllocationRepository purchases,
                   ExtraWorkRepository extraWorks, ProjectInstalmentRepository instalments, InvoiceRepository invoices,
                   TaskRepository tasks, AuditService audit,
-                  @Value("${app.files.company-quota-bytes:5368709120}") long companyQuotaBytes) {
+                  @Value("${app.files.company-quota-bytes:5368709120}") long companyQuotaBytes,
+                  com.erp.backend.forms.JobFormRepository jobFormRows,
+                  com.erp.backend.orders.PurchaseOrderRepository orderRows) {
+        this.jobFormRows = jobFormRows;
+        this.openOrders = (projectId) -> (int) orderRows.findByProjectIdOrderByCreatedAtDesc(projectId).stream()
+            .filter((order) -> Set.of("DRAFT", "SENT", "CONFIRMED").contains(order.getStatus())).count();
+        this.jobForms = (projectId) -> {
+            var rows = jobFormRows.findByProjectIdOrderByCreatedAtDesc(projectId);
+            return new int[] {(int) rows.stream().filter((row) -> row.getStatus().equals("DONE")).count(), rows.size()};
+        };
         this.projects = projects;
         this.contacts = contacts;
         this.diary = diary;
@@ -155,7 +167,8 @@ public class JobHub {
 
     /** The numbers on the hub's tiles. Money fields are null for users who do not see office data. */
     public record Summary(int contacts, int subJobs, int files, int diaryEntries, int signoffs, int complaintsOpen,
-                          int tasksDone, int tasksTotal, BigDecimal unbilled, Integer marginPercent, String billingState) {
+                          int tasksDone, int tasksTotal, BigDecimal unbilled, Integer marginPercent, String billingState,
+                          int formsDone, int formsTotal, int ordersOpen) {
     }
 
     // ---- contacts ----------------------------------------------------------------------------
@@ -693,6 +706,7 @@ public class JobHub {
         List<Task> jobTasks = tasks.findByProjectAndTenant(projectId, user.getTenant().getId());
         BillingStatus billing = money ? billingStatus(user, projectId) : null;
         Economy economy = money ? economy(user, projectId, false) : null;
+        int[] formCounts = jobForms.counts(projectId);
         return new Summary(
             contacts.findByProjectIdOrderByPositionAscIdAsc(projectId).size(),
             children(user, projectId).size(),
@@ -705,10 +719,15 @@ public class JobHub {
             jobTasks.size(),
             billing == null ? null : billing.unbilled(),
             economy == null || economy.value().signum() == 0 ? null : economy.marginPercent(),
-            billing == null ? null : billing.state());
+            billing == null ? null : billing.state(),
+            formCounts[0], formCounts[1], money ? openOrders.applyAsInt(projectId) : 0);
     }
 
     // ---- helpers -----------------------------------------------------------------------------
+
+    private interface FormCounts {
+        int[] counts(Long projectId);
+    }
 
     private List<Invoice> projectInvoices(Long tenantId, Long projectId) {
         return invoices.findByTenantId(tenantId).stream()

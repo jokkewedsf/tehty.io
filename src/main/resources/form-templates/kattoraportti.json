@@ -1,0 +1,17 @@
+{
+  "key": "kattoraportti",
+  "name": "Kattoraportti",
+  "industry": "RAKENNUS",
+  "description": "Katon kunto ja työvaiheet kuvin, esimerkiksi kattoremontin raportiksi asiakkaalle.",
+  "fields": [
+    {"key": "roofType", "type": "choice", "label": "Katon tyyppi", "required": true, "options": ["Pelti", "Tiili", "Huopa", "Bitumikermi", "Muu"]},
+    {"key": "condition", "type": "choice", "label": "Yleiskunto ennen työtä", "required": true, "options": ["Hyvä", "Tyydyttävä", "Heikko", "Huono"]},
+    {"key": "before", "type": "photo", "label": "Kuvat ennen", "required": true},
+    {"key": "findings", "type": "textarea", "label": "Havainnot", "required": true},
+    {"key": "phases", "type": "textarea", "label": "Tehdyt työvaiheet", "required": true},
+    {"key": "during", "type": "photo", "label": "Työvaihekuvat", "required": false},
+    {"key": "after", "type": "photo", "label": "Kuvat jälkeen", "required": true},
+    {"key": "recommendations", "type": "textarea", "label": "Suositukset jatkoon", "required": false},
+    {"key": "signature", "type": "signature", "label": "Asiakkaan kuittaus", "required": false}
+  ]
+}

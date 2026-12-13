@@ -27,6 +27,7 @@ public class PortalService {
     public Quote share(Long tenantId, Long quoteId) {
         Quote quote = quoteRepository.findByIdAndTenantId(quoteId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Tarjousta ei löydy"));
+        if (quote.getStatus() == QuoteStatus.REQUEST) throw new IllegalArgumentException("Hinnoittele tarjouspyyntö ennen kuin lähetät sen asiakkaalle");
         if (quote.getShareToken() == null || quote.getShareToken().isBlank()) {
             quote.setShareToken(UUID.randomUUID().toString().replace("-", ""));
         }

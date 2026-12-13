@@ -35,6 +35,7 @@ export const MESSAGES = m({
   "section.Asetukset": { fi: "Yritys", sv: "Företag", en: "Company" },
   "section.Materiaalit": { fi: "Materiaalit", sv: "Material", en: "Materials" },
   "section.Käyttäjät": { fi: "Käyttäjät", sv: "Användare", en: "Users" },
+  "section.Lomakepohjat": { fi: "Lomakepohjat", sv: "Formulärmallar", en: "Form templates" },
   "section.Kalenteri": { fi: "Kalenteri", sv: "Kalender", en: "Calendar" },
   "section.Ylläpito": { fi: "Ylläpito", sv: "Administration", en: "Administration" },
 

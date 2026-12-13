@@ -4,7 +4,7 @@ import { blankVisit, TECHNICIANS } from "./schedule";
 import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
 import { boardRequest } from "./demo-boards";
-import { jobHubRequest } from "./demo-jobhub";
+import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -402,6 +402,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (boards.handled) return boards.result;
   const hub = jobHubRequest(db, method, query.toString() ? `${path}?${query}` : path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (hub.handled) return hub.result;
+  const forms = formTemplateRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
+  if (forms.handled) return forms.result;
 
   if (method === "GET" && path === "/dashboard") {
     const open = db.projects.filter((project) => project.status !== "COMPLETED" && project.status !== "CANCELLED").length;
@@ -552,9 +554,84 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       responseName: null,
       responseComment: null,
       respondedAt: null,
+      createdAt: new Date().toISOString(),
     };
     db.quotes.unshift(quote);
     return quote;
+  }
+
+  // Quote pipeline (QuotePipelineController on the server).
+  if (path === "/quotes/requests" && method === "POST") {
+    const title = text(record.title, "");
+    if (!title) throw new DemoError("Kirjoita, mitä asiakas pyytää");
+    const clientName = text(record.clientName, "");
+    let customer = record.customerId ? db.customers.find((item) => item.id === Number(record.customerId)) : db.customers.find((item) => item.name.toLowerCase() === clientName.toLowerCase());
+    if (!customer) {
+      if (!clientName) throw new DemoError("Valitse tai kirjoita asiakas");
+      customer = { id: nextId(db), name: clientName, type: "COMPANY", status: "ACTIVE", email: null, phone: null, city: null, address: null, businessId: null };
+      db.customers.unshift(customer);
+    }
+    const used = db.quotes.map((item) => Number(item.quoteNumber.replace(/^TAR-/, "").replace(/\D/g, "")) || 0).filter((value) => value < 1e9);
+    const owner = record.ownerId ? TECHNICIANS.find((item) => item.id === Number(record.ownerId)) : undefined;
+    const quote: Quote = {
+      id: nextId(db), quoteNumber: `TAR-${Math.max(1000, ...used) + 1}`, title, status: "REQUEST", customerId: customer.id, customerName: customer.name,
+      customerType: customer.type, labourAmount: 0, materialAmount: 0, subtotal: 0, vat: 0, totalAmount: 0, marginPercent: 0,
+      validityDate: addDays(todayIso(), 30), paymentTerms: companyOf(db).paymentTerms, convertedProjectId: null, shareToken: null,
+      responseName: null, responseComment: null, respondedAt: null, ownerId: owner?.id ?? null, ownerName: owner?.name ?? null,
+      followUpDate: text(record.followUpDate, "") || null, source: text(record.source, "") || null,
+      requestDescription: text(record.description, "") || null, lostReason: null, decidedAt: null, createdAt: new Date().toISOString(),
+    };
+    db.quotes.unshift(quote);
+    return quote;
+  }
+
+  const price = path.match(/^\/quotes\/(\d+)\/price$/);
+  if (price && method === "POST") {
+    const existing = must(db.quotes.find((item) => item.id === Number(price[1])), "Tarjouspyyntöä ei löydy");
+    if (existing.status !== "REQUEST") throw new DemoError("Tarjous on jo hinnoiteltu");
+    const priced = route(db, "POST", "/quotes/calculate", body, query) as Quote;
+    db.quotes = db.quotes.filter((item) => item.id !== priced.id);
+    Object.assign(existing, { ...priced, id: existing.id, quoteNumber: existing.quoteNumber, ownerId: existing.ownerId, ownerName: existing.ownerName,
+      followUpDate: existing.followUpDate, source: existing.source, requestDescription: existing.requestDescription, createdAt: existing.createdAt, status: "DRAFT" });
+    return existing;
+  }
+
+  const pipeline = path.match(/^\/quotes\/(\d+)\/pipeline$/);
+  if (pipeline && method === "PUT") {
+    const quote = must(db.quotes.find((item) => item.id === Number(pipeline[1])), "Tarjousta ei löydy");
+    const status = text(record.status, "");
+    if (status) {
+      if (!["DRAFT", "SENT", "ACCEPTED", "REJECTED", "ARCHIVED"].includes(status)) throw new DemoError("Tuntematon vaihe");
+      if (quote.status === "REQUEST" && status !== "REJECTED" && status !== "ARCHIVED") throw new DemoError("Hinnoittele tarjouspyyntö ensin");
+      if (status === "REJECTED") {
+        const reason = text(record.lostReason, "");
+        if (!reason) throw new DemoError("Kirjoita, miksi tarjous hävittiin");
+        quote.lostReason = reason;
+      }
+      if (status === "ACCEPTED" || status === "REJECTED") quote.decidedAt = new Date().toISOString();
+      if (status !== "REJECTED" && status !== "ARCHIVED") quote.lostReason = null;
+      quote.status = status;
+    }
+    if (record.ownerId !== undefined && record.ownerId !== null) {
+      const owner = TECHNICIANS.find((item) => item.id === Number(record.ownerId));
+      quote.ownerId = owner?.id ?? null;
+      quote.ownerName = owner?.name ?? null;
+    }
+    if (record.clearFollowUp) quote.followUpDate = null;
+    else if (record.followUpDate) quote.followUpDate = String(record.followUpDate);
+    return quote;
+  }
+
+  if (path === "/quotes/export.csv" && method === "GET") {
+    const status = query.get("status");
+    const names: Record<string, string> = { REQUEST: "Tarjouspyyntö", DRAFT: "Luonnos", SENT: "Tarjottu", ACCEPTED: "Voitettu", REJECTED: "Hävitty", ARCHIVED: "Arkisto" };
+    const cell = (value: unknown) => { let textValue = String(value ?? "").replace(/[\r\n]+/g, " "); if (/^[=+\-@]/.test(textValue)) textValue = `'${textValue}`; return /[;"]/.test(textValue) ? `"${textValue.replace(/"/g, '""')}"` : textValue; };
+    const lines = ["Numero;Otsikko;Asiakas;Vaihe;Vastuuhenkilö;Lähde;Arvo alv 0;Yhteensä;Seuraava yhteydenotto;Häviön syy"];
+    for (const quote of db.quotes.filter((item) => !status || item.status === status)) {
+      lines.push([quote.quoteNumber, quote.title, quote.customerName, names[quote.status] ?? quote.status, quote.ownerName, quote.source,
+        quote.subtotal.toFixed(2).replace(".", ","), quote.totalAmount.toFixed(2).replace(".", ","), quote.followUpDate, quote.lostReason].map(cell).join(";"));
+    }
+    return { dataUrl: `data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${lines.join("\r\n")}`)}` };
   }
 
   const accept = path.match(/^\/quotes\/(\d+)\/accept$/);
