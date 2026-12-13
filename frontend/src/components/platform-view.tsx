@@ -29,6 +29,7 @@ const STATUS: Record<TenantSummary["status"], { label: string; css: string }> = 
 };
 
 const ACTIONS: Record<string, string> = {
+  "platform.feature_set": "Ominaisuus muutettu",
   "platform.tenant_created": "Asiakas luotu",
   "platform.tenant_suspended": "Jäädytetty",
   "platform.tenant_resumed": "Palautettu käyttöön",
@@ -61,7 +62,7 @@ const megabytes = (bytes: number) => bytes < 100_000 ? "< 0,1 Mt" : `${(bytes / 
 /** Platform administration: every customer company. Platform admins only. */
 export function PlatformView() {
   const tenants = useData<TenantSummary[]>("/platform/tenants");
-  const [tab, setTab] = useState<"tenants" | "log">("tenants");
+  const [tab, setTab] = useState<"tenants" | "features" | "log">("tenants");
   const [filter, setFilter] = useState<"ALL" | "DEMO" | TenantSummary["status"]>("ALL");
   const [creatingDemo, setCreatingDemo] = useState(false);
   const [search, setSearch] = useState("");
@@ -88,10 +89,11 @@ export function PlatformView() {
       </div>
       <nav className="invoice-filters" aria-label="Näkymä">
         <button type="button" className={tab === "tenants" ? "active" : ""} onClick={() => setTab("tenants")}>Asiakkaat</button>
+        <button type="button" className={tab === "features" ? "active" : ""} onClick={() => setTab("features")}>Ominaisuudet</button>
         <button type="button" className={tab === "log" ? "active" : ""} onClick={() => setTab("log")}>Tapahtumaloki</button>
       </nav>
 
-      {tab === "log" ? <PlatformLog /> : (
+      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "log" ? <PlatformLog /> : (
         <>
           <div className="platform-toolbar">
             <div className="invoice-filters" role="group" aria-label="Tila">
@@ -205,6 +207,8 @@ function TenantPanel({ id, onChanged, onClose }: { id: number; onChanged: () => 
             </div>
           ))}
 
+          <h3 className="purchase-subhead">Ominaisuudet</h3>
+          <FeatureSwitches path={`/platform/tenants/${id}/features`} scope="company" />
           <h3 className="purchase-subhead">Tapahtumat</h3>
           <AuditList rows={detail.data.audit} />
         </>
@@ -441,5 +445,44 @@ function NewDemo({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
       </Field>
       <Field label="Voimassa, päivää"><input name="days" type="number" min={1} max={90} defaultValue={14} /></Field>
     </Editor>
+  );
+}
+
+type FeatureRow = { key: string; description: string; defaultValue: boolean; platformValue: boolean | null; companyValue: boolean | null; effective: boolean };
+
+/**
+ * Feature switches. On the platform tab a switch is set for every company; in a company's panel it
+ * overrides the platform value for that company only. "Oletus" removes the setting.
+ */
+function FeatureSwitches({ path, scope }: { path: string; scope: "platform" | "company" }) {
+  const rows = useData<FeatureRow[]>(path);
+  const [error, setError] = useState("");
+  async function set(key: string, value: string) {
+    setError("");
+    try {
+      await request("PUT", `${path}/${key}`, { enabled: value === "" ? null : value === "on" });
+      await rows.reload();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Tallennus epäonnistui");
+    }
+  }
+  return (
+    <div className="feature-switches">
+      <StateMessage loading={rows.loading && !rows.data} error={rows.error || error} onRetry={() => void rows.reload()} />
+      {(rows.data ?? []).map((row) => {
+        const own = scope === "platform" ? row.platformValue : row.companyValue;
+        const inherited = scope === "platform" ? row.defaultValue : (row.platformValue ?? row.defaultValue);
+        return (
+          <label className="feature-row" key={row.key}>
+            <span><b>{row.description}</b><small>{row.key} · nyt {row.effective ? "päällä" : "pois"}</small></span>
+            <select value={own === null ? "" : own ? "on" : "off"} onChange={(event) => void set(row.key, event.target.value)}>
+              <option value="">{scope === "platform" ? "Oletus" : "Kuten muilla"} ({inherited ? "päällä" : "pois"})</option>
+              <option value="on">Päällä</option>
+              <option value="off">Pois</option>
+            </select>
+          </label>
+        );
+      })}
+    </div>
   );
 }

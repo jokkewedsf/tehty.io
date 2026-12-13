@@ -30,4 +30,14 @@ public class WebsiteConfig implements WebMvcConfigurer {
             registry.addViewController("/" + page + "/").setViewName("forward:/" + page + "/index.html");
         }
     }
+
+    /** The web app manifest's own type, so browsers treat it as one. */
+    @org.springframework.context.annotation.Bean
+    org.springframework.boot.web.server.WebServerFactoryCustomizer<org.springframework.boot.web.servlet.server.ConfigurableServletWebServerFactory> manifestMimeType() {
+        return factory -> {
+            org.springframework.boot.web.server.MimeMappings mappings = new org.springframework.boot.web.server.MimeMappings(org.springframework.boot.web.server.MimeMappings.DEFAULT);
+            mappings.add("webmanifest", "application/manifest+json");
+            factory.setMimeMappings(mappings);
+        };
+    }
 }
