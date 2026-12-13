@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, TrendingUp } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
 import { downloadInvoicePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
@@ -16,6 +16,7 @@ import { BillingPanel } from "./billing-panel";
 import { WorkTypesPanel } from "./work-types-panel";
 import { AddressPanel } from "./address-panel";
 import { FormsPanel } from "./forms-panel";
+import { OrdersPanel } from "./orders-panel";
 import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
@@ -257,7 +258,7 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
   );
 }
 
-type HubSection = "info" | "work" | "tasks" | "forms" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget";
+type HubSection = "info" | "work" | "tasks" | "forms" | "orders" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget";
 const HUB_COLLAPSED_KEY = "kentta-hub-collapsed";
 
 function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
@@ -297,6 +298,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
     { id: "tasks", label: "Tehtävät", icon: <ListChecks size={20} />, badge: summary?.tasksTotal ? `${summary.tasksDone}/${summary.tasksTotal}` : null, show: true },
     { id: "forms", label: "Lomakkeet", icon: <ClipboardCheck size={20} />, badge: summary?.formsTotal ? `${summary.formsDone}/${summary.formsTotal}` : null,
       tone: summary && summary.formsTotal > summary.formsDone ? "warn" : null, show: true },
+    { id: "orders", label: "Tilaukset", icon: <ShoppingCart size={20} />, badge: summary?.ordersOpen ? String(summary.ordersOpen) : null, tone: summary?.ordersOpen ? "warn" : null, show: isAdmin },
     { id: "files", label: "Tiedostot", icon: <FolderOpen size={20} />, badge: summary?.files || project.photos.length ? String((summary?.files ?? 0) + project.photos.length) : null, show: true },
     { id: "diary", label: "Päiväkirja", icon: <BookOpen size={20} />, badge: summary?.diaryEntries ? String(summary.diaryEntries) : null, show: true },
     { id: "signoffs", label: "Kuittaukset", icon: <PenLine size={20} />, badge: summary?.signoffs ? String(summary.signoffs) : null, show: true },
@@ -379,6 +381,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           {isAdmin && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
         </div>
       )}
+      {current.id === "orders" && <OrdersPanel project={project} onChanged={refresh} />}
       {current.id === "forms" && <FormsPanel project={project} canEdit={canWrite} office={office} onChanged={refresh} />}
       {current.id === "tasks" && <TasksPanel projectId={project.id} canEdit={canWrite} onChanged={refresh} />}
       {current.id === "files" && <FilesPanel projectId={project.id} photos={project.photos} canEdit={canWrite} canDeleteOthers={office} userName={userName} onChanged={refresh} />}

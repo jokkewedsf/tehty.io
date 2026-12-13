@@ -22,6 +22,9 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for running and deploying it, [docs/ARCHITECT
 | Invoicing | Invoice from a job's unbilled hours and materials; Finnish reference number and bank barcode; PDF; household tax credit estimate |
 | Reports | Open, overdue and paid invoices; every job's costs, invoicing and margin |
 | Job hub | Each job opens as a page of tiles with live counts: info and contacts (tap to call, map), hours and materials, tasks, files in folders, site diary, sign-offs, complaints (also from a customer link with photos), sub-jobs, billing status ("mark billed" for work billed elsewhere), profitability with hand-entered costs, budget |
+| Forms | Pressure test, moisture measurement, commissioning record, roof report, service visit and handover forms, plus the company's own (Asetukset > Lomakepohjat); filled on site field by field with photos and signatures; PDF report |
+| Quote pipeline | Requests, sent, won, lost and archive with counts, value and win rate; owner and follow-up date per quote; lost reasons; filters; CSV for Excel |
+| Purchase orders | Orders to suppliers from a job (catalogue or free text), sent by email with a PDF, confirmed, received onto the job at the ordered price, matched to the supplier's invoice |
 | Work boards | Trello-style boards (Työt > Taulut) from templates (jobs, maintenance, sales or empty): drag cards between columns, labels, due dates, assignee, checklist, link to a job; filter by person or label |
 | Calendars | Personal calendar link for any calendar app; two-way sync with Google Calendar and Outlook: visits go to the user's calendar, busy times show on the schedule (Asetukset > Kalenteri) |
 | Phone app | Installable from the browser (home screen); the technician's work card works without a connection and sends its entries when the connection returns, each exactly once |

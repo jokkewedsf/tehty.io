@@ -231,3 +231,64 @@ export async function downloadFormPdf(sheet: FormSheet) {
   pdf.text(`${sheet.seller.name} · Y-tunnus ${sheet.seller.businessId}`, 16, 290);
   save(pdf, `${sheet.jobCode}-${sheet.formName.replace(/[^\p{L}\p{N}]+/gu, "-")}.pdf`);
 }
+
+export type OrderSheet = {
+  seller: Seller;
+  number: string;
+  supplierName: string;
+  supplierEmail: string | null;
+  jobCode: string;
+  jobName: string;
+  deliveryAddress: string | null;
+  deliveryDate: string | null;
+  notes: string | null;
+  orderedBy: string | null;
+  rows: { description: string; quantity: string; unitPrice: number | null; total: number | null }[];
+  total: number;
+};
+
+/** A purchase order for the supplier: rows, delivery address and the order number to quote on the invoice. */
+export async function downloadPurchaseOrderPdf(sheet: OrderSheet) {
+  const pdf = await document();
+  header(pdf, sheet.seller, "Tilaus", sheet.number);
+  party(pdf, sheet.seller, 40);
+  pdf.setFont("Kentta", "bold");
+  pdf.setFontSize(11);
+  pdf.text(sheet.supplierName, 120, 40);
+  pdf.setFont("Kentta", "normal");
+  pdf.setFontSize(9);
+  const right = [sheet.supplierEmail, `Työmaa: ${sheet.jobCode} ${sheet.jobName}`, sheet.deliveryAddress ? `Toimitus: ${sheet.deliveryAddress}` : null,
+    sheet.deliveryDate ? `Toivottu toimitus: ${sheet.deliveryDate}` : null].filter(Boolean) as string[];
+  right.forEach((line, index) => pdf.text(pdf.splitTextToSize(line, 74), 120, 45 + index * 5));
+  let y = 78;
+  pdf.setFontSize(8);
+  pdf.setTextColor(95, 107, 119);
+  pdf.text("Tuote", 16, y);
+  pdf.text("Määrä", 130, y, { align: "right" });
+  pdf.text("á-hinta", 160, y, { align: "right" });
+  pdf.text("Yhteensä", 194, y, { align: "right" });
+  pdf.setTextColor(31, 45, 42);
+  pdf.setDrawColor(225, 231, 228);
+  y += 6;
+  pdf.setFontSize(9);
+  for (const row of sheet.rows) {
+    if (y > 270) { pdf.addPage(); y = 20; }
+    const text: string[] = pdf.splitTextToSize(row.description, 100);
+    pdf.text(text, 16, y);
+    pdf.text(row.quantity, 130, y, { align: "right" });
+    pdf.text(row.unitPrice === null ? "–" : euro(row.unitPrice), 160, y, { align: "right" });
+    pdf.text(row.total === null ? "–" : euro(row.total), 194, y, { align: "right" });
+    const height = (text.length - 1) * 4.5;
+    pdf.line(16, y + height + 2, 194, y + height + 2);
+    y += 8 + height;
+  }
+  pdf.setFont("Kentta", "bold");
+  pdf.text("Yhteensä alv 0 %", 16, y + 2);
+  pdf.text(euro(sheet.total), 194, y + 2, { align: "right" });
+  pdf.setFont("Kentta", "normal");
+  y += 12;
+  if (sheet.notes) { pdf.text(pdf.splitTextToSize(sheet.notes, 178), 16, y); y += 10; }
+  pdf.setFontSize(9);
+  pdf.text(`Merkitkää laskuun tilausnumero ${sheet.number}.${sheet.orderedBy ? ` Tilaaja: ${sheet.orderedBy}.` : ""}`, 16, y);
+  save(pdf, `${sheet.number}.pdf`);
+}
