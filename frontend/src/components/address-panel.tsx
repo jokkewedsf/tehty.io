@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { request } from "@/lib/api";
 import { useData } from "@/lib/use-data";
 import { Field, StateMessage } from "./ui";
+import { PlanNotice } from "./plan-notice";
 
 type Domain = { id: number; domain: string; verified: boolean; txtName: string; txtValue: string; cnameTarget: string | null };
 type Address = { slug: string; url: string | null; baseDomain: string; domains: Domain[] };
@@ -70,6 +71,7 @@ export function AddressPanel() {
           <p className="subheading" id="slug-hint">Pienet kirjaimet a–z, numerot ja väliviiva, 3–40 merkkiä. Vanha osoite ohjaa uuteen.</p>
 
           <h3 className="purchase-subhead">Oma verkkotunnus</h3>
+          <PlanNotice feature="CUSTOM_DOMAIN" />
           <p className="subheading">Esimerkiksi app.yrityksesi.fi. Lisää verkkotunnus, tee DNS-palveluusi alla näkyvät kaksi tietuetta ja tarkista.</p>
           {data.domains.map((domain) => (
             <div className="domain-row" key={domain.id}>

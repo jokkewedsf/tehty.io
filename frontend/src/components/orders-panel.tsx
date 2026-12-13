@@ -9,6 +9,7 @@ import { sellerFromCompany } from "@/lib/payments";
 import { useData } from "@/lib/use-data";
 import type { Company, Material, Project, PurchaseInvoice, PurchaseOrder, PurchaseOrderLine } from "@/lib/types";
 import { Modal, StateMessage } from "./ui";
+import { PlanNotice } from "./plan-notice";
 
 /** A job's purchase orders (Tilaukset tile): draft, send, confirm, receive onto the job, match the supplier's invoice. */
 
@@ -52,6 +53,7 @@ export function OrdersPanel({ project, onChanged }: { project: Project; onChange
     <section className="panel hub-card" aria-labelledby={`orders-${project.id}`}>
       <div className="hub-card-head">
         <h2 id={`orders-${project.id}`}>Tilaukset</h2>
+        <PlanNotice feature="PURCHASE_ORDERS" />
         <button className="primary-button" type="button" onClick={() => setEditing("new")}><Plus size={15} aria-hidden="true" /> Uusi tilaus</button>
       </div>
       <p className="hint">Tilaa tavarat tukusta suoraan työlle. Vastaanotetut tuotteet kirjautuvat työn materiaaleiksi tilaushinnalla, ja toimittajan laskua verrataan tilaukseen.</p>

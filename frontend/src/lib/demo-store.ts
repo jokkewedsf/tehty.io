@@ -405,6 +405,11 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (hub.handled) return hub.result;
   const forms = formTemplateRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (forms.handled) return forms.result;
+  if (path === "/billing/features") {
+    return { plan: "DEMO", label: "Demo", trialExpired: false, trialEndsAt: null,
+      features: ["PURCHASES", "PURCHASE_ORDERS", "CONTRACT_BILLING", "OWN_FORMS", "CALENDAR_SYNC", "BOARDS"] };
+  }
+  if (path.startsWith("/billing")) throw new DemoError("Paketit näkyvät oikeassa palvelussa, ei selaimen demossa.");
   if (path.startsWith("/imports")) {
     if (method === "GET" && path === "/imports") return [];
     throw new DemoError("Tiedostojen tuonti toimii oikeassa palvelussa, ei selaimen demossa.");

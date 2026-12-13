@@ -7,6 +7,7 @@ import { formatEuro } from "@/lib/money";
 import type { BudgetLineOption, CostReport, CostReportLine, CostType, ProjectPurchase } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage } from "./ui";
+import { PlanNotice } from "./plan-notice";
 
 export const COST_TYPE_LABEL: Record<CostType, string> = {
   LABOUR: "Työ",
@@ -63,7 +64,7 @@ export function CostPanel({ projectId, version, onChanged }: { projectId: number
   return (
     <section className="panel cost-panel">
       <div className="panel-heading">
-        <div><p className="section-kicker">Talo80</p><h2>Kustannusseuranta</h2></div>
+        <div><p className="section-kicker">Talo80</p><h2>Kustannusseuranta</h2><PlanNotice feature="PURCHASES" /></div>
         <button className="ghost-button" type="button" onClick={() => { setError(""); setEditing("new"); }}><Plus size={15} /> Budjettirivi</button>
       </div>
       <StateMessage loading={report.loading && !data} error={report.error} onRetry={() => void report.reload()} />

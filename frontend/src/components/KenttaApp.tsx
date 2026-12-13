@@ -23,6 +23,8 @@ import { CalendarView } from "./calendar-view";
 import { FormTemplatesView } from "./form-templates-view";
 import { AiUsageView } from "./ai-usage-view";
 import { ImportView } from "./import-view";
+import { BillingView } from "./billing-view";
+import { TrialBanner } from "./trial-banner";
 import { QuotesPipeline } from "./quotes-pipeline";
 import { ReportsView } from "./reports-view";
 
@@ -31,7 +33,7 @@ const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
 };
 
 /** Pages that show the company's sales and finances: owner, office and read-only users. */
-const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti"];
+const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti", "Paketti"];
 
 export function KenttaApp() {
   return <I18nProvider><App /></I18nProvider>;
@@ -94,6 +96,7 @@ function App() {
   const readOnly = isReadOnly(session.role);
   // Field workers get their work tools; sales and finances are for the office.
   const allowed = (page: Section) => {
+    if ((page === "Paketti" || page === "Tuonti") && session.mode !== "api") return false;
     if (OFFICE_ONLY.includes(page)) return isAdmin;
     if (page === "Käyttäjät") return canManageUsers;
     if (page === "Ylläpito") return Boolean(session.platformAdmin);
@@ -126,6 +129,7 @@ function App() {
         <div className="readonly-banner" role="status">{t("shell.ownAddress")} <a href={session.url}>{session.url}</a>. {t("shell.ownAddressUse")}</div>
       )}
       {session.mode === "api" && <OfflineStatus userId={session.userId} onSent={() => setDemoVersion((value) => value + 1)} />}
+      {session.mode === "api" && isAdmin && !session.demo && <TrialBanner onOpen={() => setSection("Paketti")} />}
       {session.demo && (
         <div className="demo-company-banner" role="status">
           <span><b>DEMO</b> {t("shell.demo")}{session.demoExpiresAt ? ` ${t("shell.demoValid", { date: new Date(session.demoExpiresAt).toLocaleDateString("fi-FI") })}` : ""}</span>
@@ -210,6 +214,7 @@ function App() {
             {section === "Lomakepohjat" && <FormTemplatesView canEdit={session.role === "OWNER" || session.role === "OFFICE"} />}
             {section === "Tekoäly" && <AiUsageView />}
             {section === "Tuonti" && <ImportView />}
+            {section === "Paketti" && <BillingView />}
             {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}

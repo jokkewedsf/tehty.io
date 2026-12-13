@@ -42,15 +42,15 @@ public class AiService {
     private static final long MAX_TOKENS = 16000;
 
     /** A draft for the person to review. */
-    public record Draft(Long runId, String feature, JsonNode draft, Map<String, Object> links, String model, BigDecimal costEur) {
+    public record Draft(Long runId, String feature, JsonNode draft, Map<String, Object> links, String model, BigDecimal costEur, int credits) {
     }
 
     /** What the app needs to show AI buttons and the month's usage. */
-    public record Status(boolean available, String reason, BigDecimal usedEur, BigDecimal limitEur, int runsThisMonth) {
+    public record Status(boolean available, String reason, BigDecimal usedEur, BigDecimal limitEur, int runsThisMonth, AiCredits.Balance credits) {
     }
 
     public record RunView(Long id, String feature, String featureLabel, Long projectId, String userName, String model, String status,
-                          String error, long inputTokens, long outputTokens, BigDecimal costEur, long durationMs, String decision,
+                          String error, long inputTokens, long outputTokens, BigDecimal costEur, int credits, long durationMs, String decision,
                           String decidedBy, Instant createdAt) {
     }
 
@@ -63,12 +63,15 @@ public class AiService {
     private final BigDecimal defaultLimitEur;
     private final BigDecimal demoLimitEur;
     private final ObjectMapper springJson;
+    private final AiCredits credits;
 
     public AiService(List<AiProvider> providers, @Value("${app.ai.provider:claude}") String providerName, AiSettings settings,
                      AiPricing pricing, FeatureFlags flags, TenantRepository tenants, JdbcTemplate jdbc,
-                     @Value("${app.ai.monthly-limit-eur:20}") BigDecimal defaultLimitEur,
-                     @Value("${app.ai.demo-monthly-limit-eur:3}") BigDecimal demoLimitEur, ObjectMapper springJson) {
+                     @Value("${app.ai.monthly-limit-eur:150}") BigDecimal defaultLimitEur,
+                     @Value("${app.ai.demo-monthly-limit-eur:3}") BigDecimal demoLimitEur, ObjectMapper springJson,
+                     AiCredits credits) {
         this.springJson = springJson;
+        this.credits = credits;
         this.provider = providers.stream().filter((p) -> p.name().equals(providerName)).findFirst()
             .orElseThrow(() -> new IllegalStateException("Unknown app.ai.provider " + providerName));
         this.settings = settings;
@@ -86,10 +89,12 @@ public class AiService {
         BigDecimal used = pricing.toEur(spentThisMonth(tenantId)).setScale(2, java.math.RoundingMode.HALF_UP);
         Integer runs = jdbc.queryForObject("select count(*) from ai_runs where tenant_id = ? and created_at >= ?", Integer.class,
             tenantId, monthStart());
+        AiCredits.Balance balance = credits.balance(user.getTenant());
         String reason = !provider.configured() ? "Tekoälyä ei ole vielä otettu käyttöön palvelimella."
             : !Boolean.TRUE.equals(flags.forTenant(tenantId).get(FeatureFlag.AI_ASSISTANT.name())) ? "Tekoälyavustaja on poistettu käytöstä."
-            : used.compareTo(limit) >= 0 ? "Tämän kuun tekoälykiintiö on käytetty." : null;
-        return new Status(reason == null, reason, used, limit, runs == null ? 0 : runs);
+            : used.compareTo(limit) >= 0 ? "Tämän kuun tekoälykiintiö on käytetty."
+            : balance.available() <= 0 ? "Tämän kuun tekoälyluonnokset on käytetty. Osta lisää kohdasta Asetukset > Paketti." : null;
+        return new Status(reason == null, reason, used, limit, runs == null ? 0 : runs, balance);
     }
 
     /**
@@ -105,12 +110,21 @@ public class AiService {
         }
         Status status = status(user);
         if (!status.available()) {
-            throw new ResponseStatusException(provider.configured() ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.SERVICE_UNAVAILABLE, status.reason());
+            HttpStatus code = !provider.configured() ? HttpStatus.SERVICE_UNAVAILABLE
+                : status.usedEur().compareTo(status.limitEur()) < 0 && status.credits().available() <= 0 ? HttpStatus.PAYMENT_REQUIRED
+                : HttpStatus.TOO_MANY_REQUESTS;
+            throw new ResponseStatusException(code, status.reason());
         }
         List<AiProvider.Attachment> attachments = new java.util.ArrayList<>(uploads);
         attachments.addAll(prepared.attachments());
         AiFeatures.checkAttachments(attachments);
-        return call(user.getTenant().getId(), user.getId(), name(user), feature, projectId, prepared.data(), notes, attachments, prepared.linker());
+        int cost = settings.get(feature).credits() + (feature.photosCostMore() && !attachments.isEmpty() ? 1 : 0);
+        credits.check(user.getTenant(), cost);
+        Draft draft = call(user.getTenant().getId(), user.getId(), name(user), feature, projectId, prepared.data(), notes, attachments, prepared.linker());
+        // Charge first: the split between the month's credits, packs and top-up must not count this draft as already used.
+        credits.charge(user.getTenant(), draft.runId(), cost, name(user));
+        jdbc.update("update ai_runs set credits = ? where id = ?", cost, draft.runId());
+        return new Draft(draft.runId(), draft.feature(), draft.draft(), draft.links(), draft.model(), draft.costEur(), cost);
     }
 
     /** Platform features (demo from company info): no company, no company limit. Caller checks the admin. */
@@ -158,7 +172,7 @@ public class AiService {
         }
         long id = record(tenantId, userId, userName, feature, projectId, response.model(), "OK", null, response, draft, started);
         long cost = pricing.costMicroUsd(response.model(), response.inputTokens(), response.outputTokens(), response.cacheReadTokens(), response.cacheWriteTokens());
-        return new Draft(id, feature.name(), draft, linker.apply(draft), response.model(), pricing.toEur(cost));
+        return new Draft(id, feature.name(), draft, linker.apply(draft), response.model(), pricing.toEur(cost), 0);
     }
 
     /** The person's decision on a draft: ACCEPTED, EDITED (accepted with changes) or REJECTED. */
@@ -185,9 +199,9 @@ public class AiService {
     public List<RunView> runs(User user, int limit) {
         if (!user.getRole().seesOfficeData()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tekoälyloki näkyy vain toimistolle.");
         return jdbc.query("select id, feature, project_id, user_name, model, status, error, input_tokens, output_tokens, cost_micro_usd, duration_ms,"
-            + " decision, decided_by, created_at from ai_runs where tenant_id = ? order by created_at desc, id desc limit ?",
+            + " decision, decided_by, created_at, credits from ai_runs where tenant_id = ? order by created_at desc, id desc limit ?",
             (rs, i) -> new RunView(rs.getLong(1), rs.getString(2), label(rs.getString(2)), (Long) rs.getObject(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), rs.getString(7), rs.getLong(8), rs.getLong(9), pricing.toEur(rs.getLong(10)), rs.getLong(11),
+                rs.getString(6), rs.getString(7), rs.getLong(8), rs.getLong(9), pricing.toEur(rs.getLong(10)), rs.getInt(15), rs.getLong(11),
                 rs.getString(12), rs.getString(13), rs.getTimestamp(14).toInstant()),
             user.getTenant().getId(), Math.max(1, Math.min(limit, 500)));
     }
@@ -237,8 +251,8 @@ public class AiService {
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.update((connection) -> {
             var statement = connection.prepareStatement("insert into ai_runs (tenant_id, user_id, user_name, feature, project_id, provider, model, status,"
-                + " error, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_micro_usd, duration_ms, output_json, created_at)"
-                + " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", new String[] {"id"});
+                + " error, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_micro_usd, duration_ms, output_json, created_at, credits)"
+                + " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)", new String[] {"id"});
             statement.setObject(1, tenantId);
             statement.setObject(2, userId);
             statement.setString(3, userName);

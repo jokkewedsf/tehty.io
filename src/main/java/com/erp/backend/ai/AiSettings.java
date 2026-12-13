@@ -31,11 +31,11 @@ public class AiSettings {
     static final Set<String> EFFORTS = Set.of("low", "medium", "high", "xhigh", "max");
 
     /** The settings in use for one feature. */
-    public record Effective(AiFeature feature, boolean enabled, String model, String effort, String prompt, String schema,
+    public record Effective(AiFeature feature, boolean enabled, String model, String effort, int credits, String prompt, String schema,
                             boolean customModel, boolean customEffort, boolean customPrompt, String updatedBy, Instant updatedAt) {
     }
 
-    public record Change(Boolean enabled, String model, String effort, String prompt) {
+    public record Change(Boolean enabled, String model, String effort, String prompt, Integer credits) {
     }
 
     private final JdbcTemplate jdbc;
@@ -64,10 +64,10 @@ public class AiSettings {
     }
 
     public Effective get(AiFeature feature) {
-        List<Effective> found = jdbc.query("select enabled, model, effort, prompt, updated_by, updated_at from ai_feature_settings where feature = ?",
+        List<Effective> found = jdbc.query("select enabled, model, effort, prompt, updated_by, updated_at, credits from ai_feature_settings where feature = ?",
             (rs, i) -> effective(feature, rs.getBoolean(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                rs.getTimestamp(6) == null ? null : rs.getTimestamp(6).toInstant()), feature.name());
-        return found.isEmpty() ? effective(feature, true, null, null, null, null, null) : found.get(0);
+                rs.getTimestamp(6) == null ? null : rs.getTimestamp(6).toInstant(), (Integer) rs.getObject(7)), feature.name());
+        return found.isEmpty() ? effective(feature, true, null, null, null, null, null, null) : found.get(0);
     }
 
     public List<Effective> all() {
@@ -85,18 +85,23 @@ public class AiSettings {
         String prompt = change.prompt() == null ? (current.customPrompt() ? current.prompt() : null) : blankToNull(change.prompt());
         if (prompt != null && prompt.equals(defaultPrompt(feature))) prompt = null;
         if (prompt != null && prompt.length() > 20000) throw bad("Ohje on liian pitkä.");
+        Integer credits = change.credits() == null ? (current.credits() == feature.defaultCredits() ? null : current.credits())
+            : change.credits() == feature.defaultCredits() ? null : change.credits();
+        if (credits != null && (credits < 0 || credits > 50)) throw bad("Krediittejä pitää olla 0–50.");
+        Integer finalCredits = credits;
         String finalPrompt = prompt;
         TenantScope.asSystem(() -> {
             jdbc.update("delete from ai_feature_settings where feature = ?", feature.name());
-            jdbc.update("insert into ai_feature_settings (feature, enabled, model, effort, prompt, updated_by, updated_at) values (?, ?, ?, ?, ?, ?, ?)",
-                feature.name(), enabled, model, effort, finalPrompt, adminEmail, Timestamp.from(Instant.now()));
+            jdbc.update("insert into ai_feature_settings (feature, enabled, model, effort, prompt, updated_by, updated_at, credits) values (?, ?, ?, ?, ?, ?, ?, ?)",
+                feature.name(), enabled, model, effort, finalPrompt, adminEmail, Timestamp.from(Instant.now()), finalCredits);
             return null;
         });
         return get(feature);
     }
 
-    private Effective effective(AiFeature feature, boolean enabled, String model, String effort, String prompt, String by, Instant at) {
+    private Effective effective(AiFeature feature, boolean enabled, String model, String effort, String prompt, String by, Instant at, Integer credits) {
         return new Effective(feature, enabled, model != null ? model : defaultModel, effort != null ? effort : feature.defaultEffort(),
+            credits != null ? credits : feature.defaultCredits(),
             prompt != null ? prompt : prompts.get(feature), schemas.get(feature), model != null, effort != null, prompt != null, by, at);
     }
 

@@ -898,3 +898,21 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .import-save { display: grid; gap: 6px; margin: 12px 0; max-width: 420px; }
 .import-save input { min-height: 40px; }
 .table-scroll { overflow-x: auto; }
+.plan-notice { display: flex; gap: 8px; align-items: flex-start; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); color: var(--ink); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; margin: 0 0 12px; }
+.plan-notice svg { flex: none; margin-top: 2px; color: var(--warn); }
+.billing-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 8px; }
+.billing-figures > div { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 2px; }
+.billing-figures span { color: var(--muted); font-size: 13px; }
+.billing-figures b { font-size: 20px; }
+.billing-figures small { color: var(--muted); }
+.billing-topup { margin-top: 12px; display: grid; gap: 8px; }
+.billing-topup .inline-add label { align-self: center; font-size: 13px; }
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.plan-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 8px; align-content: start; }
+.plan-card.current { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.plan-card h3 { margin: 0; }
+.plan-price b { font-size: 24px; }
+.plan-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.plan-card li { display: flex; gap: 6px; align-items: center; }
+.plan-card li.off { color: var(--muted); }
+.trial-banner { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--warn-soft); border-bottom: 1px solid var(--line); padding: 8px 16px; font-size: 14px; }

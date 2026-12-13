@@ -136,6 +136,10 @@ class HostRoutingTest {
     @Test
     void aCustomDomainWorksOnceItsDnsRecordIsFound() throws Exception {
         String token = token(a.host(), a.email());
+        // Own domains are a Yritys feature (docs/PRICING.md).
+        mockMvc.perform(at(put("/api/v1/billing/plan"), a.host()).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"plan\": \"YRITYS\"}"))
+            .andExpect(status().isOk());
         String domain = "app." + unique + ".example.fi";
         JsonNode added = JSON.readTree(mockMvc.perform(at(post("/api/v1/admin/domains"), a.host())
                 .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)

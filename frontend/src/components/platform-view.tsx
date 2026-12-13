@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Plus, Sparkles } from "lucide-react";
-import { request } from "@/lib/api";
+import { fileBlobUrl, request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
 import { ROLE_LABEL, normalizeRole } from "@/lib/roles";
 import { useData } from "@/lib/use-data";
@@ -63,7 +63,7 @@ const megabytes = (bytes: number) => bytes < 100_000 ? "< 0,1 Mt" : `${(bytes / 
 /** Platform administration: every customer company. Platform admins only. */
 export function PlatformView() {
   const tenants = useData<TenantSummary[]>("/platform/tenants");
-  const [tab, setTab] = useState<"tenants" | "features" | "ai" | "log">("tenants");
+  const [tab, setTab] = useState<"tenants" | "features" | "ai" | "billing" | "log">("tenants");
   const [filter, setFilter] = useState<"ALL" | "DEMO" | TenantSummary["status"]>("ALL");
   const [creatingDemo, setCreatingDemo] = useState(false);
   const [search, setSearch] = useState("");
@@ -92,10 +92,11 @@ export function PlatformView() {
         <button type="button" className={tab === "tenants" ? "active" : ""} onClick={() => setTab("tenants")}>Asiakkaat</button>
         <button type="button" className={tab === "features" ? "active" : ""} onClick={() => setTab("features")}>Ominaisuudet</button>
         <button type="button" className={tab === "ai" ? "active" : ""} onClick={() => setTab("ai")}>Tekoäly</button>
+        <button type="button" className={tab === "billing" ? "active" : ""} onClick={() => setTab("billing")}>Laskutus</button>
         <button type="button" className={tab === "log" ? "active" : ""} onClick={() => setTab("log")}>Tapahtumaloki</button>
       </nav>
 
-      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "ai" ? <PlatformAi /> : tab === "log" ? <PlatformLog /> : (
+      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "ai" ? <PlatformAi /> : tab === "billing" ? <PlatformBilling /> : tab === "log" ? <PlatformLog /> : (
         <>
           <div className="platform-toolbar">
             <div className="invoice-filters" role="group" aria-label="Tila">
@@ -184,6 +185,7 @@ function TenantPanel({ id, onChanged, onClose }: { id: number; onChanged: () => 
           <div className="kv"><span>Y-tunnus</span><b>{tenant.businessId ?? "–"}</b></div>
           <div className="kv"><span>Asiakkaana</span><b>{date(tenant.createdAt)}</b></div>
           <div className="kv"><span>Paketti</span><b>{tenant.plan === "TRIAL" ? `Kokeilu, päättyy ${date(tenant.trialEndsAt)}` : tenant.plan}</b></div>
+          {!tenant.demo && <PlanPicker tenantId={tenant.id} plan={tenant.plan} onChanged={() => { void detail.reload(); onChanged(); }} />}
           <div className="kv"><span>Käyttäjät</span><b>{tenant.usage.users}, joista {tenant.usage.activeUsers30d} aktiivisia 30 pv</b></div>
           <div className="kv"><span>Työt</span><b>{tenant.usage.jobs}</b></div>
           <div className="kv"><span>Laskutettu tässä kuussa</span><b>{formatEuro(tenant.usage.invoicedThisMonth)}</b></div>
@@ -519,7 +521,7 @@ function FeatureSwitches({ path, scope }: { path: string; scope: "platform" | "c
 type DemoCompanyDraft = { industry: string; companyName: string; businessId: string; city: string; services: string[]; sampleCustomers: string[];
   sampleCustomersInvented: boolean; priceLevel: string; notes: string };
 
-type AiFeatureSetting = { feature: string; enabled: boolean; model: string; effort: string; prompt: string; customModel: boolean; customEffort: boolean;
+type AiFeatureSetting = { feature: string; enabled: boolean; model: string; effort: string; credits: number; prompt: string; customModel: boolean; customEffort: boolean;
   customPrompt: boolean; updatedBy: string | null; updatedAt: string | null };
 type AiUsageRow = { tenantId: number | null; companyName: string; runs: number; costEur: number; limitEur: number | null; accepted: number; rejected: number };
 type PlatformAi = { configured: boolean; provider: string; features: AiFeatureSetting[]; usage: AiUsageRow[] };
@@ -567,13 +569,14 @@ function PlatformAi() {
           <section className="panel">
             <h2>Toiminnot</h2>
             <table className="platform-table">
-              <thead><tr><th>Toiminto</th><th>Malli</th><th>Tarkkuus</th><th>Ohje</th><th>Käytössä</th><th></th></tr></thead>
+              <thead><tr><th>Toiminto</th><th>Malli</th><th>Tarkkuus</th><th>Krediitit</th><th>Ohje</th><th>Käytössä</th><th></th></tr></thead>
               <tbody>
                 {d.features.map((f) => (
                   <tr key={f.feature}>
                     <td>{AI_FEATURE_LABEL[f.feature] ?? f.feature}</td>
                     <td>{f.model}{f.customModel ? " *" : ""}</td>
                     <td>{f.effort}{f.customEffort ? " *" : ""}</td>
+                    <td>{f.credits}</td>
                     <td>{f.customPrompt ? "Muokattu" : "Oletus"}</td>
                     <td>
                       <label className="check-label"><input type="checkbox" checked={f.enabled} disabled={saving}
@@ -611,7 +614,8 @@ function PlatformAi() {
           onClose={() => setEditing(null)} onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            void save(editing.feature, { model: String(form.get("model") ?? ""), effort: String(form.get("effort") ?? ""), prompt: String(form.get("prompt") ?? "") });
+            void save(editing.feature, { model: String(form.get("model") ?? ""), effort: String(form.get("effort") ?? ""), prompt: String(form.get("prompt") ?? ""),
+              credits: Number(form.get("credits") ?? editing.credits) });
           }}>
           <Field label="Malli (tyhjä = oletus)"><input name="model" defaultValue={editing.customModel ? editing.model : ""} placeholder={editing.customModel ? "" : editing.model} /></Field>
           <Field label="Tarkkuus">
@@ -620,6 +624,7 @@ function PlatformAi() {
               {["low", "medium", "high", "xhigh", "max"].map((effort) => <option key={effort} value={effort}>{effort}</option>)}
             </select>
           </Field>
+          <Field label="Krediittejä luonnosta kohden (asiakkaan hinta; kuvista +1 työraportissa ja tarjouksessa)"><input name="credits" type="number" min={0} max={50} defaultValue={editing.credits} /></Field>
           <Field label="Ohje mallille (tyhjä = oletus)"><textarea name="prompt" className="ai-prompt" defaultValue={editing.prompt} /></Field>
           <p className="hint">Luonnoksen rakenne on kiinteä, koska sovellus lukee sen. Ohjeella voi muuttaa sävyä, pituutta ja painotuksia.</p>
         </Editor>
@@ -640,5 +645,90 @@ function PlatformAi() {
         </Editor>
       )}
     </div>
+  );
+}
+
+const PLAN_LABEL: Record<string, string> = { TRIAL: "Kokeilu", PERUS: "Perus", PRO: "Pro", YRITYS: "Yritys" };
+
+/** Sets a company's plan, for example a negotiated deal or a longer trial. */
+function PlanPicker({ tenantId, plan, onChanged }: { tenantId: number; plan: string; onChanged: () => void }) {
+  const [value, setValue] = useState(plan);
+  const [trialEnds, setTrialEnds] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <form className="inline-add plan-picker" onSubmit={(event) => {
+      event.preventDefault();
+      setBusy(true);
+      setError("");
+      void request("PUT", `/platform/tenants/${tenantId}/plan`, { plan: value, trialEndsAt: value === "TRIAL" && trialEnds ? new Date(`${trialEnds}T23:59:00`).toISOString() : null })
+        .then(onChanged, (reason) => setError(reason instanceof Error ? reason.message : "Tallennus epäonnistui"))
+        .finally(() => setBusy(false));
+    }}>
+      <label htmlFor={`plan-${tenantId}`}>Vaihda paketti</label>
+      <select id={`plan-${tenantId}`} value={value} onChange={(event) => setValue(event.target.value)}>
+        {Object.entries(PLAN_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+      {value === "TRIAL" && <><label htmlFor={`trial-${tenantId}`}>Kokeilu päättyy</label><input id={`trial-${tenantId}`} type="date" value={trialEnds} onChange={(event) => setTrialEnds(event.target.value)} /></>}
+      <button type="submit" className="ghost-button" disabled={busy}>Tallenna</button>
+      {error && <span className="form-error">{error}</span>}
+    </form>
+  );
+}
+
+type CompanyMonth = { tenantId: number; company: string; plan: string; interval: string; users: number; planFee: number; extraUsers: number; aiPacks: number;
+  aiTopups: number; total: number; aiCost: number; margin: number };
+
+/** Each company's billing for a month: plan, extra users, AI packs and top-ups, our AI cost and the margin. */
+function PlatformBilling() {
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const data = useData<CompanyMonth[]>(`/platform/billing?month=${month}`);
+  const [error, setError] = useState("");
+  const rows = data.data ?? [];
+  const sum = (pick: (row: CompanyMonth) => number) => rows.reduce((total, row) => total + pick(row), 0);
+  async function download() {
+    setError("");
+    try {
+      const url = await fileBlobUrl(`/platform/billing.csv?month=${month}`);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `laskutus-${month}.csv`;
+      link.click();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Lataus epäonnistui");
+    }
+  }
+  return (
+    <section className="panel">
+      <div className="hub-card-head">
+        <h2>Laskutus</h2>
+        <div className="inline-add">
+          <label htmlFor="billing-month">Kuukausi</label>
+          <input id="billing-month" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+          <button type="button" className="ghost-button" onClick={() => void download()}>Lataa CSV</button>
+        </div>
+      </div>
+      <p className="hint">Asiakkaiden kuukausilaskut paketin, lisäkäyttäjien ja tekoälyn lisäostojen mukaan, ja oma tekoälykulumme. Lasku lähetetään asiakkaalle tämän mukaan.</p>
+      <StateMessage loading={data.loading && !data.data} error={data.error} onRetry={() => void data.reload()} />
+      {rows.length > 0 && (
+        <div className="table-scroll">
+          <table className="platform-table">
+            <thead><tr><th>Yritys</th><th>Paketti</th><th>Käyttäjät</th><th>Paketti €</th><th>Lisäkäyttäjät €</th><th>AI-ostot €</th><th>Yhteensä</th><th>AI-kulu</th><th>Kate</th></tr></thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.tenantId}>
+                  <td>{row.company}</td><td>{row.plan}{row.interval === "YEARLY" ? " (vuosi)" : ""}</td><td>{row.users}</td>
+                  <td>{formatEuro(row.planFee)}</td><td>{formatEuro(row.extraUsers)}</td><td>{formatEuro(row.aiPacks + row.aiTopups)}</td>
+                  <td><b>{formatEuro(row.total)}</b></td><td>{formatEuro(row.aiCost)}</td><td className={row.margin < 0 ? "form-error" : ""}>{formatEuro(row.margin)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><th>Yhteensä</th><th></th><th>{sum((r) => r.users)}</th><th>{formatEuro(sum((r) => r.planFee))}</th><th>{formatEuro(sum((r) => r.extraUsers))}</th>
+              <th>{formatEuro(sum((r) => r.aiPacks + r.aiTopups))}</th><th>{formatEuro(sum((r) => r.total))}</th><th>{formatEuro(sum((r) => r.aiCost))}</th><th>{formatEuro(sum((r) => r.margin))}</th></tr></tfoot>
+          </table>
+        </div>
+      )}
+      {error && <p className="form-error">{error}</p>}
+    </section>
   );
 }
