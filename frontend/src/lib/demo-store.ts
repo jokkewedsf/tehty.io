@@ -6,6 +6,7 @@ import { buildSeed } from "./seed";
 import { boardRequest } from "./demo-boards";
 import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
+import { mapRequest } from "./demo-map";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -407,13 +408,15 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   if (path === "/billing/features") {
     return { plan: "DEMO", label: "Demo", trialExpired: false, trialEndsAt: null,
-      features: ["PURCHASES", "PURCHASE_ORDERS", "CONTRACT_BILLING", "OWN_FORMS", "CALENDAR_SYNC", "BOARDS"] };
+      features: ["PURCHASES", "PURCHASE_ORDERS", "CONTRACT_BILLING", "OWN_FORMS", "CALENDAR_SYNC", "BOARDS", "MAP"] };
   }
   if (path.startsWith("/billing")) throw new DemoError("Paketit näkyvät oikeassa palvelussa, ei selaimen demossa.");
   if (path.startsWith("/imports")) {
     if (method === "GET" && path === "/imports") return [];
     throw new DemoError("Tiedostojen tuonti toimii oikeassa palvelussa, ei selaimen demossa.");
   }
+  const mapped = mapRequest(db, method, path, query, body, (message, status) => { throw new DemoError(message, status); });
+  if (mapped.handled) return mapped.result;
   const ai = aiRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (ai.handled) return ai.result;
 

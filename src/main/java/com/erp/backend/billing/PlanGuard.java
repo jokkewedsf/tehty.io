@@ -57,11 +57,13 @@ public class PlanGuard implements WebMvcConfigurer {
             @Override
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
                 String method = request.getMethod();
-                if (method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS")) return true;
                 Authentication auth = SecurityContextHolder.getContext().getAuthentication();
                 if (auth == null || !(auth.getPrincipal() instanceof User user) || user.getTenant() == null) return true;
                 String path = request.getRequestURI().substring(request.getContextPath().length()).replaceFirst("^/api/v1/", "/api/");
                 Plans.State state = plans.of(user.getTenant());
+                // The map is a view in itself, so it is locked for reading too.
+                if (path.startsWith("/api/map/") && !path.equals("/api/map/config") && !state.has(Plan.Feature.MAP)) throw Plans.locked(Plan.Feature.MAP);
+                if (method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS")) return true;
                 for (Rule rule : RULES) {
                     if (rule.path().matcher(path).matches() && !state.has(rule.feature())) throw Plans.locked(rule.feature());
                 }

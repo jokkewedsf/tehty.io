@@ -102,6 +102,18 @@ Visits are sent every 10 minutes and right after connecting. Tokens are encrypte
 
 Each company's owner and office see their own use and every draft in Asetukset > Tekoäly. Cost per draft is typically 1–5 cents.
 
+### Map
+
+The map (Työt > Kartta) works without settings: tiles come from OpenStreetMap and, in production, addresses are looked up from OpenStreetMap's public search one a second.
+
+| Variable | When |
+| --- | --- |
+| `MAP_GEOCODER_CONTACT` | Your contact email: OpenStreetMap's search asks for one in each request. Set it. |
+| `MAP_TILE_URL`, `MAP_ATTRIBUTION` | A tile provider for real traffic (OpenStreetMap's tiles are for light use), for example MapTiler or the National Land Survey of Finland's open background map with an API key in the URL. |
+| `MAP_GEOCODER_URL` | Another Nominatim-compatible address search (paid or self-hosted) when there are many addresses. Empty in development: nothing is looked up. |
+
+Only addresses are sent for lookup, never customer names.
+
 ### Customers' own domains
 
 An owner adds e.g. `app.yritys.fi` in **Asetukset > Yrityksen osoite**. The app shows two DNS records for the customer to create: a TXT record `_kentta.app.yritys.fi` proving ownership, and a CNAME `app.yritys.fi → <slug>.tehty.io`. **Tarkista** looks the TXT record up; once found, the domain logs in to that company.

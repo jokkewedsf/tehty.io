@@ -53,6 +53,19 @@ public class Customer {
     @Column(length = 500)
     private String address;
 
+    /** Map (V25): where the address is, the address it was looked up for, and AUTO, MANUAL or FAILED. */
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "geocoded_address", length = 300)
+    private String geocodedAddress;
+
+    @Column(name = "geo_source", length = 10)
+    private String geoSource;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sales_owner_id")
     private User salesOwner;
