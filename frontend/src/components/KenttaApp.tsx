@@ -3,7 +3,7 @@
 import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "@/lib/roles";
 import { FormEvent, useEffect, useState } from "react";
 import { Bell, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Package, ReceiptText, Search, Settings, Sun, UserCog, Users, X } from "lucide-react";
-import { currentSession, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
+import { type AddressOwner, currentSession, fetchAddressOwner, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
@@ -76,6 +76,9 @@ export function KenttaApp() {
           <button type="button" onClick={refreshDemo}>Palauta demotiedot</button>
         </div>
       )}
+      {session.url && typeof window !== "undefined" && window.location.origin !== session.url && (
+        <div className="readonly-banner" role="status">Yrityksesi oma osoite on <a href={session.url}>{session.url}</a>. Käytä sitä jatkossa.</div>
+      )}
       {readOnly && (
         <div className="readonly-banner" role="status">Sinulla on lukuoikeus: voit katsoa tietoja, mutta et muuttaa niitä.</div>
       )}
@@ -123,7 +126,7 @@ export function KenttaApp() {
             {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
-            {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
+            {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
           </div>
         </section>
@@ -153,9 +156,15 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   // Demo credentials are shown only when there is no server (the portfolio demo).
   const [demo, setDemo] = useState<boolean | null>(null);
+  // At a company's own address the login page carries its name and offers no sign-up.
+  const [owner, setOwner] = useState<AddressOwner>({ kind: "ROOT" });
   useEffect(() => {
     void isDemoMode().then(setDemo);
+    void fetchAddressOwner().then(setOwner);
   }, []);
+  // One key per sign-up form: sending it again returns the company already created.
+  const [signUpKey] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -176,7 +185,7 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
           lastName: value("lastName"),
           email: value("email"),
           password: value("password"),
-        }));
+        }, signUpKey));
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Kirjautuminen epäonnistui");
@@ -190,10 +199,12 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
       <div className="login-screen">
         <div className="login-card">
           <Logo />
-          <h1>Kenttä</h1>
-          {mode === "login" ? (
+          <h1>{owner.kind === "TENANT" ? owner.name : "Kenttä"}</h1>
+          {owner.kind === "UNKNOWN" ? (
+            <p className="form-error">Tässä osoitteessa ei ole yritystä. Tarkista osoite yritykseltäsi.</p>
+          ) : mode === "login" ? (
             <>
-              <p>Työmaat, tunnit, kustannukset ja laskut yhdessä.</p>
+              <p>{owner.kind === "TENANT" ? "Kirjaudu yrityksesi Kenttään." : "Työmaat, tunnit, kustannukset ja laskut yhdessä."}</p>
               <form className="login-form" key={String(demo)} onSubmit={(event) => void submit(event)}>
                 <label>Sähköposti<input name="email" type="email" autoComplete="username" defaultValue={demo ? "admin@demo.local" : ""} required /></label>
                 <label>Salasana<input name="password" type="password" autoComplete="current-password" defaultValue={demo ? "admin123" : ""} required /></label>
@@ -201,11 +212,11 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
                 <button className="primary-button" type="submit" disabled={loading}>{loading ? "Kirjaudutaan…" : "Kirjaudu sisään"}</button>
               </form>
               {demo && <small className="demo-note">Demo: admin@demo.local / admin123. Tiedot tallentuvat vain selaimeesi.</small>}
-              {demo === false && <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>}
+              {demo === false && owner.kind === "ROOT" && <p className="login-switch">Uusi asiakas? <button type="button" className="link-button" onClick={() => switchTo("signup")}>Luo yritystili</button></p>}
             </>
           ) : (
             <>
-              <p>Luo yrityksellesi tili. Sinusta tulee tilin ylläpitäjä.</p>
+              <p>Luo yrityksellesi tili. Sinusta tulee tilin omistaja, ja yritys saa oman osoitteen.</p>
               <form className="login-form" onSubmit={(event) => void submit(event)}>
                 <label>Yrityksen nimi<input name="companyName" autoComplete="organization" required /></label>
                 <label>Y-tunnus<input name="businessId" placeholder="1234567-8" pattern="\d{7}-\d" required /></label>

@@ -6,6 +6,8 @@ export type Session = {
   userId: number;
   mode: "api" | "demo";
   company?: string;
+  /** The company's address, e.g. https://putki-lampo.tehty.io; absent without company subdomains. */
+  url?: string | null;
   token?: string;
   expiresAt?: string;
 };

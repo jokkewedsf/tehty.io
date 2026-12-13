@@ -21,6 +21,7 @@ type AuthResponse = {
   tenantId: number;
   userId: number;
   company: string;
+  url?: string | null;
   token: string;
   expiresAt: string;
 };
@@ -122,6 +123,7 @@ function startSession(body: AuthResponse): Session {
     tenantId: String(body.tenantId),
     userId: body.userId,
     company: body.company,
+    url: body.url ?? null,
     token: body.token,
     expiresAt: body.expiresAt,
     mode: "api",
@@ -139,11 +141,11 @@ async function errorMessage(response: Response, fallback: string) {
   }
 }
 
-async function authPost(path: string, body: unknown, fallback: string): Promise<Session> {
+async function authPost(path: string, body: unknown, fallback: string, headers: Record<string, string> = {}): Promise<Session> {
   if (!(await backendReachable())) throw new Error("Palvelimeen ei saada yhteyttä. Demo-tilassa uusia tilejä ei voi luoda.");
   const response = await fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(await errorMessage(response, fallback));
@@ -159,8 +161,26 @@ export type SignUpForm = {
   password: string;
 };
 
-export function signUp(form: SignUpForm): Promise<Session> {
-  return authPost("/auth/signup", form, "Tilin luominen epäonnistui");
+/**
+ * Creates the company. Pass the same key when the same form is sent again (a double click, a retry
+ * after a network error): the server then returns the company it already created.
+ */
+export function signUp(form: SignUpForm, idempotencyKey: string): Promise<Session> {
+  return authPost("/auth/signup", form, "Tilin luominen epäonnistui", { "Idempotency-Key": idempotencyKey });
+}
+
+/** Which company this address belongs to, for its login page. */
+export type AddressOwner = { kind: "ROOT" | "TENANT" | "UNKNOWN"; name?: string; slug?: string };
+
+export async function fetchAddressOwner(): Promise<AddressOwner> {
+  try {
+    const response = await fetch(`${API_BASE}/auth/tenant`, { cache: "no-store" });
+    const type = response.headers.get("content-type") ?? "";
+    if (!response.ok || !type.includes("json")) return { kind: "ROOT" };
+    return await response.json() as AddressOwner;
+  } catch {
+    return { kind: "ROOT" };
+  }
 }
 
 export type InviteDetails = { email: string; firstName: string; lastName: string; company: string; role: string };
