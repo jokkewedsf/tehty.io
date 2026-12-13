@@ -85,13 +85,13 @@ public class InvoiceService {
             .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         boolean timeAndMaterial = project.getBillingMode() != BillingMode.FIXED_PRICE;
         List<TimesheetEntry> hours = timeAndMaterial
-            ? timesheetService.findByProject(tenantId, projectId).stream().filter(entry -> entry.getInvoice() == null).toList()
+            ? timesheetService.findByProject(tenantId, projectId).stream().filter(entry -> entry.getInvoice() == null && !entry.isBilledOutside()).toList()
             : List.of();
         List<JobMaterial> materials = timeAndMaterial
-            ? jobMaterialRepository.findByProjectAndTenant(projectId, tenantId).stream().filter(line -> line.getInvoice() == null).toList()
+            ? jobMaterialRepository.findByProjectAndTenant(projectId, tenantId).stream().filter(line -> line.getInvoice() == null && !line.isBilledOutside()).toList()
             : List.of();
         List<PurchaseAllocation> purchases = purchaseRepository.findByProject(projectId, tenantId).stream()
-            .filter(allocation -> allocation.isBillable() && allocation.getInvoice() == null).toList();
+            .filter(allocation -> allocation.isBillable() && allocation.getInvoice() == null && !allocation.isBilledOutside()).toList();
         List<ExtraWork> extras = extraWorkRepository.findByProject(projectId, tenantId).stream()
             .filter(work -> work.getStatus() == ExtraWorkStatus.APPROVED && work.getInvoice() == null && work.getAmount() != null)
             .toList();

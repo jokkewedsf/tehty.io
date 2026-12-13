@@ -1,14 +1,14 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, ArrowUpRight, CalendarCheck, Clock, FileText, ListChecks, MapPin, Plus } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
 import { portalHref } from "@/lib/portal-link";
 import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { BudgetLineOption, Company, Customer, Invoice, JobMaterial, Material, Profitability, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
 import type { Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
@@ -17,6 +17,7 @@ import { QuoteEditor } from "./quote-editor";
 import { BillingPanel } from "./billing-panel";
 import { WorkTypesPanel } from "./work-types-panel";
 import { AddressPanel } from "./address-panel";
+import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
 
@@ -285,7 +286,7 @@ export function Quotes({ search }: { search: string }) {
   );
 }
 
-export function Jobs({ search, focusId = null, isAdmin = false }: { search: string; focusId?: number | null; isAdmin?: boolean }) {
+export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", userName = "" }: { search: string; focusId?: number | null; isAdmin?: boolean; role?: string; userName?: string }) {
   const query = useData<Project[]>("/projects");
   const rows = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
   const [selectedId, setSelectedId] = useState<number | null>(focusId);
@@ -300,7 +301,7 @@ export function Jobs({ search, focusId = null, isAdmin = false }: { search: stri
       {selected ? (
         <>
           <button className="back-link" type="button" onClick={() => setSelectedId(null)}><ArrowLeft size={16} /> Kaikki työt</button>
-          <JobDetail key={selected.id} project={selected} isAdmin={isAdmin} onChanged={() => void query.reload()} />
+          <JobDetail key={selected.id} project={selected} isAdmin={isAdmin} role={role} userName={userName} onOpenJob={setSelectedId} onChanged={() => void query.reload()} />
         </>
       ) : (
         <>
@@ -334,54 +335,141 @@ export function Jobs({ search, focusId = null, isAdmin = false }: { search: stri
   );
 }
 
-function JobDetail({ project, onChanged, isAdmin }: { project: Project; onChanged: () => void; isAdmin: boolean }) {
+type HubSection = "info" | "work" | "tasks" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget";
+const HUB_COLLAPSED_KEY = "kentta-hub-collapsed";
+
+function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
+  project: Project; onChanged: () => void; isAdmin: boolean; role: string; userName: string; onOpenJob: (id: number) => void;
+}) {
   const timesheets = useData<Timesheet[]>(`/timesheets/project/${project.id}`);
   const materials = useData<JobMaterial[]>(`/projects/${project.id}/materials`);
   const catalog = useData<Material[]>("/materials");
   const workTypes = useData<WorkType[]>("/worktypes");
-  const profit = useData<Profitability>(isAdmin ? `/projects/${project.id}/profitability` : null);
   const budgetLines = useData<BudgetLineOption[]>(`/projects/${project.id}/budget-lines`);
   const [costVersion, setCostVersion] = useState(0);
+  const hub = useData<HubSummary>(`/projects/${project.id}/hub?v=${costVersion}`);
+  const contacts = useData<JobContact[]>(`/projects/${project.id}/contacts?v=${costVersion}`);
   const lines = budgetLines.data ?? [];
   // New hours go to the first labour line and materials to the first other line, unless changed.
   const labourLines = lines.filter((line) => line.costType === "LABOUR");
   const otherLines = lines.filter((line) => line.costType !== "LABOUR");
+  const refresh = () => { setCostVersion((value) => value + 1); onChanged(); };
   const save = useSave(async () => {
-    await Promise.all([timesheets.reload(), materials.reload(), isAdmin ? profit.reload() : Promise.resolve()]);
-    setCostVersion((value) => value + 1);
-    onChanged();
+    await Promise.all([timesheets.reload(), materials.reload()]);
+    refresh();
   });
   const [editing, setEditing] = useState(false);
-  const tabs = isAdmin
-    ? [["work", "Tunnit ja materiaalit"], ["billing", "Laskutus"], ["costs", "Kustannukset"]] as const
-    : [["work", "Tunnit ja materiaalit"]] as const;
-  const [tab, setTab] = useState<string>("work");
+  const office = role === "OWNER" || role === "OFFICE";
+  const readOnly = role === "READ_ONLY";
+  const canWrite = !readOnly;
+  const [section, setSection] = useState<HubSection>("info");
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => setCollapsed(localStorage.getItem(HUB_COLLAPSED_KEY) === "1"), []);
+  const toggleTiles = () => setCollapsed((value) => { localStorage.setItem(HUB_COLLAPSED_KEY, value ? "0" : "1"); return !value; });
   const hours = (timesheets.data ?? []).reduce((sum, entry) => sum + entry.totalHours, 0);
+  const summary = hub.data;
+  const phone = contacts.data?.find((contact) => contact.phone)?.phone ?? null;
+  const tiles: { id: HubSection; label: string; icon: React.ReactNode; badge?: string | null; tone?: "warn" | "bad" | "good" | null; show: boolean }[] = [
+    { id: "info", label: "Tiedot", icon: <Info size={20} />, badge: summary?.contacts ? String(summary.contacts) : null, show: true },
+    { id: "work", label: "Tunnit ja materiaalit", icon: <Clock size={20} />, badge: hours ? `${hours} h` : null, show: true },
+    { id: "tasks", label: "Tehtävät", icon: <ListChecks size={20} />, badge: summary?.tasksTotal ? `${summary.tasksDone}/${summary.tasksTotal}` : null, show: true },
+    { id: "files", label: "Tiedostot", icon: <FolderOpen size={20} />, badge: summary?.files || project.photos.length ? String((summary?.files ?? 0) + project.photos.length) : null, show: true },
+    { id: "diary", label: "Päiväkirja", icon: <BookOpen size={20} />, badge: summary?.diaryEntries ? String(summary.diaryEntries) : null, show: true },
+    { id: "signoffs", label: "Kuittaukset", icon: <PenLine size={20} />, badge: summary?.signoffs ? String(summary.signoffs) : null, show: true },
+    { id: "complaints", label: "Reklamaatiot", icon: <AlertTriangle size={20} />, badge: summary?.complaintsOpen ? String(summary.complaintsOpen) : null, tone: summary?.complaintsOpen ? "bad" : null, show: true },
+    { id: "subjobs", label: "Alatyöt", icon: <Layers size={20} />, badge: summary?.subJobs ? String(summary.subJobs) : null, show: !project.parentId },
+    { id: "billing", label: "Laskutus", icon: <Receipt size={20} />, badge: summary?.billingState === "TO_BILL" && summary.unbilled ? formatEuro(summary.unbilled) : summary?.billingState === "BILLED" ? "Laskutettu" : null,
+      tone: summary?.billingState === "TO_BILL" ? "warn" : summary?.billingState === "BILLED" ? "good" : null, show: isAdmin },
+    { id: "economy", label: "Kannattavuus", icon: <TrendingUp size={20} />, badge: summary?.marginPercent !== null && summary?.marginPercent !== undefined ? `${summary.marginPercent} %` : null,
+      tone: summary?.marginPercent === null || summary?.marginPercent === undefined ? null : summary.marginPercent < 0 ? "bad" : summary.marginPercent < 15 ? "warn" : "good", show: isAdmin },
+    { id: "budget", label: "Budjetti", icon: <Calculator size={20} />, show: isAdmin },
+  ];
+  const visibleTiles = tiles.filter((tile) => tile.show);
+  const current = visibleTiles.find((tile) => tile.id === section) ?? visibleTiles[0];
+  const mapUrl = project.siteAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(project.siteAddress)}` : null;
   return (
     <div className="detail-stack">
       <section className="panel job-header">
+        {project.parentId && (
+          <button className="link-button parent-link" type="button" onClick={() => onOpenJob(project.parentId!)}>Osa työtä {project.parentCode} · {project.parentName}</button>
+        )}
         <div className="panel-heading">
           <div><p className="section-kicker">{project.code}</p><h1>{project.name}</h1>
-            <p className="subheading job-meta"><StatusBadge status={project.status} /> <span>{project.clientName}</span><span><MapPin size={14} /> {project.siteAddress || "Osoite puuttuu"}</span></p></div>
-          <button className="ghost-button" type="button" onClick={() => setEditing(true)}>Muokkaa</button>
+            <p className="subheading job-meta"><StatusBadge status={project.status} /> <span>{project.clientName}</span><span><MapPin size={14} aria-hidden="true" /> {project.siteAddress || "Osoite puuttuu"}</span></p></div>
         </div>
         {project.description && <p className="job-description">{project.description}</p>}
+        <div className="job-quick">
+          {office && (
+            <label className="status-select"><span>Tila</span>
+              <select value={project.status} disabled={save.saving} onChange={(event) => {
+                const status = event.target.value;
+                void save.run(async () => { await request("PUT", `/projects/${project.id}`, { status }); });
+              }}>
+                <option value="LEAD">Tarjousvaihe</option><option value="PLANNING">Suunnittelu</option><option value="ACTIVE">Aktiivinen</option>
+                <option value="ON_HOLD">Pidossa</option><option value="COMPLETED">Valmis</option><option value="CANCELLED">Peruttu</option>
+              </select>
+            </label>
+          )}
+          {mapUrl && <a className="ghost-button" href={mapUrl} target="_blank" rel="noopener noreferrer"><MapIcon size={16} aria-hidden="true" /> Kartta</a>}
+          {phone && <a className="ghost-button" href={`tel:${phone.replace(/\s/g, "")}`}><Phone size={16} aria-hidden="true" /> Soita</a>}
+          {canWrite && <button className="ghost-button" type="button" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" /> Muokkaa</button>}
+          {isAdmin && canWrite && <button className="primary-button" type="button" onClick={() => setSection("billing")}><Receipt size={16} aria-hidden="true" /> Luo lasku</button>}
+        </div>
         <div className="job-stats">
           <div><span>Eteneminen</span><b>{project.progressPercent} %</b><i className="progress-meter"><i style={{ width: `${Math.min(100, project.progressPercent)}%` }} /></i></div>
           <div><span>Tunnit</span><b>{hours} h</b></div>
           {isAdmin && <div><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>}
-          {isAdmin && <div><span>Työmyynti</span><b>{formatEuro(profit.data?.laborRevenue)}</b></div>}
+          {isAdmin && summary?.marginPercent !== null && summary?.marginPercent !== undefined && <div><span>Kate</span><b>{summary.marginPercent} %</b></div>}
         </div>
         {save.error && <p className="form-error">{save.error}</p>}
-        {tabs.length > 1 && (
-          <nav className="tabs" role="tablist" aria-label="Työn osiot">
-            {tabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
-          </nav>
-        )}
       </section>
-      {isAdmin && tab === "billing" && <BillingPanel projectId={project.id} version={costVersion} onChanged={() => { void save.run(async () => undefined); }} />}
-      {isAdmin && tab === "costs" && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
-      {tab === "work" && <div className="split">
+
+      <nav className="hub-nav" aria-label="Työn osiot">
+        {!collapsed && (
+          <div className="hub-tiles">
+            {visibleTiles.map((tile) => (
+              <HubTile key={tile.id} icon={tile.icon} label={tile.label} badge={tile.badge} tone={tile.tone} active={current.id === tile.id}
+                onClick={() => setSection(tile.id)} />
+            ))}
+          </div>
+        )}
+        <button className="hub-toggle" type="button" aria-expanded={!collapsed} onClick={toggleTiles}>
+          {collapsed ? <>Näytä valikko · <b>{current.label}</b> <ChevronDown size={16} aria-hidden="true" /></> : <>Piilota valikko <ChevronUp size={16} aria-hidden="true" /></>}
+        </button>
+      </nav>
+
+      {current.id === "info" && (
+        <div className="split">
+          <ContactsCard projectId={project.id} canEdit={canWrite} canDelete={office} onChanged={refresh} />
+          <section className="panel hub-card">
+            <div className="hub-card-head"><h2>Työn tiedot</h2></div>
+            <dl className="info-list">
+              <div><dt>Työnumero</dt><dd>{project.code}</dd></div>
+              <div><dt>Asiakas</dt><dd>{project.clientName}</dd></div>
+              <div><dt>Osoite</dt><dd>{project.siteAddress || "–"}</dd></div>
+              <div><dt>Aikataulu</dt><dd>{project.startDate} – {project.endDate}</dd></div>
+              {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{project.scheduledStart.slice(0, 16).replace("T", " klo ")}</dd></div>}
+              {project.billingMode && isAdmin && <div><dt>Laskutus</dt><dd>{project.billingMode === "FIXED_PRICE" ? "Urakka" : "Laskutustyö"}</dd></div>}
+            </dl>
+          </section>
+          {isAdmin && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
+        </div>
+      )}
+      {current.id === "tasks" && <TasksPanel projectId={project.id} canEdit={canWrite} onChanged={refresh} />}
+      {current.id === "files" && <FilesPanel projectId={project.id} photos={project.photos} canEdit={canWrite} canDeleteOthers={office} userName={userName} onChanged={refresh} />}
+      {current.id === "diary" && <DiaryPanel projectId={project.id} canEdit={canWrite} canDeleteOthers={office} userName={userName} onChanged={refresh} />}
+      {current.id === "signoffs" && <SignoffsPanel projectId={project.id} canEdit={canWrite} canDelete={office} onChanged={refresh} />}
+      {current.id === "complaints" && <ComplaintsPanel projectId={project.id} canEdit={canWrite} office={office} onChanged={refresh} />}
+      {current.id === "subjobs" && <SubJobsPanel projectId={project.id} canAdd={office} onOpenJob={onOpenJob} onChanged={() => { refresh(); }} />}
+      {current.id === "billing" && (
+        <>
+          <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} />
+          <BillingPanel projectId={project.id} version={costVersion} onChanged={() => { void save.run(async () => undefined); }} />
+        </>
+      )}
+      {current.id === "economy" && <EconomyPanel projectId={project.id} version={costVersion} onChanged={refresh} />}
+      {current.id === "budget" && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
+      {current.id === "work" && <div className="split">
         <section className="panel">
           <h2>Tunnit</h2>
           <StateMessage loading={timesheets.loading} error={timesheets.error} empty={(timesheets.data ?? []).length === 0} onRetry={() => void timesheets.reload()} />

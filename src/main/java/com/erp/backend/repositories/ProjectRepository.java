@@ -14,4 +14,6 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     @Query("SELECT p FROM Project p WHERE p.tenant.id = :tenantId")
     List<Project> findByTenantId(@Param("tenantId") Long tenantId);
+
+    java.util.Optional<Project> findByComplaintTokenHash(String complaintTokenHash);
 }

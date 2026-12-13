@@ -41,12 +41,16 @@ public class ProjectBudgetService {
     private final InvoiceRepository invoiceRepository;
     private final PurchaseAllocationRepository purchaseRepository;
 
+    private final com.erp.backend.jobs.JobCostRepository jobCosts;
+
     public ProjectBudgetService(ProjectBudgetLineRepository lineRepository,
                                 ProjectRepository projectRepository,
                                 TimesheetEntryRepository timesheetRepository,
                                 JobMaterialRepository jobMaterialRepository,
                                 InvoiceRepository invoiceRepository,
-                                PurchaseAllocationRepository purchaseRepository) {
+                                PurchaseAllocationRepository purchaseRepository,
+                                com.erp.backend.jobs.JobCostRepository jobCosts) {
+        this.jobCosts = jobCosts;
         this.lineRepository = lineRepository;
         this.projectRepository = projectRepository;
         this.timesheetRepository = timesheetRepository;
@@ -153,6 +157,11 @@ public class ProjectBudgetService {
         for (PurchaseAllocation purchase : purchaseRepository.findByProject(projectId, tenantId)) {
             Actual target = purchase.getBudgetLine() == null ? unbooked : actuals.get(purchase.getBudgetLine().getId());
             target.purchases = target.purchases.add(purchase.getAmount());
+        }
+
+        // Costs added by hand on the job (Lisää kustannus) have no budget line.
+        for (com.erp.backend.jobs.JobRows.Cost cost : jobCosts.findByProjectIdOrderByCostDateDescIdDesc(projectId)) {
+            unbooked.purchases = unbooked.purchases.add(cost.getAmount());
         }
 
         List<LineReport> rows = new ArrayList<>();

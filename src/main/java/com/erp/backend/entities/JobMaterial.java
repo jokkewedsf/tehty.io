@@ -36,6 +36,10 @@ public class JobMaterial {
     @JoinColumn(name = "invoice_id")
     private Invoice invoice;
 
+    /** Billed outside Kenttä ("Merkitse laskutetuksi"): never put on an invoice here. */
+    @Column(name = "billed_outside", nullable = false)
+    private boolean billedOutside;
+
     /** Purchase price per unit when the material was used, without VAT. */
     @Column(precision = 19, scale = 2)
     private BigDecimal unitCost;

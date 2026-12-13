@@ -342,3 +342,69 @@ export async function request<T>(method: string, path: string, body?: unknown, e
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
+
+/**
+ * Sends a multipart form (file uploads). In the browser demo the files are read into the demo data
+ * as data URLs instead, so they must be small there.
+ */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const session = currentSession();
+  if (!session) throw new Error("Kirjaudu sisään");
+  if (session.mode === "demo") {
+    const fields: Record<string, unknown> = {};
+    for (const [key, value] of form.entries()) {
+      fields[key] = value instanceof File ? await fileToDemo(value) : value;
+    }
+    try {
+      return demoRequest("POST", path, fields) as T;
+    } catch (error) {
+      if (error instanceof DemoError) throw new Error(error.message);
+      throw error;
+    }
+  }
+  if (expired(session)) {
+    logout();
+    throw new Error("Kirjautuminen vanheni. Kirjaudu uudelleen.");
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { method: "POST", headers: { Authorization: `Bearer ${session.token}` }, body: form });
+  } catch {
+    throw new Error("Palvelimeen ei saada yhteyttä");
+  }
+  if (response.status === 413) throw new Error("Tiedosto on liian suuri (enintään 15 Mt).");
+  if (!response.ok) throw new Error(await errorMessage(response, "Tallennus epäonnistui"));
+  return response.json() as Promise<T>;
+}
+
+/** A sent multipart form without login (the customer's complaint page). */
+export async function publicUpload<T>(path: string, form: FormData): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, { method: "POST", body: form });
+  if (response.status === 413) throw new Error("Kuvat ovat liian suuria (enintään 15 Mt kuva).");
+  if (!response.ok) throw new Error(await errorMessage(response, "Lähetys epäonnistui"));
+  return response.json() as Promise<T>;
+}
+
+/** A stored file as an object URL for showing or opening (files need the login, so a plain link will not do). */
+export async function fileBlobUrl(path: string): Promise<string> {
+  const session = currentSession();
+  if (!session) throw new Error("Kirjaudu sisään");
+  if (session.mode === "demo") {
+    const { dataUrl } = demoRequest("GET", path) as { dataUrl: string };
+    return dataUrl;
+  }
+  const response = await fetch(`${API_BASE}${path}`, { headers: { Authorization: `Bearer ${session.token}` } });
+  if (!response.ok) throw new Error(await errorMessage(response, "Tiedostoa ei voitu avata"));
+  return URL.createObjectURL(await response.blob());
+}
+
+async function fileToDemo(file: File): Promise<{ name: string; type: string; size: number; dataUrl: string }> {
+  if (file.size > 1_000_000) throw new Error("Selaimen demossa tiedosto saa olla enintään 1 Mt.");
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Tiedostoa ei voitu lukea"));
+    reader.readAsDataURL(file);
+  });
+  return { name: file.name, type: file.type || "application/octet-stream", size: file.size, dataUrl };
+}

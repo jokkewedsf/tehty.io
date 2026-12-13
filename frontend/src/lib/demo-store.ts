@@ -4,6 +4,7 @@ import { blankVisit, TECHNICIANS } from "./schedule";
 import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
 import { boardRequest } from "./demo-boards";
+import { jobHubRequest } from "./demo-jobhub";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -278,10 +279,10 @@ function lineOf(kind: InvoiceLineKind, description: string, quantity: number, un
 /** Same rule as the backend's InvoiceService.pendingForProject. */
 function pendingFor(db: DemoDb, project: Project) {
   const timeAndMaterial = project.billingMode !== "FIXED_PRICE";
-  const hours = timeAndMaterial ? db.timesheets.filter((item) => item.projectId === project.id && !item.invoiceId) : [];
-  const materials = timeAndMaterial ? db.jobMaterials.filter((item) => item.projectId === project.id && !item.invoiceId) : [];
+  const hours = timeAndMaterial ? db.timesheets.filter((item) => item.projectId === project.id && !item.invoiceId && !item.billedOutside) : [];
+  const materials = timeAndMaterial ? db.jobMaterials.filter((item) => item.projectId === project.id && !item.invoiceId && !item.billedOutside) : [];
   const purchases = (db.purchaseInvoices ?? []).flatMap((invoice) => invoice.allocations
-    .filter((allocation) => allocation.projectId === project.id && allocation.billable && !allocation.invoiceId)
+    .filter((allocation) => allocation.projectId === project.id && allocation.billable && !allocation.invoiceId && !allocation.billedOutside)
     .map((allocation) => ({ invoice, allocation })));
   const extras = (db.extraWorks ?? []).filter((work) => work.projectId === project.id && work.status === "APPROVED" && !work.invoiceNumber && work.amount != null);
   const lines: InvoiceLine[] = [];
@@ -399,10 +400,12 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   const boards = boardRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (boards.handled) return boards.result;
+  const hub = jobHubRequest(db, method, query.toString() ? `${path}?${query}` : path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
+  if (hub.handled) return hub.result;
 
   if (method === "GET" && path === "/dashboard") {
     const open = db.projects.filter((project) => project.status !== "COMPLETED" && project.status !== "CANCELLED").length;
-    const unbilled = db.timesheets.filter((entry) => !entry.invoiceId).reduce((sum, entry) => sum + entry.totalHours, 0);
+    const unbilled = db.timesheets.filter((entry) => !entry.invoiceId && !entry.billedOutside).reduce((sum, entry) => sum + entry.totalHours, 0);
     return {
       customerCount: db.customers.length,
       projectCount: db.projects.length,
