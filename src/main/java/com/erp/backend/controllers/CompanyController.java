@@ -1,5 +1,6 @@
 package com.erp.backend.controllers;
 
+import com.erp.backend.services.AuditService;
 import com.erp.backend.config.CurrentTenant;
 import com.erp.backend.entities.Tenant;
 import com.erp.backend.services.CompanyService;
@@ -13,9 +14,12 @@ public class CompanyController {
     private final CompanyService companyService;
     private final CurrentTenant currentTenant;
 
-    public CompanyController(CompanyService companyService, CurrentTenant currentTenant) {
+    private final AuditService audit;
+
+    public CompanyController(CompanyService companyService, CurrentTenant currentTenant, AuditService audit) {
         this.companyService = companyService;
         this.currentTenant = currentTenant;
+        this.audit = audit;
     }
 
     @GetMapping("/api/company")
@@ -25,7 +29,9 @@ public class CompanyController {
 
     @PutMapping("/api/admin/company")
     public CompanyResponse update(@RequestBody CompanyService.CompanyDetails details) {
-        return CompanyResponse.from(companyService.update(currentTenant.requireUser().getTenant().getId(), details));
+        Tenant updated = companyService.update(currentTenant.requireUser().getTenant().getId(), details);
+        audit.record("company.updated", "Tenant", updated.getId(), null);
+        return CompanyResponse.from(updated);
     }
 
     public record CompanyResponse(String name, String businessId, String streetAddress, String postalCode, String city,
