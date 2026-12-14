@@ -91,7 +91,7 @@ h2 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
 .detail-stack { display: grid; gap: 16px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); min-width: 0; }
 .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; position: relative; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
 td { padding: 12px 8px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
@@ -897,7 +897,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .import-mapping select { min-width: 200px; min-height: 40px; }
 .import-save { display: grid; gap: 6px; margin: 12px 0; max-width: 420px; }
 .import-save input { min-height: 40px; }
-.table-scroll { overflow-x: auto; }
+.table-scroll { overflow-x: auto; position: relative; }
 .plan-notice { display: flex; gap: 8px; align-items: flex-start; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); color: var(--ink); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; margin: 0 0 12px; }
 .plan-notice svg { flex: none; margin-top: 2px; color: var(--warn); }
 .billing-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 8px; }
