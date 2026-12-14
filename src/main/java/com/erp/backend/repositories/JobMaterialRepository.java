@@ -22,4 +22,7 @@ public interface JobMaterialRepository extends JpaRepository<JobMaterial, Long> 
 
     /** Rows reserved on (or billed by) an invoice; a deleted draft releases them. */
     List<JobMaterial> findByInvoiceId(Long invoiceId);
+
+    /** Job rows that use a material, for merging a duplicate material into another. */
+    List<JobMaterial> findByMaterialId(Long materialId);
 }
