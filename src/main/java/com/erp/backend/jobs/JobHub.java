@@ -559,7 +559,6 @@ public class JobHub {
 
     // ---- billing status and profitability ---------------------------------------------------
 
-    @Transactional(readOnly = true)
     /**
      * Jobs with something to invoice (Laskutettava): hours or materials not yet invoiced on an hourly job,
      * or approved extra work or billable supplier costs not yet invoiced on any job.
@@ -579,6 +578,7 @@ public class JobHub {
         return out;
     }
 
+    @Transactional(readOnly = true)
     public BillingStatus billingStatus(User user, Long projectId) {
         requireOfficeData(user);
         Project project = project(user, projectId);
