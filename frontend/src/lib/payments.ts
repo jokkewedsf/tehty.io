@@ -230,7 +230,7 @@ export function invoiceSheet(input: {
     buyerReference: input.buyerReference ?? null,
     extraText: input.extraText ?? null,
     lateInterest: input.lateInterest ?? null,
-    secondAccount: options.secondIban ? `IBAN ${options.secondIban}${options.secondBic ? ` · BIC ${options.secondBic}` : ""}` : null,
+    secondAccount: options.secondIban ? `IBAN ${options.secondIban.replace(/\s/g, "").replace(/(.{4})/g, "$1 ").trim()}${options.secondBic ? ` · BIC ${options.secondBic}` : ""}` : null,
     website: options.website ?? null,
     barcode: !draft && seller.iban && ibanIsValid(seller.iban)
       ? virtuaaliviivakoodi({ iban: seller.iban, amount: input.total, reference: normalizedReference, dueDate: input.dueDate })
