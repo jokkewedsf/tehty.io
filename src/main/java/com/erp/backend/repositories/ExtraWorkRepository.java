@@ -21,4 +21,7 @@ public interface ExtraWorkRepository extends JpaRepository<ExtraWork, Long> {
 
     @Query("select distinct w.project.id from ExtraWork w where w.tenant.id = :tenantId and w.invoice is null and w.status = com.erp.backend.enums.ExtraWorkStatus.APPROVED")
     List<Long> findProjectIdsWithUnbilled(@Param("tenantId") Long tenantId);
+
+    /** Rows reserved on (or billed by) an invoice; a deleted draft releases them. */
+    List<ExtraWork> findByInvoiceId(Long invoiceId);
 }

@@ -990,3 +990,16 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .job-tabs button.active .count { background: rgba(255, 255, 255, 0.25); }
 .module-row .to-invoice-pill { display: inline-block; width: auto; margin-top: 4px; }
 @media (max-width: 520px) { .job-tabs button { padding: 6px 10px; } }
+
+/* Invoice editor */
+.invoice-editor { display: grid; gap: 10px; }
+.invoice-edit-table { width: 100%; min-width: 760px; border-collapse: collapse; }
+.invoice-edit-table th, .invoice-edit-table td { padding: 4px; text-align: left; vertical-align: middle; }
+.invoice-edit-table input { width: 100%; min-height: 40px; }
+.invoice-edit-table input.num { text-align: right; min-width: 70px; }
+.invoice-edit-table input.unit { min-width: 48px; }
+.invoice-edit-table td.amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.invoice-edit-table tr.comment-row input { font-style: italic; }
+.ghost-button.danger { color: var(--bad); }
+.invoice-layout.editing { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+@media (max-width: 1100px) { .invoice-layout.editing { grid-template-columns: minmax(0, 1fr); } }

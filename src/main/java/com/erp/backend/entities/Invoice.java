@@ -93,6 +93,19 @@ public class Invoice {
     @JoinColumn(name = "tenant_id", nullable = false)
     private Tenant tenant;
 
+    /** NORMAL (25.5 % VAT) or REVERSE_CHARGE (construction services, buyer pays the VAT) (V31). */
+    @Column(name = "vat_mode", length = 20)
+    private String vatMode;
+
+    @Column(name = "buyer_reference", length = 70)
+    private String buyerReference;
+
+    @Column(name = "late_interest", precision = 5, scale = 2)
+    private BigDecimal lateInterest;
+
+    @Column(name = "extra_text", length = 1000)
+    private String extraText;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

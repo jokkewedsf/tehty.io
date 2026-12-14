@@ -17,4 +17,7 @@ public interface PurchaseAllocationRepository extends JpaRepository<PurchaseAllo
 
     @Query("select distinct a.project.id from PurchaseAllocation a where a.tenant.id = :tenantId and a.project is not null and a.billable = true and a.invoice is null")
     List<Long> findProjectIdsWithUnbilled(@Param("tenantId") Long tenantId);
+
+    /** Rows reserved on (or billed by) an invoice; a deleted draft releases them. */
+    List<PurchaseAllocation> findByInvoiceId(Long invoiceId);
 }

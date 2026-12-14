@@ -5,5 +5,7 @@ public enum InvoiceLineKind {
     MATERIAL,
     PURCHASE,
     INSTALMENT,
-    EXTRA_WORK
+    EXTRA_WORK,
+    /** A text-only row: no quantity or price. */
+    COMMENT
 }

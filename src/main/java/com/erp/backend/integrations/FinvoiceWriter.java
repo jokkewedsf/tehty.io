@@ -96,13 +96,18 @@ public final class FinvoiceWriter {
             text(x, "InvoiceNumber", invoice.getNumber());
             date(x, "InvoiceDate", invoice.getIssueDate());
             text(x, "SellerReferenceIdentifier", invoice.getProject() == null ? null : invoice.getProject().getCode());
+            text(x, "OrderIdentifier", invoice.getBuyerReference());
             amount(x, "InvoiceTotalVatExcludedAmount", invoice.getSubtotal());
             amount(x, "InvoiceTotalVatAmount", invoice.getVat());
             amount(x, "InvoiceTotalVatIncludedAmount", invoice.getTotal());
+            boolean reverse = "REVERSE_CHARGE".equals(invoice.getVatMode());
+            BigDecimal rate = reverse ? BigDecimal.ZERO : VAT_RATE;
             x.writeStartElement("VatSpecificationDetails");
             amount(x, "VatBaseAmount", invoice.getSubtotal());
-            text(x, "VatRatePercent", number(VAT_RATE, 1));
+            text(x, "VatRatePercent", number(rate, 1));
+            if (reverse) text(x, "VatCode", "AE");
             amount(x, "VatRateAmount", invoice.getVat());
+            if (reverse) text(x, "VatFreeText", "Rakentamispalvelujen käännetty verovelvollisuus, AVL 8 c §");
             x.writeEndElement();
             x.writeStartElement("PaymentTermsDetails");
             text(x, "PaymentTermsFreeText", invoice.getPaymentTerms());
@@ -112,6 +117,12 @@ public final class FinvoiceWriter {
 
             for (InvoiceLine line : invoice.getLines()) {
                 x.writeStartElement("InvoiceRow");
+                if (line.getKind() == com.erp.backend.enums.InvoiceLineKind.COMMENT) {
+                    text(x, "RowFreeText", line.getDescription());
+                    x.writeEndElement();
+                    continue;
+                }
+                text(x, "ArticleIdentifier", line.getProductCode());
                 text(x, "ArticleName", line.getDescription());
                 if (line.getQuantity() != null) {
                     x.writeStartElement("DeliveredQuantity");
@@ -120,9 +131,11 @@ public final class FinvoiceWriter {
                     x.writeEndElement();
                 }
                 amount(x, "UnitPriceAmount", line.getUnitPrice());
-                text(x, "RowVatRatePercent", number(VAT_RATE, 1));
+                if (line.getDiscountPercent() != null) text(x, "RowDiscountPercent", number(line.getDiscountPercent(), 2));
+                text(x, "RowVatRatePercent", number(rate, 1));
+                if (reverse) text(x, "RowVatCode", "AE");
                 BigDecimal net = line.getAmount() == null ? BigDecimal.ZERO : line.getAmount();
-                BigDecimal vat = net.multiply(VAT_RATE).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                BigDecimal vat = net.multiply(rate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
                 amount(x, "RowVatAmount", vat);
                 amount(x, "RowVatExcludedAmount", net);
                 amount(x, "RowAmount", net.add(vat));
