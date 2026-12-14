@@ -41,6 +41,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Service
 public class IntegrationService {
 
+    /** Field-injected so the constructor stays as it was. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.workforce.Workforce workforce;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.repositories.UserRepository users;
+
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public record Card(String provider, String label, String kind, String description, List<String> transfers, boolean salesInvoices,
@@ -247,25 +255,64 @@ public class IntegrationService {
         int unapproved = (int) entries.stream().filter((e) -> e.getStatus() == com.erp.backend.enums.TimesheetStatus.SUBMITTED
             || e.getStatus() == com.erp.backend.enums.TimesheetStatus.DRAFT).count();
         if (approved.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Jaksolla ei ole hyväksyttyjä tunteja." + (unapproved > 0 ? " Hyväksymättä " + unapproved + " kirjausta." : ""));
-        StringBuilder csv = new StringBuilder("\ufeffHenkilönumero;Henkilö;Sähköposti;Päivä;Tunnit;Palkkalaji;Työlaji;Työ;Kuvaus\r\n");
+        // Hours, then approved absences (hours per weekday) and expense claims (amount in euros). The person number is
+        // the payroll number set in Palkat, or Kenttä's user number.
+        var payRows = workforce.payRows(tenantId);
+        var people = new java.util.HashMap<Long, com.erp.backend.entities.User>();
+        java.util.function.Function<Long, String> number = (id) -> {
+            var p = payRows.get(id);
+            return p != null && p.getEmployeeNumber() != null ? cell(p.getEmployeeNumber()) : String.valueOf(id);
+        };
+        java.time.format.DateTimeFormatter fi = java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy");
+        StringBuilder csv = new StringBuilder("\ufeffHenkilönumero;Henkilö;Sähköposti;Päivä;Tunnit;Palkkalaji;Työlaji;Työ;Kuvaus;Määrä;Euroa;Palkkaryhmä\r\n");
         java.math.BigDecimal total = java.math.BigDecimal.ZERO;
         for (var e : approved) {
             var u = e.getUser();
+            people.put(u.getId(), u);
             var w = e.getWorkType();
             java.math.BigDecimal h = e.getTotalHours() == null ? java.math.BigDecimal.ZERO : e.getTotalHours();
             total = total.add(h);
-            csv.append(String.join(";", String.valueOf(u.getId()), cell((u.getFirstName() + " " + u.getLastName()).strip()), cell(u.getEmail()),
-                e.getWorkDate().format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy")), h.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ','),
+            var p = payRows.get(u.getId());
+            csv.append(String.join(";", number.apply(u.getId()), cell((u.getFirstName() + " " + u.getLastName()).strip()), cell(u.getEmail()),
+                e.getWorkDate().format(fi), decimal(h),
                 cell(w == null ? "TYO" : w.getCode()), cell(w == null ? "Työ" : w.getName()),
-                cell(e.getProject() == null ? "" : e.getProject().getCode() + " " + e.getProject().getName()), cell(e.getDescription()))).append("\r\n");
+                cell(e.getProject() == null ? "" : e.getProject().getCode() + " " + e.getProject().getName()), cell(e.getDescription()), "", "",
+                cell(p == null ? null : p.getWageGroup()))).append("\r\n");
+        }
+        for (com.erp.backend.entities.User u : users.findByTenant(tenantId)) people.putIfAbsent(u.getId(), u);
+        int extra = 0;
+        for (var a : workforce.approvedAbsences(tenantId, from, to)) {
+            var u = people.get(a.getUserId());
+            var p = payRows.get(a.getUserId());
+            java.math.BigDecimal perDay = a.getHoursPerDay() != null ? a.getHoursPerDay() : p != null ? p.getDailyHours() : new java.math.BigDecimal("7.50");
+            for (java.time.LocalDate d = a.getStartDate().isBefore(from) ? from : a.getStartDate(); !d.isAfter(a.getEndDate()) && !d.isAfter(to); d = d.plusDays(1)) {
+                if (d.getDayOfWeek() == java.time.DayOfWeek.SATURDAY || d.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) continue;
+                csv.append(String.join(";", number.apply(a.getUserId()), cell(u == null ? "" : (u.getFirstName() + " " + u.getLastName()).strip()), cell(u == null ? "" : u.getEmail()),
+                    d.format(fi), decimal(perDay), a.getKind(), cell(com.erp.backend.workforce.Workforce.ABSENCE_KINDS.get(a.getKind())), "", cell(a.getNote()), "", "",
+                    cell(p == null ? null : p.getWageGroup()))).append("\r\n");
+                extra++;
+            }
+        }
+        for (var x : workforce.approvedExpenses(tenantId, from, to)) {
+            var u = people.get(x.getUserId());
+            var p = payRows.get(x.getUserId());
+            csv.append(String.join(";", number.apply(x.getUserId()), cell(u == null ? "" : (u.getFirstName() + " " + u.getLastName()).strip()), cell(u == null ? "" : u.getEmail()),
+                x.getClaimDate().format(fi), "", x.getKind(), cell(com.erp.backend.workforce.Workforce.EXPENSE_KINDS.get(x.getKind())), "",
+                cell(x.getRoute() != null ? x.getRoute() : x.getDescription()), decimal(x.getQuantity()), decimal(x.getAmount()),
+                cell(p == null ? null : p.getWageGroup()))).append("\r\n");
+            extra++;
         }
         String period = from.format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy")) + "–" + to.format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy"));
         String fileName = "palkka-aineisto-" + provider.name().toLowerCase() + "-" + from + "-" + to + ".csv";
         log(tenantId, provider, "OUT", "PAYROLL", null, period, "DONE",
-            approved.size() + " kirjausta, " + total.stripTrailingZeros().toPlainString().replace('.', ',') + " h" + (unapproved > 0 ? "; hyväksymättä " + unapproved : ""), fileName, name(user));
+            approved.size() + " kirjausta" + (extra > 0 ? " ja " + extra + " poissaolo- tai korvausriviä" : "") + ", " + total.stripTrailingZeros().toPlainString().replace('.', ',') + " h" + (unapproved > 0 ? "; hyväksymättä " + unapproved : ""), fileName, name(user));
         c.setLastTransferAt(Instant.now());
         connections.save(c);
         return new Payroll(fileName, csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), approved.size(), total, unapproved);
+    }
+
+    private static String decimal(java.math.BigDecimal value) {
+        return value == null ? "" : value.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ',');
     }
 
     private static String cell(String value) {

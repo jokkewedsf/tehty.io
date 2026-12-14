@@ -34,6 +34,11 @@ import java.util.Objects;
 @Service
 public class ProjectBudgetService {
 
+    /** Field-injected so the constructor stays as it was. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.workforce.Workforce workforce;
+
+
     private final ProjectBudgetLineRepository lineRepository;
     private final ProjectRepository projectRepository;
     private final TimesheetEntryRepository timesheetRepository;
@@ -140,10 +145,11 @@ public class ProjectBudgetService {
         lines.forEach(line -> actuals.put(line.getId(), new Actual()));
         Actual unbooked = new Actual();
 
+        Map<Long, BigDecimal> personCosts = workforce.hourlyCosts(tenantId);
         for (TimesheetEntry entry : timesheetRepository.findByProjectAndTenant(projectId, tenantId)) {
             Actual target = entry.getBudgetLine() == null ? unbooked : actuals.get(entry.getBudgetLine().getId());
             BigDecimal hours = orZero(entry.getTotalHours());
-            BigDecimal rate = entry.getWorkType() == null ? BigDecimal.ZERO : orZero(entry.getWorkType().getCostRate());
+            BigDecimal rate = com.erp.backend.jobs.JobHub.costRate(entry, personCosts);
             target.hours = target.hours.add(hours);
             target.labour = target.labour.add(hours.multiply(rate));
         }

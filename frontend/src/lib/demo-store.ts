@@ -439,6 +439,13 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  if (path.startsWith("/workforce")) {
+    if (method === "GET" && path === "/workforce/kinds") return { absences: { SICK: "Sairauspoissaolo", HOLIDAY: "Vuosiloma", OTHER: "Muu poissaolo" },
+      expenses: { KM: "Kilometrikorvaus", DAILY_FULL: "Kokopäiväraha", RECEIPT: "Kuitti (oma osto)" }, rates: { kmRate: 0.52, dailyFull: 51, dailyPartial: 24, meal: 13.25 } };
+    if (method === "GET" && path === "/workforce/balance") return { workdays: 0, absenceDays: 0, dailyHours: 7.5, target: 0, worked: 0, balance: 0, expenses: 0 };
+    if (method === "GET") return [];
+    throw new DemoError("Poissaolot ja kulukorvaukset toimivat oikeassa palvelussa, ei selaimen demossa.");
+  }
   if (path.startsWith("/developer")) throw new DemoError("Rajapinta ja webhookit toimivat oikeassa palvelussa, ei selaimen demossa.");
   if (path === "/surveys/summary") return { sent: 0, answered: 0, averageScore: null, nps: null, latest: [] };
   if (/^\/projects\/\d+\/surveys$/.test(path)) {

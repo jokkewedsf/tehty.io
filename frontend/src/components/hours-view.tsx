@@ -8,6 +8,7 @@ import { addDays, todayIso } from "@/lib/money";
 import type { TimesheetRow } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { StateMessage, StatusBadge } from "./ui";
+import { WorkforcePanel } from "./workforce-view";
 
 /** Monday of the week the given date is in. */
 function mondayOf(iso: string): string {
@@ -20,7 +21,7 @@ function hoursText(value: number): string {
 }
 
 /** Logged hours by week: everyone's for admins (with approval), one's own for field workers. */
-export function HoursView({ isAdmin, userId }: { isAdmin: boolean; userId: number }) {
+export function HoursView({ isAdmin, userId, isOffice = false, canWrite = true }: { isAdmin: boolean; userId: number; isOffice?: boolean; canWrite?: boolean }) {
   const [week, setWeek] = useState(() => mondayOf(todayIso()));
   const [person, setPerson] = useState<number | "all">("all");
   const [saving, setSaving] = useState(false);
@@ -90,6 +91,7 @@ export function HoursView({ isAdmin, userId }: { isAdmin: boolean; userId: numbe
         )}
       </div>
       {error && <p className="form-error">{error}</p>}
+      <WorkforcePanel isAdmin={isAdmin} isOffice={isOffice} canWrite={canWrite} from={week} to={end} person={person} />
 
       <StateMessage loading={query.loading && !query.data} error={query.error} onRetry={() => void query.reload()} />
       {query.data && visible.length === 0 && <div className="panel empty-state">Ei kirjattuja tunteja tällä viikolla.</div>}
