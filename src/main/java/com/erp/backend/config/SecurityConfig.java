@@ -47,7 +47,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   UserJwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+                                                   UserJwtAuthenticationConverter jwtAuthenticationConverter,
+                                                   com.erp.backend.publicapi.ApiKeys apiKeys) throws Exception {
         http
             // Requests authenticate with a bearer token in the Authorization header, never a cookie,
             // so a cross-site request cannot carry credentials and CSRF tokens are not needed.
@@ -78,6 +79,7 @@ public class SecurityConfig {
             }))
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
             // Tells the database which company's rows this request may see (row-level security).
+            .addFilterBefore(new com.erp.backend.publicapi.ApiKeyFilter(apiKeys), BearerTokenAuthenticationFilter.class)
             .addFilterAfter(new TenantScopeFilter(), BearerTokenAuthenticationFilter.class);
 
         return http.build();

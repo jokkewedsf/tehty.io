@@ -18,6 +18,7 @@ import { AddressPanel } from "./address-panel";
 import { FormsPanel } from "./forms-panel";
 import { OrdersPanel } from "./orders-panel";
 import { SurveyCard } from "./survey-card";
+import { MessagesCard } from "./messages-card";
 import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
 
 export { DispatchSchedule as Schedule } from "./schedule-view";
@@ -385,6 +386,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
             </dl>
           </section>
           {isAdmin && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
+          <MessagesCard projectId={project.id} canSend={canWrite} />
           {isAdmin && <SurveyCard projectId={project.id} canSend={office && canWrite} />}
         </div>
       )}

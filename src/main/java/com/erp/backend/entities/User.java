@@ -61,6 +61,32 @@ public class User implements UserDetails {
     @Setter
     private java.time.Instant lastLoginAt;
 
+    /**
+     * A request made with an API key: acts in the key creator's company with the key's own role
+     * (office or read-only), never saved. The id is the creator's, so changes are attributed to them.
+     */
+    @jakarta.persistence.Transient
+    private boolean viaApiKey;
+
+    /** True for a request signed in with an API key rather than a person's login. */
+    public boolean isViaApiKey() {
+        return viaApiKey;
+    }
+
+    public static User apiPrincipal(User creator, Role role, String keyName) {
+        User user = new User();
+        user.id = creator.getId();
+        user.firstName = "API";
+        user.lastName = keyName;
+        user.email = creator.getEmail();
+        user.password = "";
+        user.role = role;
+        user.tenant = creator.getTenant();
+        user.active = true;
+        user.viaApiKey = true;
+        return user;
+    }
+
     @Override
     public String getPassword() {
         return password;

@@ -53,6 +53,8 @@ Owner includes office and office includes technician, so access rules name the l
 
 The REST API is versioned: `/api/v1/...`. The unversioned `/api/...` paths are an alias kept for older links and clients. The OpenAPI description is at `/api/v1/openapi.json`. Log in with `POST /api/v1/auth/login` and send the token as `Authorization: Bearer <token>`.
 
+Other systems use the same API with an API key (Yritys plan): the company owner makes one in Asetukset > Rajapinta and sends it in the `X-Api-Key` header. A read key acts as a read-only user, a write key as an office user; keys cannot manage users, plans or keys. Webhooks POST JSON to an https address when an invoice is created or paid, a job is completed, a quote is accepted or a survey is answered. Each is signed: `X-Kentta-Signature: t=<unix time>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the webhook's secret>`. Failed deliveries are retried after 1 min, 5 min, 30 min, 2 h and 12 h.
+
 ## Development
 
 ```bash

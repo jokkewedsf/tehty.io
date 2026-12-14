@@ -203,4 +203,5 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 - Roles: see the README. Read-only users are refused every change (any method other than GET) in one place, `SecurityConfig`.
 - The audit log (`audit_log`) records logins, failed logins, sign-ups, invites, user changes and company changes, with the user and IP address. Owners read it at `/api/v1/admin/audit-log`. Never log passwords, tokens or secrets in it.
 - Stored secrets are encrypted with AES-256-GCM (`SecretCipher`), bound to their company.
+- API keys are stored only as SHA-256 hashes; webhook secrets are encrypted with `SecretCipher`. Webhooks may only point to public https addresses, checked when saved and before each delivery, so loopback, private and cloud-metadata addresses are refused. A host name that is re-pointed between that check and the connection is a remaining, small risk.
 - The demo data seed never runs with the `prod` profile.

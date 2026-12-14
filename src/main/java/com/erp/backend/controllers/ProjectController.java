@@ -31,6 +31,11 @@ import java.util.stream.Collectors;
 @PreAuthorize("hasRole('TECHNICIAN')")
 public class ProjectController {
 
+    /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.publicapi.WebhookEvents webhookEvents;
+
+
     private final ProjectRepository projectRepository;
     private final TenantRepository tenantRepository;
     private final TimesheetService timesheetService;
@@ -70,6 +75,7 @@ public class ProjectController {
         project.setTenant(tenant);
         project.setName(request.name());
         project.setClientName(request.clientName());
+        linkCustomer(tenantId, project, request.customerId(), true);
         project.setCode(com.erp.backend.services.ProjectNumbers.next(projectRepository.findByTenantId(tenantId)));
         project.setSiteAddress(request.siteAddress());
         project.setDescription(request.description());
@@ -98,7 +104,8 @@ public class ProjectController {
             .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         if (request.name() != null && !request.name().isBlank()) project.setName(request.name().trim());
         if (request.clientName() != null && !request.clientName().isBlank()) project.setClientName(request.clientName().trim());
-        if (request.status() != null && !request.status().isBlank()) project.setStatus(ProjectStatus.valueOf(request.status().toUpperCase()));
+        if (request.customerId() != null) linkCustomer(tenantId, project, request.customerId(), false);
+        if (request.status() != null && !request.status().isBlank()) changeStatus(project, ProjectStatus.valueOf(request.status().toUpperCase()));
         if (request.siteAddress() != null) project.setSiteAddress(request.siteAddress());
         if (request.description() != null) project.setDescription(request.description());
         if (request.budget() != null) project.setBudget(request.budget());
@@ -132,7 +139,7 @@ public class ProjectController {
         if (request.signatureData() != null) project.setSignatureData(request.signatureData());
         if (request.signedAt() != null && !request.signedAt().isBlank()) project.setSignedAt(parseStamp(request.signedAt()));
         if (request.visitStatus() != null && !request.visitStatus().isBlank()) project.setVisitStatus(request.visitStatus());
-        if (request.status() != null && !request.status().isBlank()) project.setStatus(ProjectStatus.valueOf(request.status().toUpperCase()));
+        if (request.status() != null && !request.status().isBlank()) changeStatus(project, ProjectStatus.valueOf(request.status().toUpperCase()));
         if (request.progressPercent() != null) project.setProgressPercent(request.progressPercent());
         return ResponseEntity.ok(toSummary(projectRepository.save(project)));
     }
@@ -182,7 +189,8 @@ public class ProjectController {
                                        LocalDate endDate,
                                        String status,
                                        String siteAddress,
-                                       String description) {
+                                       String description,
+                                       Long customerId) {
     }
 
     public record AddMaterialRequest(Long materialId, BigDecimal quantity, Long budgetLineId) {
@@ -277,4 +285,34 @@ public class ProjectController {
     public record ProjectProfitability(Long projectId, BigDecimal budget, BigDecimal actualHours,
                                        BigDecimal laborRevenue, BigDecimal laborCost,
                                        BigDecimal grossProfit, BigDecimal remainingBudget) { }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.repositories.CustomerRepository customerRepository;
+
+    /**
+     * Links the job to a customer of the same company (0 unlinks). Without an id, a new job is linked when its
+     * client name matches exactly one customer, so jobs made from the job form reach the customer's email.
+     */
+    private void linkCustomer(Long tenantId, Project project, Long customerId, boolean byName) {
+        if (customerId != null) {
+            if (customerId == 0) {
+                project.setCustomer(null);
+                return;
+            }
+            com.erp.backend.entities.Customer customer = customerRepository.findByIdAndTenantId(customerId, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Asiakasta ei löydy"));
+            project.setCustomer(customer);
+            if (project.getClientName() == null || project.getClientName().isBlank()) project.setClientName(customer.getName());
+        } else if (byName && project.getClientName() != null && !project.getClientName().isBlank()) {
+            List<com.erp.backend.entities.Customer> same = customerRepository.findByTenantId(tenantId).stream()
+                .filter((c) -> c.getName() != null && c.getName().strip().equalsIgnoreCase(project.getClientName().strip())).toList();
+            if (same.size() == 1) project.setCustomer(same.get(0));
+        }
+    }
+
+    /** Sets the status; reaching COMPLETED sends the job.completed webhook. */
+    private void changeStatus(Project project, ProjectStatus status) {
+        if (status == ProjectStatus.COMPLETED && project.getStatus() != ProjectStatus.COMPLETED) webhookEvents.jobCompleted(project);
+        project.setStatus(status);
+    }
 }

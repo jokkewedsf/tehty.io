@@ -22,6 +22,11 @@ import java.util.stream.Collectors;
 @RequestMapping("/api")
 public class QuoteController {
 
+    /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.publicapi.WebhookEvents webhookEvents;
+
+
     private final QuoteCalculationService quoteCalculationService;
     private final QuoteRepository quoteRepository;
     private final QuoteProjectService quoteProjectService;
@@ -58,6 +63,7 @@ public class QuoteController {
                                                     @PathVariable Long quoteId) {
         Quote quote = quoteRepository.findByIdAndTenantId(quoteId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Tarjousta ei löydy"));
+        if (quote.getStatus() != QuoteStatus.ACCEPTED) webhookEvents.quoteAccepted(quote);
         quote.setStatus(QuoteStatus.ACCEPTED);
         return ResponseEntity.ok(QuoteSummary.from(quoteRepository.save(quote)));
     }

@@ -406,6 +406,7 @@ export type DemoDb = {
   purchaseInvoices?: PurchaseInvoice[];
   instalments?: (Instalment & { projectId: number })[];
   extraWorks?: (ExtraWork & { projectId: number; approvalToken?: string | null })[];
+  customerMessages?: { id: number; projectId: number; kind: string; recipient: string; subject: string; body: string; sentByName: string | null; createdAt: string }[];
   /** Company details edited in demo mode; the seed company when absent. */
   company?: Company;
   /** Work boards; filled from the jobs the first time the board page is opened. */

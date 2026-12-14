@@ -45,6 +45,11 @@ import com.erp.backend.services.QuoteCalculationService;
 @PreAuthorize("hasRole('OFFICE')")
 public class QuotePipelineController {
 
+    /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.publicapi.WebhookEvents webhookEvents;
+
+
     private static final Set<QuoteStatus> STAGES = Set.of(QuoteStatus.DRAFT, QuoteStatus.SENT, QuoteStatus.ACCEPTED, QuoteStatus.REJECTED, QuoteStatus.ARCHIVED);
 
     private final QuoteRepository quotes;
@@ -110,6 +115,7 @@ public class QuotePipelineController {
             else if (status != QuoteStatus.ARCHIVED) quote.setDecidedAt(null);
             if (status != QuoteStatus.REJECTED && status != QuoteStatus.ARCHIVED) quote.setLostReason(null);
             audit.record("quote.stage", "Quote", quoteId, quote.getQuoteNumber() + ": " + quote.getStatus() + " → " + status);
+            if (status == QuoteStatus.ACCEPTED && quote.getStatus() != QuoteStatus.ACCEPTED) webhookEvents.quoteAccepted(quote);
             quote.setStatus(status);
         }
         if (change.ownerId() != null) quote.setOwner(change.ownerId() == 0 ? null : owner(tenantId, change.ownerId()));
