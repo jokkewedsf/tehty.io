@@ -2,7 +2,7 @@
 
 import { MouseEvent, useState } from "react";
 import { Search } from "lucide-react";
-import { request } from "@/lib/api";
+import { currentSession, request } from "@/lib/api";
 import type { Customer } from "@/lib/types";
 import { Field } from "./ui";
 
@@ -43,6 +43,7 @@ export function CustomerFields({ draft, canLookup }: { draft: Customer | null; c
         {canLookup && <button type="button" className="ghost-button" disabled={looking} onClick={(e) => void lookup(e)}><Search size={16} aria-hidden="true" /> Hae yrityksen tiedot</button>}
       </div>
       {note && <p className="hint" role="status">{note}</p>}
+      {currentSession()?.mode !== "api" && <p className="hint">Demossa haku löytää esimerkkiyritykset 0112038-9, 2481563-4 ja 1234567-1.</p>}
       <Field label="Nimi"><input name="name" required defaultValue={draft?.name ?? ""} /></Field>
       <div className="form-row">
         <Field label="Tyyppi"><select name="type" defaultValue={draft?.type ?? "COMPANY"}><option value="COMPANY">Yritys</option><option value="PRIVATE">Yksityinen</option></select></Field>

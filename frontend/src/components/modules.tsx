@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
-import { currentSession, request } from "@/lib/api";
+import { request } from "@/lib/api";
 import { downloadInvoicePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
@@ -176,7 +176,7 @@ export function Customers({ search }: { search: string }) {
             setSelected(saved);
           });
         }}>
-          <CustomerFields draft={draft} canLookup={currentSession()?.mode === "api"} />
+          <CustomerFields draft={draft} canLookup />
         </Editor>
       )}
     </ModuleFrame>

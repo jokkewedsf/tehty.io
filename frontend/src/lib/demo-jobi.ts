@@ -1,0 +1,251 @@
+/**
+ * Browser demo (GitHub Pages) for the Jobi-style features: absences, expense claims, hour balance,
+ * pay details, Trade Register lookup (a small sample register), and API keys and webhooks (simulated:
+ * nothing leaves the browser). Same rules and texts as the server, kept in the browser's storage.
+ */
+import { DEMO_USERS } from "./seed";
+import { TECHNICIANS } from "./schedule";
+import type { DemoDb } from "./types";
+
+type Fail = (message: string, status?: number) => never;
+type Absence = { id: number; userId: number; kind: string; startDate: string; endDate: string; hoursPerDay: number | null; note: string | null; status: string;
+  createdByName: string | null; decidedByName: string | null };
+type Expense = { id: number; userId: number; projectId: number | null; date: string; kind: string; quantity: number; unitPrice: number; amount: number;
+  description: string | null; route: string | null; status: string; createdByName: string | null; decidedByName: string | null };
+type Pay = { userId: number; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null; dailyHours: number; wageGroup: string | null };
+type Rates = { kmRate: number; dailyFull: number; dailyPartial: number; meal: number };
+type ApiKey = { id: number; name: string; prefix: string; access: string; createdByName: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+type Hook = { id: number; url: string; events: string[]; active: boolean; createdByName: string; createdAt: string };
+type Delivery = { id: number; webhookId: number; event: string; status: string; attempts: number; lastStatusCode: number | null; lastError: string | null;
+  createdAt: string; deliveredAt: string | null; nextAttemptAt: string };
+export type DemoJobi = { absences: Absence[]; expenses: Expense[]; pay: Pay[]; rates: Rates | null; apiKeys: ApiKey[]; webhooks: Hook[]; deliveries: Delivery[] };
+
+const ABSENCE_KINDS: Record<string, string> = { SICK: "Sairauspoissaolo", CHILD_SICK: "Lapsen sairaus", HOLIDAY: "Vuosiloma", TIME_OFF: "Vapaa (pekkas/liukuma)", UNPAID: "Palkaton vapaa", OTHER: "Muu poissaolo" };
+const EXPENSE_KINDS: Record<string, string> = { KM: "Kilometrikorvaus", DAILY_FULL: "Kokopäiväraha", DAILY_PARTIAL: "Osapäiväraha", MEAL: "Ateriakorvaus", RECEIPT: "Kuitti (oma osto)" };
+const DEFAULT_RATES: Rates = { kmRate: 0.52, dailyFull: 51, dailyPartial: 24, meal: 13.25 };
+const EVENTS = ["invoice.created", "invoice.paid", "job.completed", "quote.accepted", "survey.answered"];
+
+/** A few made-up companies, so "Hae yrityksen tiedot" can be tried in the demo. */
+const SAMPLE_REGISTER: Record<string, { name: string; address: string; postalCode: string; city: string }> = {
+  "0112038-9": { name: "Asunto Oy Kuusela", address: "Kuusikatu 4", postalCode: "33100", city: "Tampere" },
+  "2481563-4": { name: "Rakennus Oy Kivi", address: "Teollisuuskatu 12", postalCode: "90130", city: "Oulu" },
+  "1234567-1": { name: "Kiinteistöhuolto Lumi Oy", address: "Pakkasraitti 3", postalCode: "00510", city: "Helsinki" },
+};
+
+function session(): { userId: number; role: string; name: string } {
+  try {
+    const raw = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem("kentta-session");
+    const s = raw ? JSON.parse(raw) : null;
+    if (s?.userId) return { userId: Number(s.userId), role: String(s.role ?? "OWNER"), name: String(s.name ?? "Demo") };
+  } catch { /* fall through */ }
+  return { userId: 1, role: "OWNER", name: "Emilia Laine" };
+}
+
+function people(): { id: number; name: string; role: string; email: string }[] {
+  const out = DEMO_USERS.map((u) => ({ id: u.userId, name: u.name, role: u.role, email: u.email }));
+  TECHNICIANS.forEach((t) => { if (!out.some((p) => p.id === t.id)) out.push({ id: t.id, name: t.name, role: "TECHNICIAN", email: "" }); });
+  return out;
+}
+
+const nameOf = (id: number) => people().find((p) => p.id === id)?.name ?? "Käyttäjä";
+const round = (v: number) => Math.round(v * 100) / 100;
+const office = (role: string) => role === "OWNER" || role === "OFFICE";
+
+function state(db: DemoDb): DemoJobi {
+  const holder = db as DemoDb & { jobi?: DemoJobi };
+  holder.jobi ??= { absences: [], expenses: [], pay: [], rates: null, apiKeys: [], webhooks: [], deliveries: [] };
+  return holder.jobi;
+}
+
+function weekdays(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = new Date(`${from}T12:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+    const day = d.getUTCDay();
+    if (day !== 0 && day !== 6) out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+function dailyHours(s: DemoJobi, userId: number) {
+  return s.pay.find((p) => p.userId === userId)?.dailyHours ?? 7.5;
+}
+
+export function jobiRequest(db: DemoDb, method: string, path: string, query: URLSearchParams, body: unknown, nextId: () => number, fail: Fail):
+  { handled: boolean; result?: unknown } {
+  const record = (body ?? {}) as Record<string, unknown>;
+  const me = session();
+  const s = state(db);
+  const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+  if (path === "/customers/lookup") {
+    const id = (query.get("businessId") ?? "").trim();
+    if (!/^\d{7}-\d$/.test(id)) fail("Y-tunnus ei ole kelvollinen.", 400);
+    const found = SAMPLE_REGISTER[id];
+    if (!found) fail("Y-tunnuksella ei löytynyt yritystä (demossa haetaan vain esimerkkiyrityksiä: 0112038-9, 2481563-4, 1234567-1).", 404);
+    return { handled: true, result: { businessId: id, ...found, website: null } };
+  }
+
+  if (path.startsWith("/workforce")) {
+    const scoped = (userId: number | null) => (office(me.role) || me.role === "READ_ONLY" ? userId : me.userId);
+    const target = (userId: number | null) => {
+      if (userId === null || userId === me.userId) return me.userId;
+      if (!office(me.role)) fail("Voit kirjata vain omia poissaoloja ja korvauksia.", 403);
+      return userId;
+    };
+    const rates = s.rates ?? DEFAULT_RATES;
+    if (method === "GET" && path === "/workforce/kinds") return { handled: true, result: { absences: ABSENCE_KINDS, expenses: EXPENSE_KINDS, rates } };
+    const from = query.get("from");
+    const to = query.get("to");
+    const who = scoped(num(query.get("userId")));
+    const absenceView = (a: Absence) => {
+      const days = weekdays(a.startDate, a.endDate).length;
+      return { ...a, userName: nameOf(a.userId), kindLabel: ABSENCE_KINDS[a.kind], workdays: days, hours: round(days * (a.hoursPerDay ?? dailyHours(s, a.userId))) };
+    };
+    const expenseView = (x: Expense) => ({ ...x, userName: nameOf(x.userId), kindLabel: EXPENSE_KINDS[x.kind],
+      projectName: x.projectId ? (db.projects.find((p) => p.id === x.projectId)?.name ?? null) : null });
+    if (path === "/workforce/absences") {
+      if (method === "GET") return { handled: true, result: s.absences.filter((a) => (who === null || a.userId === who) && (!to || a.startDate <= to) && (!from || a.endDate >= from)).map(absenceView) };
+      if (me.role === "READ_ONLY") fail("Lukuoikeudella ei voi tehdä muutoksia.", 403);
+      const kind = String(record.kind ?? "");
+      const start = text(record.startDate);
+      const end = text(record.endDate) ?? start;
+      if (!ABSENCE_KINDS[kind]) fail("Valitse poissaolon syy.");
+      if (!start || !end || end < start) fail("Tarkista poissaolon päivät.");
+      const absence: Absence = { id: nextId(), userId: target(num(record.userId)), kind, startDate: start!, endDate: end!, hoursPerDay: num(record.hoursPerDay),
+        note: text(record.note), status: office(me.role) ? "APPROVED" : "PENDING", createdByName: me.name, decidedByName: office(me.role) ? me.name : null };
+      s.absences.push(absence);
+      return { handled: true, result: absenceView(absence) };
+    }
+    if (path === "/workforce/expenses") {
+      if (method === "GET") return { handled: true, result: s.expenses.filter((x) => (who === null || x.userId === who) && (!from || x.date >= from) && (!to || x.date <= to)).map(expenseView) };
+      if (me.role === "READ_ONLY") fail("Lukuoikeudella ei voi tehdä muutoksia.", 403);
+      const kind = String(record.kind ?? "");
+      if (!EXPENSE_KINDS[kind]) fail("Valitse korvauksen laji.");
+      const date = text(record.date);
+      if (!date) fail("Anna päivä.");
+      let quantity = 1;
+      let unit = 0;
+      if (kind === "KM") {
+        quantity = num(record.quantity) ?? 0;
+        if (!(quantity > 0)) fail("Anna ajetut kilometrit.");
+        if (!text(record.route)) fail("Kirjoita reitti, esim. Tampere – Nokia – Tampere.");
+        unit = rates.kmRate;
+      } else if (kind === "RECEIPT") {
+        unit = num(record.amount) ?? 0;
+        if (!(unit > 0)) fail("Anna kuitin summa.");
+        if (!text(record.description)) fail("Kirjoita, mitä ostit.");
+      } else {
+        quantity = num(record.quantity) ?? 1;
+        unit = kind === "DAILY_FULL" ? rates.dailyFull : kind === "DAILY_PARTIAL" ? rates.dailyPartial : rates.meal;
+      }
+      const expense: Expense = { id: nextId(), userId: target(num(record.userId)), projectId: num(record.projectId), date: date!, kind, quantity, unitPrice: round(unit),
+        amount: round(quantity * unit), description: text(record.description), route: text(record.route), status: office(me.role) ? "APPROVED" : "PENDING",
+        createdByName: me.name, decidedByName: office(me.role) ? me.name : null };
+      s.expenses.push(expense);
+      return { handled: true, result: expenseView(expense) };
+    }
+    const decision = path.match(/^\/workforce\/(absences|expenses)\/(\d+)\/decision$/);
+    if (decision) {
+      if (!office(me.role)) fail("Tämä kuuluu toimistolle.", 403);
+      const list = decision[1] === "absences" ? s.absences : s.expenses;
+      const row = list.find((r) => r.id === Number(decision[2])) ?? fail("Kirjausta ei löydy.", 404);
+      row.status = record.approve ? "APPROVED" : "REJECTED";
+      row.decidedByName = me.name;
+      return { handled: true, result: decision[1] === "absences" ? absenceView(row as Absence) : expenseView(row as Expense) };
+    }
+    const removal = path.match(/^\/workforce\/(absences|expenses)\/(\d+)$/);
+    if (removal && method === "DELETE") {
+      const list = removal[1] === "absences" ? s.absences : s.expenses;
+      const index = list.findIndex((r) => r.id === Number(removal[2]));
+      if (index < 0) fail("Kirjausta ei löydy.", 404);
+      const row = list[index];
+      if (!office(me.role) && (row.userId !== me.userId || row.status !== "PENDING")) fail("Voit poistaa vain oman, hyväksymättömän kirjauksen.", 403);
+      list.splice(index, 1);
+      return { handled: true, result: undefined };
+    }
+    if (path === "/workforce/balance") {
+      const person = num(query.get("userId")) ?? me.userId;
+      const days = weekdays(from ?? "", to ?? "");
+      const away = new Set(s.absences.filter((a) => a.userId === person && a.status === "APPROVED").flatMap((a) => weekdays(a.startDate, a.endDate)));
+      const absent = days.filter((d) => away.has(d)).length;
+      const daily = dailyHours(s, person);
+      const worked = db.timesheets.filter((t) => (t.userId ?? 1) === person && t.workDate >= (from ?? "") && t.workDate <= (to ?? "") && t.status !== "REJECTED")
+        .reduce((sum, t) => sum + t.totalHours, 0);
+      const target = daily * (days.length - absent);
+      const claimed = s.expenses.filter((x) => x.userId === person && x.status !== "REJECTED" && x.date >= (from ?? "") && x.date <= (to ?? "")).reduce((sum, x) => sum + x.amount, 0);
+      return { handled: true, result: { userId: person, from, to, dailyHours: daily, workdays: days.length, absenceDays: absent, target: round(target), worked: round(worked),
+        balance: round(worked - target), expenses: round(claimed) } };
+    }
+    if (path === "/workforce/pay" && method === "GET") {
+      if (!office(me.role)) fail("Tämä kuuluu toimistolle.", 403);
+      return { handled: true, result: people().map((p) => {
+        const row = s.pay.find((x) => x.userId === p.id);
+        return { userId: p.id, name: p.name, email: p.email, role: p.role, employeeNumber: row?.employeeNumber ?? null, hourlyWage: row?.hourlyWage ?? null,
+          hourlyCost: row?.hourlyCost ?? null, dailyHours: row?.dailyHours ?? 7.5, wageGroup: row?.wageGroup ?? null };
+      }) };
+    }
+    const payMatch = path.match(/^\/workforce\/pay\/(\d+)$/);
+    if (payMatch && method === "PUT") {
+      if (!office(me.role)) fail("Tämä kuuluu toimistolle.", 403);
+      const userId = Number(payMatch[1]);
+      const daily = num(record.dailyHours) ?? 7.5;
+      if (daily < 0 || daily > 24) fail("Päivittäinen työaika 0–24 h.");
+      const row: Pay = { userId, employeeNumber: text(record.employeeNumber), hourlyWage: num(record.hourlyWage), hourlyCost: num(record.hourlyCost), dailyHours: daily, wageGroup: text(record.wageGroup) };
+      s.pay = [...s.pay.filter((p) => p.userId !== userId), row];
+      const person = people().find((p) => p.id === userId);
+      return { handled: true, result: { ...row, name: person?.name ?? "", email: person?.email ?? "", role: person?.role ?? "TECHNICIAN" } };
+    }
+    if (path === "/workforce/rates" && method === "PUT") {
+      if (me.role !== "OWNER") fail("Korvaustaksat muuttaa yrityksen omistaja.", 403);
+      const next = { kmRate: num(record.kmRate) ?? 0, dailyFull: num(record.dailyFull) ?? 0, dailyPartial: num(record.dailyPartial) ?? 0, meal: num(record.meal) ?? 0 };
+      s.rates = next;
+      return { handled: true, result: next };
+    }
+    fail("Toimintoa ei löydy", 404);
+  }
+
+  if (path.startsWith("/developer")) {
+    if (me.role !== "OWNER") fail("Rajapintaa hallitsee yrityksen omistaja.", 403);
+    if (path === "/developer/keys") {
+      if (method === "GET") return { handled: true, result: [...s.apiKeys].reverse() };
+      const name = text(record.name);
+      if (!name) fail("Anna avaimelle nimi.");
+      const secret = `kt_demo${Math.random().toString(36).slice(2, 14)}${Math.random().toString(36).slice(2, 14)}`;
+      const key: ApiKey = { id: nextId(), name: name!, prefix: secret.slice(0, 10), access: record.access === "WRITE" ? "WRITE" : "READ", createdByName: me.name,
+        createdAt: new Date().toISOString(), lastUsedAt: null, revokedAt: null };
+      s.apiKeys.push(key);
+      return { handled: true, result: { key, secret } };
+    }
+    const keyMatch = path.match(/^\/developer\/keys\/(\d+)$/);
+    if (keyMatch && method === "DELETE") {
+      const key = s.apiKeys.find((k) => k.id === Number(keyMatch[1])) ?? fail("Avainta ei löydy.", 404);
+      key.revokedAt ??= new Date().toISOString();
+      return { handled: true, result: undefined };
+    }
+    if (path === "/developer/webhooks") {
+      if (method === "GET") return { handled: true, result: { webhooks: [...s.webhooks].reverse(), deliveries: [...s.deliveries].reverse().slice(0, 50), events: EVENTS } };
+      const url = text(record.url) ?? "";
+      if (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(url)) fail("Webhookin osoitteen pitää alkaa https://.");
+      const events = Array.isArray(record.events) ? (record.events as string[]) : [];
+      if (!events.length || !events.every((e) => EVENTS.includes(e))) fail("Valitse tapahtumat.");
+      const hook: Hook = { id: nextId(), url, events, active: true, createdByName: me.name, createdAt: new Date().toISOString() };
+      s.webhooks.push(hook);
+      return { handled: true, result: { hook, secret: `whsec_demo${Math.random().toString(36).slice(2, 18)}` } };
+    }
+    const hookMatch = path.match(/^\/developer\/webhooks\/(\d+)(\/test)?$/);
+    if (hookMatch) {
+      const hook = s.webhooks.find((h) => h.id === Number(hookMatch[1])) ?? fail("Webhookia ei löydy.", 404);
+      if (method === "DELETE") {
+        s.webhooks = s.webhooks.filter((h) => h.id !== hook.id);
+        return { handled: true, result: undefined };
+      }
+      const now = new Date().toISOString();
+      s.deliveries.push({ id: nextId(), webhookId: hook.id, event: "ping", status: "DELIVERED", attempts: 1, lastStatusCode: null,
+        lastError: "Demo: viestiä ei lähetetty oikeasti.", createdAt: now, deliveredAt: now, nextAttemptAt: now });
+      return { handled: true, result: undefined };
+    }
+    fail("Toimintoa ei löydy", 404);
+  }
+  return { handled: false };
+}
