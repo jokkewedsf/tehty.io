@@ -74,19 +74,19 @@ function party(pdf: jsPDF, seller: Seller, y: number) {
   lines.forEach((line, index) => pdf.text(line, 16, y + 5 * (index + 1)));
 }
 
-function rows(pdf: jsPDF, y: number, lines: { label: string; amount: number }[], vat: number, total: number) {
+function rows(pdf: jsPDF, y: number, lines: { label: string; amount: number; comment?: boolean }[], vat: number, total: number, vatLabel = "ALV 25,5 %") {
   pdf.setDrawColor(225, 231, 228);
   lines.forEach((line) => {
     pdf.setFont("Kentta", "normal");
     // Long descriptions wrap within the text column so they never run into the amount.
     const label: string[] = pdf.splitTextToSize(line.label, 140);
     pdf.text(label, 16, y);
-    pdf.text(euro(line.amount), 194, y, { align: "right" });
+    if (!line.comment) pdf.text(euro(line.amount), 194, y, { align: "right" });
     const height = (label.length - 1) * 4.5;
     pdf.line(16, y + height + 2, 194, y + height + 2);
     y += 8 + height;
   });
-  pdf.text("ALV 25,5 %", 16, y);
+  pdf.text(pdf.splitTextToSize(vatLabel, 150), 16, y);
   pdf.text(euro(vat), 194, y, { align: "right" });
   y += 8;
   pdf.setFont("Kentta", "bold");
@@ -145,10 +145,11 @@ export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   pdf.text(sheet.projectName, 120, 46);
   pdf.text(`Laskupäivä ${sheet.issueDate}`, 120, 52);
   pdf.text(`Eräpäivä ${sheet.dueDate} · ${sheet.paymentTerms}`, 120, 57);
-  const y = rows(pdf, 78, sheet.rows, sheet.vat, sheet.total);
+  if (sheet.buyerReference) pdf.text(`Viitteenne ${sheet.buyerReference}`, 120, 62);
+  const y = rows(pdf, 78, sheet.rows, sheet.vat, sheet.total, sheet.vatLabel);
   pdf.setFontSize(9);
   pdf.setFont("Kentta", "normal");
-  pdf.text(`Viitenumero ${sheet.reference}`, 16, y + 2);
+  pdf.text(sheet.reference ? `Viitenumero ${sheet.reference}` : "LUONNOS – laskunumero ja viitenumero annetaan, kun lasku on valmis.", 16, y + 2);
   const account = [sheet.seller.iban ? `IBAN ${sheet.seller.iban}` : "Tilinumero puuttuu", sheet.seller.bic ? `BIC ${sheet.seller.bic}` : ""]
     .filter(Boolean).join(" · ");
   pdf.text(account, 16, y + 8);
@@ -156,7 +157,7 @@ export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   if (isDemoIban(sheet.seller.iban)) pdf.text(DEMO_IBAN_NOTE, 16, y + 13);
   if (sheet.barcode) barcode(pdf, y + 18, sheet.barcode);
   pdf.setFontSize(8);
-  const note = pdf.splitTextToSize(sheet.householdNote, 178);
+  const note = pdf.splitTextToSize([sheet.extraText, sheet.householdNote].filter(Boolean).join("\n\n"), 178);
   pdf.text(note, 16, y + 46);
   save(pdf, `${sheet.number}.pdf`);
 }

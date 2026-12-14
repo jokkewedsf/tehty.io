@@ -19,6 +19,7 @@ import { FormsPanel } from "./forms-panel";
 import { OrdersPanel } from "./orders-panel";
 import { SurveyCard } from "./survey-card";
 import { CustomerFields, customerBody } from "./customer-form";
+import { InvoiceDraftEditor, NewInvoiceDialog } from "./invoice-editor";
 import { MessagesCard } from "./messages-card";
 import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
 
@@ -565,20 +566,23 @@ export function Invoices({ search }: { search: string }) {
   const company = useData<Company>("/company");
   const [filter, setFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
   const save = useSave(query.reload);
   const rows = (query.data ?? []).filter((invoice) => (filter === "ALL" || invoice.status === filter) && `${invoice.number} ${invoice.customerName} ${invoice.projectName}`.toLowerCase().includes(search.toLowerCase()));
   const selected = (query.data ?? []).find((invoice) => invoice.id === selectedId) ?? rows[0];
   const seller = selected ? sellerFromInvoice(selected, company.data) : null;
   return (
     <div className="page-content invoice-page">
-      <div className="module-heading"><div><p className="eyebrow">Laskutus</p><h1>Laskut</h1><p className="subheading">ALV 25,5 %, viitenumero ja eräpäivä. Maksu jää muistiin.</p></div></div>
+      <div className="module-heading"><div><p className="eyebrow">Laskutus</p><h1>Laskut</h1><p className="subheading">ALV 25,5 %, viitenumero ja eräpäivä. Maksu jää muistiin.</p></div>
+        <button className="primary-button" type="button" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Uusi lasku</button></div>
+      {creating && <NewInvoiceDialog onClose={() => setCreating(false)} onCreated={(created) => { setCreating(false); setFilter("ALL"); setSelectedId(created.id); void query.reload(); }} />}
       <StateMessage loading={query.loading} error={query.error} empty={!query.loading && (query.data ?? []).length === 0} onRetry={() => void query.reload()} />
       <div className="invoice-filters">
         {[["ALL", "Kaikki"], ["DRAFT", "Luonnokset"], ["SENT", "Lähetetyt"], ["OVERDUE", "Erääntyneet"], ["PAID", "Maksetut"]].map(([id, label]) => (
           <button className={filter === id ? "active" : ""} type="button" key={id} onClick={() => setFilter(id)}>{label}</button>
         ))}
       </div>
-      <div className="invoice-layout">
+      <div className={selected?.status === "DRAFT" ? "invoice-layout editing" : "invoice-layout"}>
         <section className="panel invoice-list-panel">
           {rows.map((invoice) => (
             <button className={selected?.id === invoice.id ? "invoice-row active" : "invoice-row"} type="button" key={invoice.id} onClick={() => setSelectedId(invoice.id)}>
@@ -591,7 +595,14 @@ export function Invoices({ search }: { search: string }) {
           {rows.length === 0 && !query.loading && <div className="empty-state">Ei laskuja tällä suodattimella.</div>}
         </section>
         <aside className="panel">
-          {selected ? (
+          {selected && selected.status === "DRAFT" ? (
+            <>
+              <p className="section-kicker">Laskuluonnos</p>
+              <h2>{selected.customerName}</h2>
+              <InvoiceDraftEditor key={selected.id} invoice={selected} onChanged={() => void query.reload()} onDeleted={() => { setSelectedId(null); void query.reload(); }}
+                onPreview={(draft) => downloadInvoicePdf(invoiceSheet(draft, sellerFromInvoice(draft, company.data)))} />
+            </>
+          ) : selected ? (
             <>
               <p className="section-kicker">{selected.number}</p>
               <h2>{selected.customerName}</h2>
@@ -616,7 +627,7 @@ export function Invoices({ search }: { search: string }) {
               ) : (
                 <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
               )}
-              <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => seller && void downloadInvoicePdf(invoiceSheet(selected, seller))}>Lataa PDF</button>{selected.status !== "PAID" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
+              <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => seller && void downloadInvoicePdf(invoiceSheet(selected, seller))}>Lataa PDF</button>{selected.status !== "PAID" && selected.status !== "DRAFT" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
               {save.error && <p className="form-error">{save.error}</p>}
             </>
           ) : <div className="empty-state">Valitse lasku.</div>}

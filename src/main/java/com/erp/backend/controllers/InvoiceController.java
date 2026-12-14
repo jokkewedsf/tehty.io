@@ -19,6 +19,9 @@ public class InvoiceController {
 
     private final InvoiceService invoiceService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.services.InvoiceDrafts drafts;
+
     public InvoiceController(InvoiceService invoiceService) {
         this.invoiceService = invoiceService;
     }
@@ -45,14 +48,63 @@ public class InvoiceController {
         return ResponseEntity.ok(InvoiceSummary.from(invoiceService.markPaid(tenantId, invoiceId)));
     }
 
+    // ---- the invoice editor: drafts ----
+
+    public record NewDraftRequest(Long customerId, Long projectId) {
+    }
+
+    @PostMapping("/drafts")
+    public ResponseEntity<InvoiceSummary> createDraft(@CompanyId Long tenantId, @RequestBody NewDraftRequest request) {
+        return ResponseEntity.ok(InvoiceSummary.from(drafts.create(tenantId, request.customerId(), request.projectId())));
+    }
+
+    @PutMapping("/{invoiceId}/draft")
+    public ResponseEntity<InvoiceSummary> updateDraft(@CompanyId Long tenantId, @PathVariable Long invoiceId,
+                                                      @RequestBody com.erp.backend.services.InvoiceDrafts.DraftInput input) {
+        return ResponseEntity.ok(InvoiceSummary.from(drafts.updateDraft(tenantId, invoiceId, input)));
+    }
+
+    @PostMapping("/{invoiceId}/jobs/{projectId}")
+    public ResponseEntity<InvoiceSummary> addJob(@CompanyId Long tenantId, @PathVariable Long invoiceId, @PathVariable Long projectId) {
+        return ResponseEntity.ok(InvoiceSummary.from(drafts.addJob(tenantId, invoiceId, projectId)));
+    }
+
+    @PostMapping("/{invoiceId}/lines")
+    public ResponseEntity<InvoiceSummary> addLine(@CompanyId Long tenantId, @PathVariable Long invoiceId,
+                                                  @RequestBody com.erp.backend.services.InvoiceDrafts.LineInput input) {
+        return ResponseEntity.ok(InvoiceSummary.from(drafts.addLine(tenantId, invoiceId, input)));
+    }
+
+    @PutMapping("/{invoiceId}/lines/{lineId}")
+    public ResponseEntity<InvoiceSummary> updateLine(@CompanyId Long tenantId, @PathVariable Long invoiceId, @PathVariable Long lineId,
+                                                     @RequestBody com.erp.backend.services.InvoiceDrafts.LineInput input) {
+        return ResponseEntity.ok(InvoiceSummary.from(drafts.updateLine(tenantId, invoiceId, lineId, input)));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{invoiceId}/lines/{lineId}")
+    public ResponseEntity<InvoiceSummary> deleteLine(@CompanyId Long tenantId, @PathVariable Long invoiceId, @PathVariable Long lineId) {
+        return ResponseEntity.ok(InvoiceSummary.from(drafts.deleteLine(tenantId, invoiceId, lineId)));
+    }
+
+    @PostMapping("/{invoiceId}/finish")
+    public ResponseEntity<InvoiceSummary> finish(@CompanyId Long tenantId, @PathVariable Long invoiceId) {
+        return ResponseEntity.ok(InvoiceSummary.from(drafts.finish(tenantId, invoiceId)));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{invoiceId}")
+    public ResponseEntity<Void> deleteDraft(@CompanyId Long tenantId, @PathVariable Long invoiceId) {
+        drafts.delete(tenantId, invoiceId);
+        return ResponseEntity.noContent().build();
+    }
+
     public record UpdateInvoiceRequest(String status, LocalDate dueDate, String paymentTerms) {
     }
 
-    public record LineRow(String kind, String description, BigDecimal quantity, String unit, BigDecimal unitPrice,
-                          BigDecimal amount, BigDecimal workShare) {
+    public record LineRow(Long id, String kind, String productCode, String description, BigDecimal quantity, String unit, BigDecimal unitPrice,
+                          BigDecimal discountPercent, BigDecimal amount, BigDecimal workShare) {
         static LineRow from(com.erp.backend.entities.InvoiceLine line) {
-            return new LineRow(line.getKind().name(), line.getDescription(), line.getQuantity(), line.getUnit(),
-                line.getUnitPrice(), line.getAmount(), line.getWorkShare());
+            return new LineRow(line.getId(), line.getKind().name(), line.getProductCode(), line.getDescription(), line.getQuantity(), line.getUnit(),
+                line.getUnitPrice(), line.getDiscountPercent(), line.getAmount(), line.getWorkShare());
         }
     }
 
@@ -62,7 +114,8 @@ public class InvoiceController {
                                  BigDecimal materialNet, BigDecimal subtotal, BigDecimal vat, BigDecimal total,
                                  BigDecimal householdCredit, String sellerName, String sellerBusinessId,
                                  String sellerAddress, String sellerEmail, String sellerPhone, String sellerIban,
-                                 String sellerBic, List<LineRow> lines) {
+                                 String sellerBic, List<LineRow> lines, String vatMode, String buyerReference, BigDecimal lateInterest,
+                                 String extraText) {
         static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
@@ -76,7 +129,8 @@ public class InvoiceController {
                 invoice.getTotal(), invoice.getHouseholdCredit(), invoice.getSellerName(), invoice.getSellerBusinessId(),
                 invoice.getSellerAddress(), invoice.getSellerEmail(), invoice.getSellerPhone(),
                 com.erp.backend.services.FinnishIban.format(invoice.getSellerIban()), invoice.getSellerBic(),
-                invoice.getLines().stream().map(LineRow::from).toList());
+                invoice.getLines().stream().sorted(java.util.Comparator.comparingInt(com.erp.backend.entities.InvoiceLine::getPosition)).map(LineRow::from).toList(),
+                invoice.getVatMode() == null ? "NORMAL" : invoice.getVatMode(), invoice.getBuyerReference(), invoice.getLateInterest(), invoice.getExtraText());
         }
 
         private static String displayedStatus(Invoice invoice) {

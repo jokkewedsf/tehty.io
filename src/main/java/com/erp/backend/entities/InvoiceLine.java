@@ -51,6 +51,18 @@ public class InvoiceLine {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal workShare;
 
+    /** The seller's product code, shown on the invoice when set (V31). */
+    @Column(name = "product_code", length = 40)
+    private String productCode;
+
+    /** Discount from quantity × unit price, in percent. */
+    @Column(name = "discount_percent", precision = 5, scale = 2)
+    private BigDecimal discountPercent;
+
+    /** Typed in the invoice editor, not taken from a job; only these can be removed one by one. */
+    @Column(nullable = false)
+    private boolean manual;
+
     public static InvoiceLine of(InvoiceLineKind kind, String description, BigDecimal quantity, String unit,
                                  BigDecimal unitPrice, BigDecimal workShare) {
         InvoiceLine line = new InvoiceLine();

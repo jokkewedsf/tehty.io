@@ -188,6 +188,7 @@ public class InvoiceService {
     @Transactional
     public Invoice markPaid(Long tenantId, Long invoiceId) {
         Invoice invoice = findById(tenantId, invoiceId);
+        if (invoice.getStatus() == InvoiceStatus.DRAFT) throw new IllegalStateException("Luonnosta ei voi merkitä maksetuksi. Viimeistele lasku ensin.");
         boolean wasPaid = invoice.getStatus() == InvoiceStatus.PAID;
         invoice.setStatus(InvoiceStatus.PAID);
         if (!wasPaid) webhookEvents.invoicePaid(invoice);
@@ -199,6 +200,7 @@ public class InvoiceService {
         Invoice invoice = findById(tenantId, invoiceId);
         if (status != null && !status.isBlank()) {
             InvoiceStatus next = InvoiceStatus.valueOf(status.trim().toUpperCase());
+            if (invoice.getStatus() == InvoiceStatus.DRAFT || next == InvoiceStatus.DRAFT) throw new IllegalStateException("Luonnoksen tila muuttuu vain viimeistelemällä.");
             if (next == InvoiceStatus.PAID && invoice.getStatus() != InvoiceStatus.PAID) webhookEvents.invoicePaid(invoice);
             invoice.setStatus(next);
         }

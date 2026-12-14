@@ -298,13 +298,20 @@ export type Invoice = {
   sellerBic?: string | null;
   /** Invoice rows; older invoices have none and show labour and materials as two rows. */
   lines?: InvoiceLine[];
+  vatMode?: string;
+  buyerReference?: string | null;
+  lateInterest?: number | null;
+  extraText?: string | null;
 };
 
-export type InvoiceLineKind = "LABOUR" | "MATERIAL" | "PURCHASE" | "INSTALMENT" | "EXTRA_WORK";
+export type InvoiceLineKind = "LABOUR" | "MATERIAL" | "PURCHASE" | "INSTALMENT" | "EXTRA_WORK" | "COMMENT";
 
 /** One row of a sales invoice; amounts without VAT. */
 export type InvoiceLine = {
+  id?: number;
   kind: InvoiceLineKind;
+  productCode?: string | null;
+  discountPercent?: number | null;
   description: string;
   quantity: number;
   unit: string | null;

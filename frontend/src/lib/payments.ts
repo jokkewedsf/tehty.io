@@ -91,15 +91,18 @@ export function virtuaaliviivakoodi(input: { iban: string; amount: number; refer
   ].join("");
 }
 
-export type MoneyRow = { label: string; amount: number };
+export type MoneyRow = { label: string; amount: number; comment?: boolean };
 
 /** An invoice line as one printed row: "Työ: Asennustyö · 4 h × 58,50 €". */
 export function lineRow(line: InvoiceLine): MoneyRow {
+  if (line.kind === "COMMENT") return { label: line.description, amount: 0, comment: true };
+  const code = line.productCode ? `${line.productCode} · ` : "";
+  const discount = line.discountPercent ? ` · ale ${Number(line.discountPercent).toLocaleString("fi-FI")} %` : "";
   const quantity = Number(line.quantity);
   const detail = quantity === 1 && (line.unit === "erä" || !line.unit)
     ? ""
     : ` · ${quantity.toLocaleString("fi-FI")} ${line.unit ?? ""} × ${Number(line.unitPrice).toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-  return { label: `${line.description}${detail}`, amount: money(Number(line.amount)) };
+  return { label: `${code}${line.description}${detail}${discount}`, amount: money(Number(line.amount)) };
 }
 
 export type QuoteSheet = {
@@ -132,6 +135,9 @@ export type InvoiceSheet = {
   householdNote: string;
   /** Empty when the seller has no valid Finnish IBAN. */
   barcode: string;
+  vatLabel?: string;
+  buyerReference?: string | null;
+  extraText?: string | null;
 };
 
 export function quoteSheet(input: {
@@ -185,12 +191,18 @@ export function invoiceSheet(input: {
   vat: number;
   total: number;
   lines?: InvoiceLine[];
+  vatMode?: string;
+  buyerReference?: string | null;
+  extraText?: string | null;
+  status?: string;
 }, seller: Seller = DEMO_SELLER): InvoiceSheet {
   const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
-  const normalizedReference = input.reference.replace(/\D/g, "") || viitenumero(input.number);
+  // A draft has no number or reference yet: its preview carries no payment details.
+  const draft = input.status === "DRAFT";
+  const normalizedReference = draft ? "" : input.reference.replace(/\D/g, "") || viitenumero(input.number);
   return {
     seller,
-    number: input.number,
+    number: draft ? "LUONNOS" : input.number,
     customerName: input.customerName,
     customerType: input.customerType,
     projectName: input.projectName,
@@ -209,7 +221,10 @@ export function invoiceSheet(input: {
     householdNote: credit.applies
       ? `Kotitalousvähennysarvio ${credit.estimate.toFixed(2)} € työn osuudesta (2026). Omavastuu 150 € vähennetään vain kerran vuodessa.`
       : "Kotitalousvähennys ei koske tätä yritysasiakasta.",
-    barcode: seller.iban && ibanIsValid(seller.iban)
+    vatLabel: input.vatMode === "REVERSE_CHARGE" ? "ALV 0 % – rakentamispalvelujen käännetty verovelvollisuus (AVL 8 c §)" : undefined,
+    buyerReference: input.buyerReference ?? null,
+    extraText: input.extraText ?? null,
+    barcode: !draft && seller.iban && ibanIsValid(seller.iban)
       ? virtuaaliviivakoodi({ iban: seller.iban, amount: input.total, reference: normalizedReference, dueDate: input.dueDate })
       : "",
   };

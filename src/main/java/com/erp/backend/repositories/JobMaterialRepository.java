@@ -19,4 +19,7 @@ public interface JobMaterialRepository extends JpaRepository<JobMaterial, Long> 
 
     @Query("select distinct m.project.id from JobMaterial m where m.tenant.id = :tenantId and m.invoice is null and m.billedOutside = false")
     List<Long> findProjectIdsWithUnbilled(@Param("tenantId") Long tenantId);
+
+    /** Rows reserved on (or billed by) an invoice; a deleted draft releases them. */
+    List<JobMaterial> findByInvoiceId(Long invoiceId);
 }
