@@ -15,6 +15,11 @@ import java.util.UUID;
 @Service
 public class PortalService {
 
+    /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.publicapi.WebhookEvents webhookEvents;
+
+
     private final QuoteRepository quoteRepository;
     private final InvoiceRepository invoiceRepository;
 
@@ -68,6 +73,7 @@ public class PortalService {
         quote.setResponseName(name.trim());
         quote.setResponseComment(comment == null || comment.isBlank() ? null : comment.trim());
         quote.setRespondedAt(LocalDateTime.now());
+        if (status == QuoteStatus.ACCEPTED) webhookEvents.quoteAccepted(quote);
         return quoteRepository.save(quote);
     }
 }

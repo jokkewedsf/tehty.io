@@ -397,6 +397,37 @@ export function demoRequest(method: string, path: string, body?: unknown): unkno
   return result;
 }
 
+/** Customer messages in the browser demo: the same ready texts; "sending" only keeps the message on the job. */
+function demoMessages(db: DemoDb, method: string, projectId: number, draft: boolean, record: Record<string, unknown>, query: URLSearchParams): unknown {
+  const project = must(db.projects.find((item) => item.id === projectId), "Työtä ei löydy");
+  const customer = db.customers.find((item) => item.id === project.customerId) ?? db.customers.find((item) => item.name === project.clientName);
+  const recipient = customer?.email || null;
+  db.customerMessages ??= [];
+  if (!draft && method === "GET") return db.customerMessages.filter((m) => m.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const company = companyOf(db).name;
+  const sign = `\n\nYstävällisin terveisin\nDemo Käyttäjä\n${company}`;
+  const address = project.siteAddress ? project.siteAddress : null;
+  if (draft) {
+    const kind = query.get("kind") ?? "";
+    const eta = Number(query.get("eta") ?? 0);
+    const when = project.scheduledStart ? project.scheduledStart.slice(0, 16).replace("T", " klo ") : "[sovittu aika]";
+    const texts: Record<string, [string, string]> = {
+      VISIT_CONFIRM: [`Käyntivahvistus: ${project.name}`, `Hei,\n\nvahvistamme käynnin: ${when}${address ? `, ${address}` : ""}.\nJos aika ei sovi, vastaattehan tähän viestiin.${sign}`],
+      ON_THE_WAY: ["Olemme matkalla", `Hei,\n\nasentajamme on matkalla${address ? ` kohteeseen ${address}` : ""}.${eta > 0 ? ` Arvioitu saapuminen noin ${eta} minuutin kuluttua.` : ""}${sign}`],
+      DONE: [`Työ valmis: ${project.name}`, `Hei,\n\ntyö "${project.name}" on valmis. Kiitos, että valitsitte ${company}.\nJos jotain jäi kysyttävää, vastaattehan tähän viestiin.${sign}`],
+      FREE: [project.name, `Hei,\n\n${sign}`],
+    };
+    const text = texts[kind];
+    if (!text) throw new DemoError("Tuntematon viestityyppi.", 400);
+    return { kind, recipient, subject: text[0], body: text[1] };
+  }
+  if (!recipient) throw new DemoError("Asiakkaalla ei ole sähköpostiosoitetta. Lisää se asiakkaan tietoihin.", 400);
+  const message = { id: nextId(db), projectId, kind: String(record.kind ?? "FREE"), recipient, subject: String(record.subject ?? ""), body: String(record.body ?? ""),
+    sentByName: "Demo Käyttäjä (demossa viestiä ei lähetetä)", createdAt: new Date().toISOString() };
+  db.customerMessages.push(message);
+  return message;
+}
+
 function route(db: DemoDb, method: string, path: string, body: unknown, query: URLSearchParams): unknown {
   const record = (body ?? {}) as Record<string, unknown>;
 
@@ -406,6 +437,9 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (hub.handled) return hub.result;
   const forms = formTemplateRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (forms.handled) return forms.result;
+  const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
+  if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  if (path.startsWith("/developer")) throw new DemoError("Rajapinta ja webhookit toimivat oikeassa palvelussa, ei selaimen demossa.");
   if (path === "/surveys/summary") return { sent: 0, answered: 0, averageScore: null, nps: null, latest: [] };
   if (/^\/projects\/\d+\/surveys$/.test(path)) {
     if (method === "GET") return [];

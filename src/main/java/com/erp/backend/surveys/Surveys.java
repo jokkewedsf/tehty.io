@@ -29,6 +29,11 @@ import com.erp.backend.services.AuditService;
 @Service
 public class Surveys {
 
+    /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.publicapi.WebhookEvents webhookEvents;
+
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public record SurveyView(Long id, String sentTo, String createdByName, Instant createdAt, Integer score, Integer recommend, String comment, Instant answeredAt) {
@@ -121,6 +126,7 @@ public class Surveys {
         survey.setComment(comment == null || comment.isBlank() ? null : comment.strip());
         survey.setAnsweredAt(Instant.now());
         surveys.save(survey);
+        webhookEvents.surveyAnswered(survey);
     }
 
     /** Sent and answered surveys, the average stars and the Net Promoter Score (promoters 9–10 minus detractors 0–6). */

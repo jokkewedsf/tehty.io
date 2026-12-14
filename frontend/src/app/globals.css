@@ -954,3 +954,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .scale-pick button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .payroll-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .payroll-period input { min-height: 40px; }
+
+/* Customer messages on a job */
+.message-draft { display: grid; gap: 8px; }
+.message-draft textarea { min-height: 160px; }
+.message-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.message-list li { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; }
+.message-list summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+
+/* Asetukset > Rajapinta */
+.secret-once { border: 2px solid var(--accent, #16a34a); border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 6px; }
+.secret-once code { word-break: break-all; font-size: 0.95rem; }
+.event-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 0; padding: 0; margin: 0; }
+.event-checks label { display: flex; align-items: center; gap: 6px; min-height: 40px; }

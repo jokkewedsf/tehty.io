@@ -36,6 +36,11 @@ import java.util.List;
 @Service
 public class InvoiceService {
 
+    /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.publicapi.WebhookEvents webhookEvents;
+
+
     private final InvoiceRepository invoiceRepository;
     private final ProjectRepository projectRepository;
     private final JobMaterialRepository jobMaterialRepository;
@@ -153,6 +158,7 @@ public class InvoiceService {
         pending.materials().forEach(line -> line.setInvoice(invoice));
         pending.purchases().forEach(purchase -> purchase.setInvoice(invoice));
         pending.extras().forEach(work -> work.setInvoice(invoice));
+        webhookEvents.invoiceCreated(invoice);
         return invoice;
     }
 
@@ -175,13 +181,16 @@ public class InvoiceService {
             .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         Invoice invoice = invoiceRepository.save(build(tenant, project, project.getCustomer(), List.of(line), InvoiceStatus.SENT));
         instalment.setInvoice(invoice);
+        webhookEvents.invoiceCreated(invoice);
         return invoice;
     }
 
     @Transactional
     public Invoice markPaid(Long tenantId, Long invoiceId) {
         Invoice invoice = findById(tenantId, invoiceId);
+        boolean wasPaid = invoice.getStatus() == InvoiceStatus.PAID;
         invoice.setStatus(InvoiceStatus.PAID);
+        if (!wasPaid) webhookEvents.invoicePaid(invoice);
         return invoiceRepository.save(invoice);
     }
 
@@ -189,7 +198,9 @@ public class InvoiceService {
     public Invoice update(Long tenantId, Long invoiceId, String status, LocalDate dueDate, String paymentTerms) {
         Invoice invoice = findById(tenantId, invoiceId);
         if (status != null && !status.isBlank()) {
-            invoice.setStatus(InvoiceStatus.valueOf(status.trim().toUpperCase()));
+            InvoiceStatus next = InvoiceStatus.valueOf(status.trim().toUpperCase());
+            if (next == InvoiceStatus.PAID && invoice.getStatus() != InvoiceStatus.PAID) webhookEvents.invoicePaid(invoice);
+            invoice.setStatus(next);
         }
         if (dueDate != null) {
             invoice.setDueDate(dueDate);

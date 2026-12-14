@@ -24,6 +24,7 @@ import { FormTemplatesView } from "./form-templates-view";
 import { AiUsageView } from "./ai-usage-view";
 import { ImportView } from "./import-view";
 import { MapView } from "./map-view";
+import { DeveloperView } from "./developer-view";
 import { IntegrationsView } from "./integrations-view";
 import { BillingView } from "./billing-view";
 import { TrialBanner } from "./trial-banner";
@@ -98,7 +99,8 @@ function App() {
   const readOnly = isReadOnly(session.role);
   // Field workers get their work tools; sales and finances are for the office.
   const allowed = (page: Section) => {
-    if ((page === "Paketti" || page === "Tuonti" || page === "Integraatiot") && session.mode !== "api") return false;
+    if ((page === "Paketti" || page === "Tuonti" || page === "Integraatiot" || page === "Rajapinta") && session.mode !== "api") return false;
+    if (page === "Rajapinta") return session.role === "OWNER";
     if (OFFICE_ONLY.includes(page)) return isAdmin;
     if (page === "Käyttäjät") return canManageUsers;
     if (page === "Ylläpito") return Boolean(session.platformAdmin);
@@ -218,6 +220,7 @@ function App() {
             {section === "Tuonti" && <ImportView />}
             {section === "Paketti" && <BillingView />}
             {section === "Integraatiot" && <IntegrationsView isOwner={session.role === "OWNER"} />}
+            {section === "Rajapinta" && <DeveloperView />}
             {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
             {section === "Kartta" && <MapView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
