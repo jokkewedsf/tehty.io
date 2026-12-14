@@ -293,3 +293,82 @@ export async function downloadPurchaseOrderPdf(sheet: OrderSheet) {
   pdf.text(`Merkitkää laskuun tilausnumero ${sheet.number}.${sheet.orderedBy ? ` Tilaaja: ${sheet.orderedBy}.` : ""}`, 16, y);
   save(pdf, `${sheet.number}.pdf`);
 }
+
+/** A job report (Projektiraportti): sections of rows with chosen columns, totals and sign-offs. */
+export type JobReportSheet = {
+  seller: Seller;
+  showCompany: boolean;
+  title: string;
+  subtitle: string;
+  period: string;
+  sections: { heading: string; columns: { label: string; align?: "right"; width: number }[]; rows: string[][]; total?: string[] }[];
+  signoffs: string[];
+};
+
+export async function downloadJobReportPdf(sheet: JobReportSheet, fileName: string) {
+  const pdf = await document();
+  header(pdf, sheet.seller, "Projektiraportti", sheet.title);
+  let y = 38;
+  if (sheet.showCompany) {
+    party(pdf, sheet.seller, y);
+    y += 22;
+  }
+  pdf.setFont("Kentta", "bold");
+  pdf.setFontSize(11);
+  pdf.text(sheet.subtitle, 16, y);
+  pdf.setFont("Kentta", "normal");
+  pdf.setFontSize(9);
+  pdf.text(sheet.period, 16, y + 5);
+  y += 14;
+  const page = (needed = 8) => { if (y + needed > 282) { pdf.addPage(); y = 20; } };
+  for (const section of sheet.sections) {
+    page(18);
+    pdf.setFont("Kentta", "bold");
+    pdf.setFontSize(10);
+    pdf.text(section.heading, 16, y);
+    y += 6;
+    pdf.setFontSize(8);
+    const xs: number[] = [];
+    let x = 16;
+    section.columns.forEach((c) => { xs.push(x); x += c.width; });
+    const cell = (text: string, i: number, bold = false) => {
+      const c = section.columns[i];
+      pdf.setFont("Kentta", bold ? "bold" : "normal");
+      const lines: string[] = pdf.splitTextToSize(text ?? "", c.width - 2);
+      if (c.align === "right") pdf.text(lines, xs[i] + c.width - 2, y, { align: "right" });
+      else pdf.text(lines, xs[i], y);
+      return lines.length;
+    };
+    section.columns.forEach((c, i) => cell(c.label, i, true));
+    pdf.setDrawColor(200, 208, 204);
+    pdf.line(16, y + 1.5, 194, y + 1.5);
+    y += 5;
+    for (const row of section.rows) {
+      page();
+      const height = Math.max(...row.map((value, i) => cell(value, i)));
+      y += 4 * height + 1;
+    }
+    if (section.total) {
+      page();
+      pdf.line(16, y - 2.5, 194, y - 2.5);
+      section.total.forEach((value, i) => cell(value, i, true));
+      y += 5;
+    }
+    y += 5;
+  }
+  if (sheet.signoffs.length) {
+    page(16);
+    pdf.setFont("Kentta", "bold");
+    pdf.setFontSize(10);
+    pdf.text("Tilaajan kuittaukset", 16, y);
+    y += 6;
+    pdf.setFont("Kentta", "normal");
+    pdf.setFontSize(9);
+    for (const line of sheet.signoffs) {
+      page();
+      pdf.text(pdf.splitTextToSize(line, 178), 16, y);
+      y += 5;
+    }
+  }
+  save(pdf, fileName);
+}

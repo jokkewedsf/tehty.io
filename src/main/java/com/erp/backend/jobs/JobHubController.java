@@ -195,6 +195,24 @@ public class JobHubController {
         hub.deleteFile(user(), projectId, fileId);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private JobReports reports;
+
+    @GetMapping(JOB + "/report")
+    public JobReports.Report report(@PathVariable Long projectId,
+                                    @org.springframework.web.bind.annotation.RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+                                    @org.springframework.web.bind.annotation.RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+                                    @org.springframework.web.bind.annotation.RequestParam(required = false) Long userId,
+                                    @org.springframework.web.bind.annotation.RequestParam(required = false) java.util.List<Long> workTypeIds,
+                                    @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int rounding,
+                                    @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean subJobs,
+                                    @org.springframework.web.bind.annotation.RequestParam(defaultValue = "hours,materials") java.util.Set<String> include,
+                                    @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean costPrices,
+                                    @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean salePrices) {
+        return reports.report(user(), projectId, new JobReports.Options(from, to, userId, workTypeIds, rounding, subJobs,
+            include.contains("hours"), include.contains("materials"), include.contains("expenses"), include.contains("purchases"), costPrices, salePrices));
+    }
+
     @GetMapping("/api/projects/to-invoice")
     public java.util.Set<Long> toInvoice() {
         return hub.toInvoice(user());

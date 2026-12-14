@@ -754,7 +754,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .sub-job { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 6px 0; font: inherit; cursor: pointer; }
 .sub-job span { display: grid; }
 @media (max-width: 720px) {
-  .hub-tiles { grid-template-columns: 1fr 1fr; }
+  .hub-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hub-tile { overflow-wrap: anywhere; }
   .hub-tile { min-height: 60px; padding: 10px; gap: 8px; font-size: 14px; }
   .hub-badge { font-size: 11px; padding: 2px 6px; }
   .billing-summary, .economy-figures { grid-template-columns: 1fr; }
@@ -1003,3 +1004,8 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .ghost-button.danger { color: var(--bad); }
 .invoice-layout.editing { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 @media (max-width: 1100px) { .invoice-layout.editing { grid-template-columns: minmax(0, 1fr); } }
+
+/* Fieldsets default to min-content width, which can push a phone page wider than the screen. */
+fieldset { min-width: 0; }
+.report-form { display: grid; gap: 8px; }
+.detail-stack > * { min-width: 0; }
