@@ -26,6 +26,7 @@ import { ImportView } from "./import-view";
 import { MapView } from "./map-view";
 import { DeveloperView } from "./developer-view";
 import { PayView } from "./workforce-view";
+import { InvoicingSettings } from "./company-settings";
 import { IntegrationsView } from "./integrations-view";
 import { BillingView } from "./billing-view";
 import { TrialBanner } from "./trial-banner";
@@ -235,6 +236,7 @@ function App() {
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
+            {section === "Asetukset" && isAdmin && <InvoicingSettings canEdit={isOwner(session.role)} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
             {section === "Ylläpito" && session.platformAdmin && <PlatformView />}
           </div>

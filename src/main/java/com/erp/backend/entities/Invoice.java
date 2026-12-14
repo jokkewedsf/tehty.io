@@ -106,6 +106,10 @@ public class Invoice {
     @Column(name = "extra_text", length = 1000)
     private String extraText;
 
+    /** When the last payment reminder was emailed (V33). */
+    @Column(name = "reminded_at")
+    private java.time.Instant remindedAt;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

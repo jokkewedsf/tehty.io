@@ -48,8 +48,8 @@ export function NewInvoiceDialog({ onClose, onCreated }: { onClose: () => void; 
 const KIND_LABEL: Record<string, string> = { LABOUR: "Työ", MATERIAL: "Tarvike", COMMENT: "Kommentti", PURCHASE: "Ostettu", INSTALMENT: "Maksuerä", EXTRA_WORK: "Lisätyö" };
 
 /** A draft invoice: rows edited in place (saved when a field is left), more jobs, VAT handling, finish or delete. */
-export function InvoiceDraftEditor({ invoice, onChanged, onDeleted, onPreview }: {
-  invoice: Invoice; onChanged: (invoice: Invoice) => void; onDeleted: () => void; onPreview: (invoice: Invoice) => Promise<void> | void;
+export function InvoiceDraftEditor({ invoice, onChanged, onDeleted, onPreview, tradeNames = [] }: {
+  invoice: Invoice; onChanged: (invoice: Invoice) => void; onDeleted: () => void; onPreview: (invoice: Invoice) => Promise<void> | void; tradeNames?: string[];
 }) {
   const jobs = useData<{ id: number; code: string; name: string }[]>("/projects");
   const toInvoice = useData<number[]>("/projects/to-invoice");
@@ -143,6 +143,15 @@ export function InvoiceDraftEditor({ invoice, onChanged, onDeleted, onPreview }:
       )}
       <fieldset className="form-section">
         <legend>Laskun tiedot</legend>
+        {tradeNames.length > 0 && (
+          <Field label="Laskuttaja">
+            <select defaultValue={tradeNames.find((t) => invoice.sellerName?.startsWith(`${t} (`)) ?? ""}
+              onChange={(e) => { const v = e.target.value; void run(() => request<Invoice>("PUT", `/invoices/${invoice.id}/draft`, { tradeName: v })); }}>
+              <option value="">Yrityksen oma nimi</option>
+              {tradeNames.map((t) => <option key={t} value={t}>{t} (aputoiminimi)</option>)}
+            </select>
+          </Field>
+        )}
         <label className="check"><input type="checkbox" checked={reverse}
           onChange={(e) => { const on = e.target.checked; setReverse(on); void run(() => request<Invoice>("PUT", `/invoices/${invoice.id}/draft`, { vatMode: on ? "REVERSE_CHARGE" : "NORMAL" })); }} />
           Rakentamispalvelujen käännetty verovelvollisuus (ALV 0 %, ostaja tilittää)</label>

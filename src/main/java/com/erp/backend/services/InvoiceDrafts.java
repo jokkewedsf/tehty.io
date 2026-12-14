@@ -42,7 +42,8 @@ public class InvoiceDrafts {
                             BigDecimal discountPercent) {
     }
 
-    public record DraftInput(Long customerId, String vatMode, String buyerReference, BigDecimal lateInterest, String extraText, LocalDate dueDate) {
+    public record DraftInput(Long customerId, String vatMode, String buyerReference, BigDecimal lateInterest, String extraText, LocalDate dueDate,
+                             String tradeName) {
     }
 
     private static final Set<String> MANUAL_KINDS = Set.of("LABOUR", "MATERIAL", "COMMENT");
@@ -60,6 +61,9 @@ public class InvoiceDrafts {
 
     @Autowired
     private com.erp.backend.publicapi.WebhookEvents webhookEvents;
+
+    @Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
 
     public InvoiceDrafts(InvoiceRepository invoices, InvoiceService invoiceService, CustomerRepository customers, ProjectRepository projects,
                          TenantRepository tenants, TimesheetEntryRepository hours, JobMaterialRepository materials,
@@ -161,6 +165,19 @@ public class InvoiceDrafts {
             draft.setLateInterest(input.lateInterest());
         }
         if (input.extraText() != null) draft.setExtraText(limit(input.extraText(), 1000));
+        if (input.tradeName() != null) {
+            // An auxiliary trade name (aputoiminimi) is shown with the company's own name, which stays the legal seller.
+            String legal = draft.getTenant().getName();
+            String trade = input.tradeName().strip();
+            if (trade.isEmpty()) {
+                draft.setSellerName(legal);
+            } else {
+                if (companySettings == null || !companySettings.get(tenantId).invoicing().tradeNames().contains(trade)) {
+                    throw new IllegalArgumentException("Aputoiminimeä ei ole asetuksissa");
+                }
+                draft.setSellerName(trade + " (" + legal + ")");
+            }
+        }
         if (input.dueDate() != null) {
             if (input.dueDate().isBefore(LocalDate.now())) throw new IllegalArgumentException("Eräpäivä ei voi olla menneisyydessä");
             draft.setDueDate(input.dueDate());

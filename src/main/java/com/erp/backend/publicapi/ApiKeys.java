@@ -35,9 +35,11 @@ public class ApiKeys {
     private static final String PREFIX = "kt_";
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public record KeyView(Long id, String name, String prefix, String access, String createdByName, Instant createdAt, Instant lastUsedAt, Instant revokedAt) {
+    public record KeyView(Long id, String name, String prefix, String access, String createdByName, Instant createdAt, Instant lastUsedAt, Instant revokedAt,
+                          Instant expiresAt) {
         static KeyView of(ApiKeyRows k) {
-            return new KeyView(k.getId(), k.getName(), k.getKeyPrefix(), k.getAccess(), k.getCreatedByName(), k.getCreatedAt(), k.getLastUsedAt(), k.getRevokedAt());
+            return new KeyView(k.getId(), k.getName(), k.getKeyPrefix(), k.getAccess(), k.getCreatedByName(), k.getCreatedAt(), k.getLastUsedAt(), k.getRevokedAt(),
+                k.getExpiresAt());
         }
     }
 
@@ -64,6 +66,12 @@ public class ApiKeys {
 
     @Transactional
     public Created create(User user, String name, String access) {
+        return create(user, name, access, null);
+    }
+
+    /** A new key; with {@code expiresOn} it stops working at the end of that day (Finnish time). */
+    @Transactional
+    public Created create(User user, String name, String access, java.time.LocalDate expiresOn) {
         requireOwner(user);
         plans.require(user.getTenant(), Plan.Feature.INTEGRATIONS);
         if (name == null || name.isBlank() || name.length() > 120) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Anna avaimelle nimi.");
@@ -79,6 +87,10 @@ public class ApiKeys {
         key.setAccess(access);
         key.setCreatedByUserId(user.getId());
         key.setCreatedByName((user.getFirstName() + " " + user.getLastName()).strip());
+        if (expiresOn != null) {
+            if (!expiresOn.isAfter(java.time.LocalDate.now())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Voimassaolon pitää päättyä tulevaisuudessa.");
+            key.setExpiresAt(expiresOn.plusDays(1).atStartOfDay(java.time.ZoneId.of("Europe/Helsinki")).toInstant());
+        }
         keys.save(key);
         audit.record("API_KEY_CREATED", "ApiKey", key.getId(), key.getName() + " " + access);
         return new Created(KeyView.of(key), secret);
@@ -99,7 +111,8 @@ public class ApiKeys {
     /** The user a request with this key acts as; empty for an unknown, revoked or locked-out key. */
     public Optional<User> authenticate(String secret) {
         if (secret == null || !secret.startsWith(PREFIX) || secret.length() > 100) return Optional.empty();
-        return TenantScope.asSystem(() -> keys.findByKeyHash(hash(secret)).filter((k) -> k.getRevokedAt() == null).flatMap((k) -> {
+        return TenantScope.asSystem(() -> keys.findByKeyHash(hash(secret)).filter((k) -> k.getRevokedAt() == null
+            && (k.getExpiresAt() == null || k.getExpiresAt().isAfter(Instant.now()))).flatMap((k) -> {
             Optional<User> creator = users.findWithTenantById(k.getCreatedByUserId());
             if (creator.isEmpty() || !creator.get().getTenant().isActive() || !plans.of(creator.get().getTenant()).has(Plan.Feature.INTEGRATIONS)) {
                 return Optional.<User>empty();

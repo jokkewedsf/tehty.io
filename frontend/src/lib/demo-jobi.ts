@@ -6,6 +6,7 @@
 import { DEMO_USERS } from "./seed";
 import { TECHNICIANS } from "./schedule";
 import type { DemoDb } from "./types";
+import { defaultSettings, type CompanySettings } from "./company-settings";
 
 type Fail = (message: string, status?: number) => never;
 type Absence = { id: number; userId: number; kind: string; startDate: string; endDate: string; hoursPerDay: number | null; note: string | null; status: string;
@@ -14,11 +15,18 @@ type Expense = { id: number; userId: number; projectId: number | null; date: str
   description: string | null; route: string | null; status: string; createdByName: string | null; decidedByName: string | null };
 type Pay = { userId: number; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null; dailyHours: number; wageGroup: string | null };
 type Rates = { kmRate: number; dailyFull: number; dailyPartial: number; meal: number };
-type ApiKey = { id: number; name: string; prefix: string; access: string; createdByName: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+type ApiKey = { id: number; name: string; prefix: string; access: string; createdByName: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null;
+  expiresAt?: string | null };
 type Hook = { id: number; url: string; events: string[]; active: boolean; createdByName: string; createdAt: string };
 type Delivery = { id: number; webhookId: number; event: string; status: string; attempts: number; lastStatusCode: number | null; lastError: string | null;
   createdAt: string; deliveredAt: string | null; nextAttemptAt: string };
-export type DemoJobi = { absences: Absence[]; expenses: Expense[]; pay: Pay[]; rates: Rates | null; apiKeys: ApiKey[]; webhooks: Hook[]; deliveries: Delivery[] };
+export type DemoJobi = { absences: Absence[]; expenses: Expense[]; pay: Pay[]; rates: Rates | null; apiKeys: ApiKey[]; webhooks: Hook[]; deliveries: Delivery[];
+  settings?: CompanySettings };
+
+/** The demo company's settings (Asetukset). */
+export function demoSettings(db: DemoDb): CompanySettings {
+  return state(db).settings ?? defaultSettings();
+}
 
 const ABSENCE_KINDS: Record<string, string> = { SICK: "Sairauspoissaolo", CHILD_SICK: "Lapsen sairaus", HOLIDAY: "Vuosiloma", TIME_OFF: "Vapaa (pekkas/liukuma)", UNPAID: "Palkaton vapaa", OTHER: "Muu poissaolo" };
 const EXPENSE_KINDS: Record<string, string> = { KM: "Kilometrikorvaus", DAILY_FULL: "Kokopäiväraha", DAILY_PARTIAL: "Osapäiväraha", MEAL: "Ateriakorvaus", RECEIPT: "Kuitti (oma osto)" };
@@ -77,6 +85,16 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
   const s = state(db);
   const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+  if (path === "/company/settings" && method === "GET") return { handled: true, result: demoSettings(db) };
+  if (path === "/admin/company/settings" && method === "PUT") {
+    if (me.role !== "OWNER") fail("Asetuksia muuttaa yrityksen omistaja.", 403);
+    const next = { ...defaultSettings(), ...(record as unknown as CompanySettings) };
+    if (next.invoicing.lateInterest < 0 || next.invoicing.lateInterest > 50) fail("Viivästyskorko 0–50 %.");
+    if (next.invoicing.purchaseMarginPercent < 0 || next.invoicing.purchaseMarginPercent > 500) fail("Ostolaskujen kate 0–500 %.");
+    s.settings = next;
+    return { handled: true, result: next };
+  }
 
   if (path === "/customers/lookup") {
     const id = (query.get("businessId") ?? "").trim();
@@ -259,8 +277,10 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       const name = text(record.name);
       if (!name) fail("Anna avaimelle nimi.");
       const secret = `kt_demo${Math.random().toString(36).slice(2, 14)}${Math.random().toString(36).slice(2, 14)}`;
+      const expiresOn = text(record.expiresOn);
+      if (expiresOn && expiresOn <= new Date().toISOString().slice(0, 10)) fail("Voimassaolon pitää päättyä tulevaisuudessa.");
       const key: ApiKey = { id: nextId(), name: name!, prefix: secret.slice(0, 10), access: record.access === "WRITE" ? "WRITE" : "READ", createdByName: me.name,
-        createdAt: new Date().toISOString(), lastUsedAt: null, revokedAt: null };
+        createdAt: new Date().toISOString(), lastUsedAt: null, revokedAt: null, expiresAt: expiresOn ? `${expiresOn}T23:59:59` : null };
       s.apiKeys.push(key);
       return { handled: true, result: { key, secret } };
     }

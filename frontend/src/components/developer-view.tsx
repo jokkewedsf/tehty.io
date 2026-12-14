@@ -13,7 +13,8 @@ import { Field, StateMessage } from "./ui";
  * system when something happens. Secrets are shown once, when made.
  */
 
-type Key = { id: number; name: string; prefix: string; access: "READ" | "WRITE"; createdByName: string | null; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+type Key = { id: number; name: string; prefix: string; access: "READ" | "WRITE"; createdByName: string | null; createdAt: string; lastUsedAt: string | null; revokedAt: string | null;
+  expiresAt?: string | null };
 type Hook = { id: number; url: string; events: string[]; active: boolean; createdByName: string | null; createdAt: string };
 type Delivery = { id: number; webhookId: number; event: string; status: "PENDING" | "DELIVERED" | "FAILED"; attempts: number; lastStatusCode: number | null;
   lastError: string | null; createdAt: string; deliveredAt: string | null; nextAttemptAt: string };
@@ -69,7 +70,7 @@ export function DeveloperView() {
     const form = event.currentTarget;
     const data = new FormData(form);
     void run(async () => {
-      const created = await request<{ secret: string }>("POST", "/developer/keys", { name: data.get("name"), access: data.get("access") });
+      const created = await request<{ secret: string }>("POST", "/developer/keys", { name: data.get("name"), access: data.get("access"), expiresOn: data.get("expiresOn") || null });
       setSecret({ title: "Uusi API-avain", value: created.secret });
       form.reset();
     });
@@ -113,6 +114,7 @@ export function DeveloperView() {
               <option value="WRITE">Luku ja kirjoitus</option>
             </select>
           </Field>
+          <Field label="Voimassa asti (valinnainen)"><input name="expiresOn" type="date" /></Field>
           <button type="submit" className="primary-button" disabled={busy}>Luo avain</button>
         </form>
         <StateMessage loading={keys.loading && !keys.data} error={keys.error} onRetry={() => void keys.reload()} />
@@ -120,12 +122,12 @@ export function DeveloperView() {
         {liveKeys.length > 0 && (
           <div className="table-scroll">
             <table className="platform-table">
-              <thead><tr><th>Nimi</th><th>Avain</th><th>Oikeus</th><th>Luonut</th><th>Käytetty viimeksi</th><th><span className="sr-only">Toiminnot</span></th></tr></thead>
+              <thead><tr><th>Nimi</th><th>Avain</th><th>Oikeus</th><th>Luonut</th><th>Käytetty viimeksi</th><th>Voimassa asti</th><th><span className="sr-only">Toiminnot</span></th></tr></thead>
               <tbody>
                 {liveKeys.map((k) => (
                   <tr key={k.id}>
                     <td>{k.name}</td><td><code>{k.prefix}…</code></td><td>{k.access === "WRITE" ? "Luku ja kirjoitus" : "Vain luku"}</td>
-                    <td>{k.createdByName} {when(k.createdAt)}</td><td>{when(k.lastUsedAt)}</td>
+                    <td>{k.createdByName} {when(k.createdAt)}</td><td>{when(k.lastUsedAt)}</td><td>{k.expiresAt ? new Date(k.expiresAt).toLocaleDateString("fi-FI") : "–"}</td>
                     <td><button type="button" className="ghost-button" disabled={busy}
                       onClick={() => { if (window.confirm(`Poistetaanko avain ${k.name} käytöstä? Sitä käyttävät järjestelmät lakkaavat toimimasta.`)) void run(() => request("DELETE", `/developer/keys/${k.id}`)); }}>Poista käytöstä</button></td>
                   </tr>

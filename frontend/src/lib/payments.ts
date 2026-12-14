@@ -94,9 +94,9 @@ export function virtuaaliviivakoodi(input: { iban: string; amount: number; refer
 export type MoneyRow = { label: string; amount: number; comment?: boolean };
 
 /** An invoice line as one printed row: "Työ: Asennustyö · 4 h × 58,50 €". */
-export function lineRow(line: InvoiceLine): MoneyRow {
+export function lineRow(line: InvoiceLine, hideCodes = false): MoneyRow {
   if (line.kind === "COMMENT") return { label: line.description, amount: 0, comment: true };
-  const code = line.productCode ? `${line.productCode} · ` : "";
+  const code = line.productCode && !hideCodes ? `${line.productCode} · ` : "";
   const discount = line.discountPercent ? ` · ale ${Number(line.discountPercent).toLocaleString("fi-FI")} %` : "";
   const quantity = Number(line.quantity);
   const detail = quantity === 1 && (line.unit === "erä" || !line.unit)
@@ -138,6 +138,10 @@ export type InvoiceSheet = {
   vatLabel?: string;
   buyerReference?: string | null;
   extraText?: string | null;
+  /** From Asetukset > Laskutusasetukset. */
+  lateInterest?: number | null;
+  secondAccount?: string | null;
+  website?: string | null;
 };
 
 export function quoteSheet(input: {
@@ -195,7 +199,8 @@ export function invoiceSheet(input: {
   buyerReference?: string | null;
   extraText?: string | null;
   status?: string;
-}, seller: Seller = DEMO_SELLER): InvoiceSheet {
+  lateInterest?: number | null;
+}, seller: Seller = DEMO_SELLER, options: { hideProductCodes?: boolean; secondIban?: string | null; secondBic?: string | null; website?: string | null } = {}): InvoiceSheet {
   const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
   // A draft has no number or reference yet: its preview carries no payment details.
   const draft = input.status === "DRAFT";
@@ -211,7 +216,7 @@ export function invoiceSheet(input: {
     paymentTerms: input.paymentTerms,
     reference: normalizedReference,
     rows: input.lines && input.lines.length > 0
-      ? input.lines.map(lineRow)
+      ? input.lines.map((line) => lineRow(line, options.hideProductCodes))
       : [
         { label: "Työ, veroton", amount: money(input.labourNet) },
         { label: "Materiaalit, veroton", amount: money(input.materialNet) },
@@ -224,6 +229,9 @@ export function invoiceSheet(input: {
     vatLabel: input.vatMode === "REVERSE_CHARGE" ? "ALV 0 % – rakentamispalvelujen käännetty verovelvollisuus (AVL 8 c §)" : undefined,
     buyerReference: input.buyerReference ?? null,
     extraText: input.extraText ?? null,
+    lateInterest: input.lateInterest ?? null,
+    secondAccount: options.secondIban ? `IBAN ${options.secondIban.replace(/\s/g, "").replace(/(.{4})/g, "$1 ").trim()}${options.secondBic ? ` · BIC ${options.secondBic}` : ""}` : null,
+    website: options.website ?? null,
     barcode: !draft && seller.iban && ibanIsValid(seller.iban)
       ? virtuaaliviivakoodi({ iban: seller.iban, amount: input.total, reference: normalizedReference, dueDate: input.dueDate })
       : "",

@@ -21,7 +21,7 @@ import com.erp.backend.entities.User;
 @RequestMapping("/api/developer")
 public class PublicApiController {
 
-    public record KeyRequest(String name, String access) {
+    public record KeyRequest(String name, String access, java.time.LocalDate expiresOn) {
     }
 
     public record HookRequest(String url, List<String> events) {
@@ -42,7 +42,7 @@ public class PublicApiController {
 
     @PostMapping("/keys")
     public ApiKeys.Created createKey(@AuthenticationPrincipal User user, @RequestBody KeyRequest request) {
-        return keys.create(user, request.name(), request.access());
+        return keys.create(user, request.name(), request.access(), request.expiresOn());
     }
 
     @DeleteMapping("/keys/{id}")

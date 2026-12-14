@@ -25,6 +25,10 @@ import java.util.Locale;
 @Service
 public class PurchaseInvoiceService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
+
+
     private final PurchaseInvoiceRepository invoiceRepository;
     private final TenantRepository tenantRepository;
     private final ProjectRepository projectRepository;
@@ -121,11 +125,16 @@ public class PurchaseInvoiceService {
         return invoice;
     }
 
-    private static void applyBilling(PurchaseAllocation allocation, Boolean billable, BigDecimal markupPercent) {
+    private void applyBilling(PurchaseAllocation allocation, Boolean billable, BigDecimal markupPercent) {
         // Without a markup of its own, a billed-on cost takes the job's customer's default margin.
         BigDecimal customerMargin = allocation.getProject() == null || allocation.getProject().getCustomer() == null ? null
             : allocation.getProject().getCustomer().getPurchaseMarginPercent();
-        BigDecimal markup = markupPercent != null ? markupPercent : customerMargin != null && Boolean.TRUE.equals(billable) ? customerMargin : BigDecimal.ZERO;
+        // Then the company's default margin (Asetukset > Laskutus); the job's own value always wins.
+        BigDecimal companyMargin = companySettings == null || allocation.getTenant() == null ? null
+            : companySettings.get(allocation.getTenant().getId()).invoicing().purchaseMarginPercent();
+        BigDecimal markup = markupPercent != null ? markupPercent
+            : Boolean.TRUE.equals(billable) && customerMargin != null ? customerMargin
+            : Boolean.TRUE.equals(billable) && companyMargin != null ? companyMargin : BigDecimal.ZERO;
         if (markup.signum() < 0 || markup.compareTo(BigDecimal.valueOf(500)) > 0) {
             throw new IllegalArgumentException("Katteen on oltava 0–500 %");
         }

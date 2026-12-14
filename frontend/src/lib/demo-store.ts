@@ -7,7 +7,7 @@ import { boardRequest } from "./demo-boards";
 import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
-import { jobiRequest } from "./demo-jobi";
+import { demoSettings, jobiRequest } from "./demo-jobi";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -517,6 +517,13 @@ function invoiceDraftRequest(db: DemoDb, method: string, path: string, record: R
     recalculateDraft(invoice);
     return invoice;
   }
+  const reminderMatch = path.match(/^\/invoices\/(\d+)\/reminder$/);
+  if (reminderMatch && method === "POST") {
+    const invoice = must(db.invoices.find((i) => i.id === Number(reminderMatch[1])), "Laskua ei löydy");
+    if (invoice.status === "PAID" || invoice.status === "DRAFT" || invoice.dueDate >= todayIso()) throw new DemoError("Lasku ei ole erääntynyt.", 409);
+    invoice.remindedAt = new Date().toISOString();
+    return displayInvoice(invoice);
+  }
   const draftMatch = path.match(/^\/invoices\/(\d+)\/(draft|finish)$/);
   if (draftMatch) {
     const invoice = draftOf(Number(draftMatch[1]));
@@ -524,6 +531,12 @@ function invoiceDraftRequest(db: DemoDb, method: string, path: string, record: R
       if (record.vatMode !== undefined) invoice.vatMode = record.vatMode === "REVERSE_CHARGE" ? "REVERSE_CHARGE" : "NORMAL";
       if (record.buyerReference !== undefined) invoice.buyerReference = String(record.buyerReference).trim() || null;
       if (record.extraText !== undefined) invoice.extraText = String(record.extraText).trim() || null;
+      if (record.tradeName !== undefined) {
+        const legal = companyOf(db).name;
+        const trade = String(record.tradeName).trim();
+        if (trade && !demoSettings(db).invoicing.tradeNames.includes(trade)) throw new DemoError("Aputoiminimeä ei ole asetuksissa");
+        invoice.sellerName = trade ? `${trade} (${legal})` : legal;
+      }
       if (typeof record.dueDate === "string" && record.dueDate) {
         if (record.dueDate < todayIso()) throw new DemoError("Eräpäivä ei voi olla menneisyydessä");
         invoice.dueDate = record.dueDate;
@@ -538,6 +551,7 @@ function invoiceDraftRequest(db: DemoDb, method: string, path: string, record: R
     invoice.reference = viitenumero(String(used + 1));
     invoice.status = "SENT";
     invoice.issueDate = todayIso();
+    invoice.lateInterest = demoSettings(db).invoicing.lateInterest;
     (db.extraWorks ?? []).forEach((w) => { if (w.invoiceNumber === draftNumber) w.invoiceNumber = invoice.number; });
     recalculateDraft(invoice);
     return invoice;
