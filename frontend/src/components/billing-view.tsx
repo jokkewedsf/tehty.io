@@ -9,7 +9,7 @@ import { useData } from "@/lib/use-data";
 import { StateMessage } from "./ui";
 
 type PlanView = { key: string; label: string; monthlyPrice: number; yearlyMonthlyPrice: number; includedUsers: number; extraUserPrice: number;
-  aiCredits: number; storageGb: number; features: PlanFeature[] };
+  aiCredits: number; storageGb: number; features: PlanFeature[]; selfService: boolean; setupFee: number };
 type Balance = { included: number; used: number; packBalance: number; topupEnabled: boolean; topupCeilingEur: number | null; topupUsedEur: number; available: number };
 type Summary = { plan: string; planLabel: string; interval: "MONTHLY" | "YEARLY"; trialExpired: boolean; trialEndsAt: string | null; users: number;
   includedUsers: number; features: PlanFeature[]; ai: Balance; aiPackPrice: number; aiPackCredits: number; aiTopupPricePerCredit: number;
@@ -113,6 +113,7 @@ export function BillingView() {
                   <article key={plan.key} className={plan.key === s.plan ? "plan-card current" : "plan-card"}>
                     <h3>{plan.label}</h3>
                     <p className="plan-price"><b>{formatEuro(chosenInterval === "YEARLY" ? plan.yearlyMonthlyPrice : plan.monthlyPrice)}</b> / kk</p>
+                    {plan.setupFee > 0 && <p className="hint">Käyttöönotto {formatEuro(plan.setupFee)} kertamaksu. Oma palvelin ja tietokanta, me ylläpidämme ja päivitämme.</p>}
                     <ul>
                       <li><Check size={14} aria-hidden="true" /> {plan.includedUsers} käyttäjää, lisäkäyttäjä {formatEuro(plan.extraUserPrice)}</li>
                       <li><Check size={14} aria-hidden="true" /> {plan.aiCredits} tekoälykrediittiä / kk</li>
@@ -124,7 +125,8 @@ export function BillingView() {
                         </li>
                       ))}
                     </ul>
-                    {s.canChange && (
+                    {s.canChange && !plan.selfService && plan.key !== s.plan && <p className="hint"><b>Sovitaan myynnin kanssa.</b> Ota yhteyttä, niin teemme tarjouksen.</p>}
+                    {s.canChange && (plan.selfService || plan.key === s.plan) && (
                       <button type="button" className={current ? "ghost-button" : "primary-button"} disabled={busy || current}
                         onClick={() => { if (window.confirm(`Vaihdetaanko paketiksi ${plan.label} (${chosenInterval === "YEARLY" ? "vuosilaskutus" : "kuukausilaskutus"})?`)) void act(() => request("PUT", "/billing/plan", { plan: plan.key, interval: chosenInterval }), `Paketti vaihdettu: ${plan.label}.`); }}>
                         {current ? "Käytössä" : `Valitse ${plan.label}`}

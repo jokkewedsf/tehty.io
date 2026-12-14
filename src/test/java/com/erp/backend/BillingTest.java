@@ -91,6 +91,25 @@ class BillingTest {
     }
 
     @Test
+    void ownServerPlanIsSetByThePlatformNotChosenByTheOwner() throws Exception {
+        Company c = signUp();
+        String admin = TestAuth.login(mockMvc, "admin@demo.local", "admin123");
+        call(HttpMethod.PUT, "/api/v1/billing/plan", Map.of("plan", "OMA_PALVELIN"), c.token()).andExpect(status().isBadRequest());
+        JsonNode offered = json(call(HttpMethod.GET, "/api/v1/billing", null, c.token()));
+        JsonNode own = null;
+        for (JsonNode plan : offered.get("plans")) if ("OMA_PALVELIN".equals(plan.get("key").asText())) own = plan;
+        assertThat(own).isNotNull();
+        assertThat(own.get("selfService").asBoolean()).isFalse();
+        assertThat(own.get("setupFee").decimalValue()).isEqualByComparingTo("2500");
+        call(HttpMethod.PUT, "/api/v1/platform/tenants/" + c.tenantId() + "/plan", Map.of("plan", "OMA_PALVELIN"), admin).andExpect(status().isOk());
+        JsonNode summary = json(call(HttpMethod.GET, "/api/v1/billing", null, c.token()));
+        assertThat(summary.get("plan").asText()).isEqualTo("OMA_PALVELIN");
+        assertThat(summary.get("features").toString()).contains("CUSTOM_DOMAIN", "INTEGRATIONS");
+        // The owner can still move down to a self-service plan.
+        call(HttpMethod.PUT, "/api/v1/billing/plan", Map.of("plan", "PRO"), c.token()).andExpect(status().isOk());
+    }
+
+    @Test
     void platformSeesEachCompanysBillingAndMargin() throws Exception {
         Company c = signUp();
         call(HttpMethod.PUT, "/api/v1/billing/plan", Map.of("plan", "PRO"), c.token()).andExpect(status().isOk());

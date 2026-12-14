@@ -648,7 +648,7 @@ function PlatformAi() {
   );
 }
 
-const PLAN_LABEL: Record<string, string> = { TRIAL: "Kokeilu", PERUS: "Perus", PRO: "Pro", YRITYS: "Yritys" };
+const PLAN_LABEL: Record<string, string> = { TRIAL: "Kokeilu", PERUS: "Perus", PRO: "Pro", YRITYS: "Yritys", OMA_PALVELIN: "Oma palvelin" };
 
 /** Sets a company's plan, for example a negotiated deal or a longer trial. */
 function PlanPicker({ tenantId, plan, onChanged }: { tenantId: number; plan: string; onChanged: () => void }) {

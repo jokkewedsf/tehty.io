@@ -36,6 +36,11 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    /** False on a company's own server (Oma palvelin): one company, no public sign-up. */
+    @org.springframework.beans.factory.annotation.Value("${app.signup.enabled:true}")
+    private boolean signupEnabled;
+
+
     private final AuthenticationManager authenticationManager;
     private final TokenService tokenService;
     private final LoginAttemptService loginAttempts;
@@ -142,6 +147,10 @@ public class AuthController {
                                                       HttpServletRequest http) {
         if (host(http).isTenant()) {
             throw new IllegalArgumentException("Uuden yrityksen voi luoda vain palvelun pääosoitteessa");
+        }
+        if (!signupEnabled) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                "Tällä palvelimella ei voi luoda uusia yrityksiä. Pyydä tunnukset yrityksesi pääkäyttäjältä.");
         }
         ProvisioningService.Result result = provisioning.provision(new ProvisioningService.Request(
             key == null || key.isBlank() ? "signup:" + UUID.randomUUID() : "signup:" + key,

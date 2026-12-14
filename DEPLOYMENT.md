@@ -136,6 +136,21 @@ Render; when companies store many photos, the next step is object storage (for e
 
 Paid Render PostgreSQL plans take daily backups. Check the retention for your plan in the database's **Recovery** tab, and test a restore before customers depend on it.
 
+## Oma palvelin: a company's own server
+
+The Oma palvelin plan gives one company a server and database of its own. It is the same code and the same Docker image; only the settings differ.
+
+1. In Render, create a new web service from this repository (or copy the Blueprint) and a new PostgreSQL database, both in the EU (Frankfurt) region. Name them after the customer, e.g. `kentta-asiakas` and `kentta-asiakas-db`.
+2. Set the same environment variables as the main service, with **new** secrets (`JWT_SECRET`, `APP_SECRET_KEY`; never reuse the main service's), and:
+   - `APP_SIGNUP_ENABLED=false`: nobody can create other companies on this server.
+   - `APP_BASE_DOMAIN`: the customer's address, e.g. `asiakas.tehty.io` (a DNS record pointing to the new service) or their own domain.
+   - `PLATFORM_ADMIN_EMAILS`: your own email, so you can create the company and support it.
+3. Deploy. Log in at the new address as the platform admin, and in Ylläpito create the customer's company with its owner (the welcome email goes out as usual). Set its plan to **Oma palvelin**.
+4. Moving existing data from tehty.io: there is no one-click company export yet (it is on the roadmap with GDPR export). For now, import customers and price lists with the import wizard (Asetukset > Tuonti) from Excel or CSV; moving a company's full history needs a database copy of that company's rows (every table has `tenant_id`), done by hand. Then delete the company on the main service.
+5. Updates: the service deploys from `main` like the main one. To agree update times with the customer, turn off auto-deploy for that service and deploy by hand.
+
+Backups, logs and monitoring work as on the main service. Each own server is billed by Render separately, which is what the setup fee and the higher monthly price cover.
+
 ## Platform administration
 
 Platform admins (`PLATFORM_ADMIN_EMAILS`) get the **Ylläpito** section at the service's main address:

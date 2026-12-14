@@ -36,10 +36,10 @@ public class BillingService {
     private static final ZoneId FINLAND = ZoneId.of("Europe/Helsinki");
 
     public record PlanView(String key, String label, BigDecimal monthlyPrice, BigDecimal yearlyMonthlyPrice, int includedUsers, BigDecimal extraUserPrice,
-                           int aiCredits, int storageGb, List<String> features) {
+                           int aiCredits, int storageGb, List<String> features, boolean selfService, BigDecimal setupFee) {
         static PlanView of(Plan p) {
             return new PlanView(p.name(), p.label(), p.price("MONTHLY"), p.price("YEARLY"), p.includedUsers(), p.extraUserPrice(), p.aiCredits(),
-                p.storageGb(), p.features().stream().map(Plan.Feature::name).toList());
+                p.storageGb(), p.features().stream().map(Plan.Feature::name).toList(), p.selfService(), p.setupFee());
         }
     }
 
@@ -93,6 +93,9 @@ public class BillingService {
         requireOwner(user);
         Plan plan = Plan.of(planKey);
         if (!plan.paid() || !plan.name().equals(planKey)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valitse Perus, Pro tai Yritys.");
+        if (!plan.selfService()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, plan.label() + " -paketti sovitaan myynnin kanssa, koska se sisältää oman palvelimen käyttöönoton. Ota yhteyttä, niin teemme tarjouksen.");
+        }
         if (interval != null && !interval.equals("MONTHLY") && !interval.equals("YEARLY")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Laskutus kuukausittain tai vuosittain.");
         Tenant tenant = tenants.findById(user.getTenant().getId()).orElseThrow();
         String before = tenant.getPlan();
