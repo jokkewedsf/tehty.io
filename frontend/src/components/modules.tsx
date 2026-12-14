@@ -242,8 +242,8 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
           <div className="module-list panel">
             {rows.map((project) => (
               <button className="module-row row-button" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
-                <div><b>{project.code} · {project.name}</b><span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}</span></div>
-                {billable.has(project.id) && <span className="state-pill bad">Laskutettava</span>}
+                <div><b>{project.code} · {project.name}</b><span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}</span>
+                  {billable.has(project.id) && <span className="state-pill bad to-invoice-pill">Laskutettava</span>}</div>
                 <StatusBadge status={project.status} /><ArrowUpRight size={16} />
               </button>
             ))}

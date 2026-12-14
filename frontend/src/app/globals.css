@@ -988,3 +988,5 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .job-tabs button.active { background: var(--accent, #15803d); border-color: var(--accent, #15803d); color: #fff; }
 .job-tabs .count { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.08); font-size: 13px; text-align: center; }
 .job-tabs button.active .count { background: rgba(255, 255, 255, 0.25); }
+.module-row .to-invoice-pill { display: inline-block; width: auto; margin-top: 4px; }
+@media (max-width: 520px) { .job-tabs button { padding: 6px 10px; } }
