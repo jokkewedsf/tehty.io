@@ -195,6 +195,11 @@ public class JobHubController {
         hub.deleteFile(user(), projectId, fileId);
     }
 
+    @GetMapping("/api/projects/to-invoice")
+    public java.util.Set<Long> toInvoice() {
+        return hub.toInvoice(user());
+    }
+
     @GetMapping(JOB + "/billing-status")
     public JobHub.BillingStatus billingStatus(@PathVariable Long projectId) {
         return hub.billingStatus(user(), projectId);

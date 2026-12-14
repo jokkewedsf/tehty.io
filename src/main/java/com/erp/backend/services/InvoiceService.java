@@ -250,8 +250,10 @@ public class InvoiceService {
         invoice.setReferenceNumber(FinnishMoney.referenceNumber(String.valueOf(sequence)));
         invoice.setStatus(status);
         invoice.setIssueDate(LocalDate.now());
-        invoice.setDueDate(LocalDate.now().plusDays(tenant.getPaymentTermDays()));
-        invoice.setPaymentTerms(CompanyService.paymentTerms(tenant.getPaymentTermDays()));
+        // The customer's own payment term wins over the company's.
+        int termDays = customer != null && customer.getPaymentTermDays() != null ? customer.getPaymentTermDays() : tenant.getPaymentTermDays();
+        invoice.setDueDate(LocalDate.now().plusDays(termDays));
+        invoice.setPaymentTerms(CompanyService.paymentTerms(termDays));
         invoice.setLabourNet(labour);
         invoice.setMaterialNet(material);
         invoice.setSubtotal(subtotal);

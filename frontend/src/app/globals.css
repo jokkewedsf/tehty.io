@@ -974,3 +974,19 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .workforce-panel .positive { color: var(--good, inherit); }
 .workforce-panel .row-actions { white-space: nowrap; text-align: right; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+
+/* Customer card */
+.form-section { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin: 10px 0 0; display: grid; gap: 6px; }
+.form-section legend { font-weight: 600; padding: 0 4px; }
+.lookup-row { align-items: end; }
+.lookup-row > button { min-height: 44px; }
+label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+
+/* Job list tabs */
+.job-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.job-tabs button { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.job-tabs button.active { background: var(--accent, #15803d); border-color: var(--accent, #15803d); color: #fff; }
+.job-tabs .count { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.08); font-size: 13px; text-align: center; }
+.job-tabs button.active .count { background: rgba(255, 255, 255, 0.25); }
+.module-row .to-invoice-pill { display: inline-block; width: auto; margin-top: 4px; }
+@media (max-width: 520px) { .job-tabs button { padding: 6px 10px; } }

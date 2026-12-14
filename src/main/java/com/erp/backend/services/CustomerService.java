@@ -94,6 +94,59 @@ public class CustomerService {
         return customerRepository.save(customer);
     }
 
+    /** The customer card's other fields; null leaves a field as it is, an empty text clears it. */
+    public record Details(String postalCode, String deliveryAddress, String deliveryPostalCode, String deliveryCity, String country,
+                          String invoiceDelivery, Integer paymentTermDays, String invoiceLanguage, java.math.BigDecimal purchaseMarginPercent, String notes) {
+    }
+
+    @Transactional
+    public Customer setDetails(Long tenantId, Long customerId, Details d) {
+        Customer customer = findById(tenantId, customerId).orElseThrow(() -> new IllegalArgumentException("Asiakasta ei löydy"));
+        if (d.postalCode() != null) customer.setPostalCode(postalCode(d.postalCode()));
+        if (d.deliveryAddress() != null) customer.setDeliveryAddress(limit(blankToNull(d.deliveryAddress()), 500));
+        if (d.deliveryPostalCode() != null) customer.setDeliveryPostalCode(postalCode(d.deliveryPostalCode()));
+        if (d.deliveryCity() != null) customer.setDeliveryCity(limit(blankToNull(d.deliveryCity()), 100));
+        if (d.country() != null) {
+            String c = blankToNull(d.country());
+            if (c != null && !c.matches("[A-Za-z]{2}")) throw new IllegalArgumentException("Maa annetaan kahdella kirjaimella, esim. FI");
+            customer.setCountry(c == null ? null : c.toUpperCase());
+        }
+        if (d.invoiceDelivery() != null) {
+            String v = blankToNull(d.invoiceDelivery());
+            if (v != null && !java.util.Set.of("EMAIL", "EINVOICE", "PAPER").contains(v.toUpperCase())) throw new IllegalArgumentException("Lähetystapa ei kelpaa");
+            customer.setInvoiceDelivery(v == null ? null : v.toUpperCase());
+        }
+        if (d.paymentTermDays() != null) {
+            if (d.paymentTermDays() < 0) customer.setPaymentTermDays(null);
+            else if (d.paymentTermDays() > 120) throw new IllegalArgumentException("Maksuehto voi olla enintään 120 päivää");
+            else customer.setPaymentTermDays(d.paymentTermDays());
+        }
+        if (d.invoiceLanguage() != null) {
+            String v = blankToNull(d.invoiceLanguage());
+            if (v != null && !java.util.Set.of("fi", "sv", "en").contains(v.toLowerCase())) throw new IllegalArgumentException("Kieli on fi, sv tai en");
+            customer.setInvoiceLanguage(v == null ? null : v.toLowerCase());
+        }
+        if (d.purchaseMarginPercent() != null) {
+            java.math.BigDecimal m = d.purchaseMarginPercent();
+            if (m.signum() < 0) customer.setPurchaseMarginPercent(null);
+            else if (m.compareTo(java.math.BigDecimal.valueOf(500)) > 0) throw new IllegalArgumentException("Katteen on oltava 0–500 %");
+            else customer.setPurchaseMarginPercent(m.setScale(2, java.math.RoundingMode.HALF_UP));
+        }
+        if (d.notes() != null) customer.setNotes(limit(blankToNull(d.notes()), 2000));
+        customer.setUpdatedAt(LocalDateTime.now());
+        return customerRepository.save(customer);
+    }
+
+    private String postalCode(String value) {
+        String v = blankToNull(value);
+        if (v != null && !v.matches("[A-Za-z0-9 -]{3,10}")) throw new IllegalArgumentException("Postinumero ei kelpaa");
+        return v;
+    }
+
+    private static String limit(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
+    }
+
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }

@@ -31,6 +31,15 @@ export type Customer = {
   businessId: string | null;
   einvoiceAddress?: string | null;
   einvoiceOperator?: string | null;
+  postalCode?: string | null;
+  deliveryAddress?: string | null;
+  deliveryPostalCode?: string | null;
+  deliveryCity?: string | null;
+  invoiceDelivery?: string | null;
+  paymentTermDays?: number | null;
+  invoiceLanguage?: string | null;
+  purchaseMarginPercent?: number | null;
+  notes?: string | null;
 };
 
 export type Quote = {

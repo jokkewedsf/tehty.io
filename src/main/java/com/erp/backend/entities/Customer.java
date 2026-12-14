@@ -53,6 +53,43 @@ public class Customer {
     @Column(length = 500)
     private String address;
 
+    /** Billing address postal code; the street is {@code address} and the town {@code city} (V30). */
+    @Column(name = "postal_code", length = 10)
+    private String postalCode;
+
+    /** Delivery (work site) address when it differs from the billing address. */
+    @Column(name = "delivery_address", length = 500)
+    private String deliveryAddress;
+
+    @Column(name = "delivery_postal_code", length = 10)
+    private String deliveryPostalCode;
+
+    @Column(name = "delivery_city", length = 100)
+    private String deliveryCity;
+
+    /** ISO country code; empty means Finland. */
+    @Column(length = 2)
+    private String country;
+
+    /** EMAIL, EINVOICE or PAPER; empty means the company default. */
+    @Column(name = "invoice_delivery", length = 10)
+    private String invoiceDelivery;
+
+    /** Overrides the company's payment term on this customer's invoices. */
+    @Column(name = "payment_term_days")
+    private Integer paymentTermDays;
+
+    /** fi, sv or en. */
+    @Column(name = "invoice_language", length = 2)
+    private String invoiceLanguage;
+
+    /** Default markup when supplier costs are billed on to this customer; a job's own value wins. */
+    @Column(name = "purchase_margin_percent", precision = 6, scale = 2)
+    private java.math.BigDecimal purchaseMarginPercent;
+
+    @Column(length = 2000)
+    private String notes;
+
     /** Verkkolaskuosoite (OVT or IBAN form) and the operator's code, for sending e-invoices (V26). */
     @Column(name = "einvoice_address", length = 40)
     private String einvoiceAddress;
