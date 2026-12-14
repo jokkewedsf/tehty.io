@@ -41,4 +41,7 @@ public class ApiKeyRows {
     private Instant lastUsedAt;
     @Column(name = "revoked_at")
     private Instant revokedAt;
+    /** The key stops working after this (V33); empty means no expiry. */
+    @Column(name = "expires_at")
+    private Instant expiresAt;
 }

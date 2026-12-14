@@ -86,6 +86,15 @@ public class InvoiceController {
         return ResponseEntity.ok(InvoiceSummary.from(drafts.deleteLine(tenantId, invoiceId, lineId)));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.services.InvoiceReminders reminders;
+
+    @PostMapping("/{invoiceId}/reminder")
+    public ResponseEntity<InvoiceSummary> reminder(@org.springframework.security.core.annotation.AuthenticationPrincipal com.erp.backend.entities.User user,
+                                                   @PathVariable Long invoiceId) {
+        return ResponseEntity.ok(InvoiceSummary.from(reminders.send(user, invoiceId)));
+    }
+
     @PostMapping("/{invoiceId}/finish")
     public ResponseEntity<InvoiceSummary> finish(@CompanyId Long tenantId, @PathVariable Long invoiceId) {
         return ResponseEntity.ok(InvoiceSummary.from(drafts.finish(tenantId, invoiceId)));
@@ -115,7 +124,7 @@ public class InvoiceController {
                                  BigDecimal householdCredit, String sellerName, String sellerBusinessId,
                                  String sellerAddress, String sellerEmail, String sellerPhone, String sellerIban,
                                  String sellerBic, List<LineRow> lines, String vatMode, String buyerReference, BigDecimal lateInterest,
-                                 String extraText) {
+                                 String extraText, java.time.Instant remindedAt) {
         static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
@@ -130,7 +139,8 @@ public class InvoiceController {
                 invoice.getSellerAddress(), invoice.getSellerEmail(), invoice.getSellerPhone(),
                 com.erp.backend.services.FinnishIban.format(invoice.getSellerIban()), invoice.getSellerBic(),
                 invoice.getLines().stream().sorted(java.util.Comparator.comparingInt(com.erp.backend.entities.InvoiceLine::getPosition)).map(LineRow::from).toList(),
-                invoice.getVatMode() == null ? "NORMAL" : invoice.getVatMode(), invoice.getBuyerReference(), invoice.getLateInterest(), invoice.getExtraText());
+                invoice.getVatMode() == null ? "NORMAL" : invoice.getVatMode(), invoice.getBuyerReference(), invoice.getLateInterest(), invoice.getExtraText(),
+                invoice.getRemindedAt());
         }
 
         private static String displayedStatus(Invoice invoice) {

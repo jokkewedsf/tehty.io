@@ -36,6 +36,10 @@ import java.util.List;
 @Service
 public class InvoiceService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
+
+
     /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.publicapi.WebhookEvents webhookEvents;
@@ -256,6 +260,7 @@ public class InvoiceService {
         int termDays = customer != null && customer.getPaymentTermDays() != null ? customer.getPaymentTermDays() : tenant.getPaymentTermDays();
         invoice.setDueDate(LocalDate.now().plusDays(termDays));
         invoice.setPaymentTerms(CompanyService.paymentTerms(termDays));
+        if (companySettings != null) invoice.setLateInterest(companySettings.get(tenant.getId()).invoicing().lateInterest());
         invoice.setLabourNet(labour);
         invoice.setMaterialNet(material);
         invoice.setSubtotal(subtotal);

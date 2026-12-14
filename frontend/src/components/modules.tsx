@@ -20,6 +20,7 @@ import { OrdersPanel } from "./orders-panel";
 import { SurveyCard } from "./survey-card";
 import { CustomerFields, customerBody } from "./customer-form";
 import { InvoiceDraftEditor, NewInvoiceDialog } from "./invoice-editor";
+import type { CompanySettings } from "@/lib/company-settings";
 import { JobReportPanel } from "./job-report";
 import { MessagesCard } from "./messages-card";
 import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
@@ -601,6 +602,9 @@ export function Materials({ search, isOffice = true }: { search: string; isOffic
 export function Invoices({ search }: { search: string }) {
   const query = useData<Invoice[]>("/invoices");
   const company = useData<Company>("/company");
+  const settings = useData<CompanySettings>("/company/settings");
+  const pdfOptions = settings.data ? { hideProductCodes: settings.data.invoicing.hideProductCodes, secondIban: settings.data.invoicing.secondIban,
+    secondBic: settings.data.invoicing.secondBic, website: settings.data.invoicing.website } : {};
   const [filter, setFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
@@ -637,7 +641,8 @@ export function Invoices({ search }: { search: string }) {
               <p className="section-kicker">Laskuluonnos</p>
               <h2>{selected.customerName}</h2>
               <InvoiceDraftEditor key={selected.id} invoice={selected} onChanged={() => void query.reload()} onDeleted={() => { setSelectedId(null); void query.reload(); }}
-                onPreview={(draft) => downloadInvoicePdf(invoiceSheet(draft, sellerFromInvoice(draft, company.data)))} />
+                onPreview={(draft) => downloadInvoicePdf(invoiceSheet(draft, sellerFromInvoice(draft, company.data), pdfOptions))}
+                tradeNames={settings.data?.invoicing.tradeNames ?? []} />
             </>
           ) : selected ? (
             <>
@@ -647,6 +652,7 @@ export function Invoices({ search }: { search: string }) {
               <div className="kv"><span>Eräpäivä</span><b>{selected.dueDate}</b></div>
               <div className="kv"><span>Maksuehto</span><b>{selected.paymentTerms}</b></div>
               <div className="kv"><span>Viitenumero</span><b>{formatViite(selected.reference)}</b></div>
+              {selected.remindedAt && <div className="kv"><span>Muistutettu</span><b>{new Date(selected.remindedAt).toLocaleDateString("fi-FI")}</b></div>}
               <div className="kv"><span>Tilinumero</span><b>{seller?.iban ?? "Puuttuu"}</b></div>
               {isDemoIban(seller?.iban) && <p className="subheading">{DEMO_IBAN_NOTE}</p>}
               <div className="kv"><span>Myyjä</span><b>{selected.sellerName}</b></div>
@@ -664,7 +670,7 @@ export function Invoices({ search }: { search: string }) {
               ) : (
                 <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
               )}
-              <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => seller && void downloadInvoicePdf(invoiceSheet(selected, seller))}>Lataa PDF</button>{selected.status !== "PAID" && selected.status !== "DRAFT" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
+              <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => seller && void downloadInvoicePdf(invoiceSheet(selected, seller, pdfOptions))}>Lataa PDF</button>{selected.status === "OVERDUE" && <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/reminder`); })}>Lähetä maksumuistutus</button>}{selected.status !== "PAID" && selected.status !== "DRAFT" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
               {save.error && <p className="form-error">{save.error}</p>}
             </>
           ) : <div className="empty-state">Valitse lasku.</div>}

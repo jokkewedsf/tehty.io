@@ -153,6 +153,9 @@ export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   const account = [sheet.seller.iban ? `IBAN ${sheet.seller.iban}` : "Tilinumero puuttuu", sheet.seller.bic ? `BIC ${sheet.seller.bic}` : ""]
     .filter(Boolean).join(" · ");
   pdf.text(account, 16, y + 8);
+  const more = [sheet.secondAccount, sheet.lateInterest != null ? `Viivästyskorko ${String(sheet.lateInterest).replace(".", ",")} %` : null, sheet.website]
+    .filter(Boolean).join(" · ");
+  if (more) pdf.text(more, 120, y + 2);
   pdf.setFontSize(8);
   if (isDemoIban(sheet.seller.iban)) pdf.text(DEMO_IBAN_NOTE, 16, y + 13);
   if (sheet.barcode) barcode(pdf, y + 18, sheet.barcode);
