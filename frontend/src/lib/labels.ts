@@ -32,8 +32,17 @@ export const statusLabel: Record<string, string> = {
   DONE: "Valmis",
 };
 
+/** The company's own names for job statuses (Asetukset > Työt); set when the settings load. */
+let jobStatusNames: Record<string, string> = {};
+const JOB_STATUSES = new Set(["LEAD", "PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"]);
+
+export function setJobStatusNames(names: Record<string, string>) {
+  jobStatusNames = names ?? {};
+}
+
 export function labelStatus(value: string | null | undefined): string {
   if (!value) return "—";
+  if (JOB_STATUSES.has(value) && jobStatusNames[value]) return jobStatusNames[value];
   return statusLabel[value] ?? value;
 }
 

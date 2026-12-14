@@ -45,6 +45,7 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
   const balance = useData<Balance>(`/workforce/balance?from=${monthFrom}&to=${monthTo}${who}`);
   const people = useData<Pay[]>(isOffice ? "/workforce/pay" : null);
   const jobs = useData<Job[]>("/projects");
+  const companySettings = useData<{ time: { kmExtras: string[] } }>("/company/settings");
   const [form, setForm] = useState<"absence" | "expense" | null>(null);
   const [kind, setKind] = useState("KM");
   const [busy, setBusy] = useState(false);
@@ -75,7 +76,8 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
       ? request("POST", "/workforce/absences", { userId, kind: text("kind"), startDate: text("startDate"), endDate: text("endDate") ?? text("startDate"),
         hoursPerDay: num("hoursPerDay"), note: text("note") })
       : request("POST", "/workforce/expenses", { userId, kind, date: text("date"), quantity: num("quantity"), amount: num("amount"),
-        description: text("description"), route: text("route"), projectId: num("projectId") })).then((ok) => { if (ok) setForm(null); });
+        description: text("description"),
+        route: [text("route"), ...data.getAll("kmExtra").map(String)].filter(Boolean).join(" · ") || null, projectId: num("projectId") })).then((ok) => { if (ok) setForm(null); });
   }
 
   const rates = kinds.data?.rates;
@@ -194,7 +196,12 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
               <Field label="Päivä"><input name="date" type="date" required defaultValue={from} /></Field>
               {kind === "KM" && <>
                 <Field label="Kilometrit"><input name="quantity" inputMode="decimal" required /></Field>
-                <Field label="Reitti"><input name="route" required maxLength={300} placeholder="Tampere – Nokia – Tampere" /></Field>
+                <Field label="Reitti"><input name="route" required maxLength={240} placeholder="Tampere – Nokia – Tampere" /></Field>
+                {(companySettings.data?.time.kmExtras ?? []).length > 0 && (
+                  <fieldset className="event-checks"><legend>Lisätiedot</legend>
+                    {companySettings.data!.time.kmExtras.map((x) => <label key={x}><input type="checkbox" name="kmExtra" value={x} /> {x}</label>)}
+                  </fieldset>
+                )}
               </>}
               {(kind === "DAILY_FULL" || kind === "DAILY_PARTIAL" || kind === "MEAL") && <Field label="Määrä"><input name="quantity" inputMode="decimal" defaultValue="1" /></Field>}
               {kind === "RECEIPT" && <>

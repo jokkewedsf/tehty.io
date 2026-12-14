@@ -83,6 +83,52 @@ class CompanySettingsTest {
         mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/projects").header("X-Api-Key", key.get("secret").asText())).andExpect(status().isOk());
     }
 
+    @Test
+    void timeRulesDivisionsAndCategoriesApply() throws Exception {
+        String owner = signUp();
+        ObjectNode s = (ObjectNode) json(call(HttpMethod.GET, "/api/v1/company/settings", null, owner));
+        ((ObjectNode) s.get("time")).put("roundingMinutes", 15).put("autoLunch", true).put("lunchMinutes", 30).put("preventOverlap", true).put("requireDescription", true);
+        ((ObjectNode) s.get("jobs")).set("divisions", JSON.valueToTree(List.of("Taloyhtiöt", "Yksityisasiakkaat")));
+        call(HttpMethod.PUT, "/api/v1/admin/company/settings", s, owner).andExpect(status().isOk());
+
+        call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Väärä", "clientName", "X", "division", "Ei ole"), owner).andExpect(status().isBadRequest());
+        JsonNode job = json(call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Toimialatyö", "clientName", "X", "division", "Taloyhtiöt", "category", "Asennustyö"), owner)
+            .andExpect(status().isOk()));
+        assertThat(job.get("division").asText()).isEqualTo("Taloyhtiöt");
+        assertThat(job.get("category").asText()).isEqualTo("Asennustyö");
+        long workType = json(call(HttpMethod.GET, "/api/v1/worktypes", null, owner)).get(0).get("id").asLong();
+        Map<String, Object> day = new java.util.HashMap<>(Map.of("projectId", job.get("id").asLong(), "workTypeId", workType, "workDate", "2028-10-02",
+            "startTime", "07:00", "endTime", "15:10", "breakMinutes", 0));
+        call(HttpMethod.POST, "/api/v1/timesheets", day, owner).andExpect(status().isBadRequest());
+        day.put("description", "Asennus");
+        // 8 h 10 min, lunch 30 min added automatically -> 7 h 40 min, rounded to 15 min -> 7,75 h.
+        JsonNode entry = json(call(HttpMethod.POST, "/api/v1/timesheets", day, owner).andExpect(status().isOk()));
+        assertThat(entry.get("totalHours").decimalValue()).isEqualByComparingTo("7.75");
+        day.put("startTime", "14:00");
+        day.put("endTime", "16:00");
+        call(HttpMethod.POST, "/api/v1/timesheets", day, owner).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void hiddenStatusesAreNotListedForFieldWorkers() throws Exception {
+        String owner = TestAuth.login(mockMvc, "admin@demo.local", "admin123");
+        String tech = TestAuth.login(mockMvc, "field@demo.local", "field123");
+        JsonNode original = json(call(HttpMethod.GET, "/api/v1/company/settings", null, owner));
+        try {
+            long done = json(call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Piilotettu valmis työ", "clientName", "X", "status", "CANCELLED"), owner)).get("id").asLong();
+            ObjectNode s = original.deepCopy();
+            ((ObjectNode) s.get("jobs")).set("hiddenFromTechnicians", JSON.valueToTree(List.of("CANCELLED")));
+            ((ObjectNode) s.get("jobs")).set("statusLabels", JSON.valueToTree(Map.of("ACTIVE", "Työn alla")));
+            call(HttpMethod.PUT, "/api/v1/admin/company/settings", s, owner).andExpect(status().isOk());
+            assertThat(json(call(HttpMethod.GET, "/api/v1/projects", null, tech)).toString()).doesNotContain("\"id\":" + done + ",");
+            assertThat(json(call(HttpMethod.GET, "/api/v1/projects", null, owner)).toString()).contains("\"id\":" + done + ",");
+            ((ObjectNode) s.get("jobs")).set("hiddenFromTechnicians", JSON.valueToTree(List.of("NOPE")));
+            call(HttpMethod.PUT, "/api/v1/admin/company/settings", s, owner).andExpect(status().isBadRequest());
+        } finally {
+            call(HttpMethod.PUT, "/api/v1/admin/company/settings", original, owner).andExpect(status().isOk());
+        }
+    }
+
     private String signUp() throws Exception {
         String u = UUID.randomUUID().toString().substring(0, 8);
         return json(mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON)

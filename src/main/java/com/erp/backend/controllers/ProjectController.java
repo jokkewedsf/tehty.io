@@ -61,7 +61,12 @@ public class ProjectController {
 
     @GetMapping
     public ResponseEntity<List<ProjectSummary>> listProjects(@CompanyId Long tenantId) {
+        // Statuses the company hides from field workers (Asetukset > Työt), e.g. finished or cancelled jobs.
+        var user = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        java.util.Set<String> hidden = user instanceof com.erp.backend.entities.User u && u.getRole() == com.erp.backend.enums.Role.TECHNICIAN
+            ? new java.util.HashSet<>(companySettings.get(tenantId).jobs().hiddenFromTechnicians()) : java.util.Set.of();
         return ResponseEntity.ok(projectRepository.findByTenantId(tenantId).stream()
+            .filter((p) -> p.getStatus() == null || !hidden.contains(p.getStatus().name()))
             .map(this::toSummary)
             .collect(Collectors.toList()));
     }
@@ -76,6 +81,7 @@ public class ProjectController {
         project.setName(request.name());
         project.setClientName(request.clientName());
         linkCustomer(tenantId, project, request.customerId(), true);
+        applyGrouping(tenantId, project, request);
         project.setCode(com.erp.backend.services.ProjectNumbers.next(projectRepository.findByTenantId(tenantId)));
         project.setSiteAddress(request.siteAddress());
         project.setDescription(request.description());
@@ -105,6 +111,7 @@ public class ProjectController {
         if (request.name() != null && !request.name().isBlank()) project.setName(request.name().trim());
         if (request.clientName() != null && !request.clientName().isBlank()) project.setClientName(request.clientName().trim());
         if (request.customerId() != null) linkCustomer(tenantId, project, request.customerId(), false);
+        applyGrouping(tenantId, project, request);
         if (request.status() != null && !request.status().isBlank()) changeStatus(project, ProjectStatus.valueOf(request.status().toUpperCase()));
         if (request.siteAddress() != null) project.setSiteAddress(request.siteAddress());
         if (request.description() != null) project.setDescription(request.description());
@@ -190,7 +197,9 @@ public class ProjectController {
                                        String status,
                                        String siteAddress,
                                        String description,
-                                       Long customerId) {
+                                       Long customerId,
+                                       String division,
+                                       String category) {
     }
 
     public record AddMaterialRequest(Long materialId, BigDecimal quantity, Long budgetLineId) {
@@ -222,7 +231,7 @@ public class ProjectController {
                                  Long technicianId, LocalDateTime scheduledStart, LocalDateTime scheduledEnd,
                                  String visitStatus, String fieldNotes, List<ChecklistItem> checklist, List<JobPhoto> photos,
                                  String signatureName, String signatureData, LocalDateTime signedAt,
-                                 Long parentId, String parentCode, String parentName) {}
+                                 Long parentId, String parentCode, String parentName, String division, String category) {}
 
     private ProjectSummary toSummary(Project project) {
         return new ProjectSummary(project.getId(), project.getCode(), project.getName(), project.getClientName(),
@@ -236,7 +245,7 @@ public class ProjectController {
             project.getSignatureName(), project.getSignatureData(), project.getSignedAt(),
             project.getParent() == null ? null : project.getParent().getId(),
             project.getParent() == null ? null : project.getParent().getCode(),
-            project.getParent() == null ? null : project.getParent().getName());
+            project.getParent() == null ? null : project.getParent().getName(), project.getDivision(), project.getCategory());
     }
 
     private String writeJson(Object value) {
@@ -288,6 +297,25 @@ public class ProjectController {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.repositories.CustomerRepository customerRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
+
+    /** Division and calendar category must be ones in the company settings; an empty text clears them. */
+    private void applyGrouping(Long tenantId, Project project, CreateProjectRequest request) {
+        if (request.division() == null && request.category() == null) return;
+        var settings = companySettings.get(tenantId);
+        if (request.division() != null) {
+            String d = request.division().strip();
+            if (!d.isEmpty() && !settings.jobs().divisions().contains(d)) throw new IllegalArgumentException("Toimialaa ei ole asetuksissa");
+            project.setDivision(d.isEmpty() ? null : d);
+        }
+        if (request.category() != null) {
+            String c = request.category().strip();
+            if (!c.isEmpty() && settings.calendar().categories().stream().noneMatch((x) -> x.name().equals(c))) throw new IllegalArgumentException("Luokkaa ei ole asetuksissa");
+            project.setCategory(c.isEmpty() ? null : c);
+        }
+    }
 
     /**
      * Links the job to a customer of the same company (0 unlinks). Without an id, a new job is linked when its

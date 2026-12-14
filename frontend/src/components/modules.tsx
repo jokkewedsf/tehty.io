@@ -212,8 +212,14 @@ const JOB_TAB_LABEL: Record<JobTab, string> = { active: "Aktiiviset", hold: "Pid
 export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", userName = "" }: { search: string; focusId?: number | null; isAdmin?: boolean; role?: string; userName?: string }) {
   const query = useData<Project[]>("/projects");
   const toInvoice = useData<number[]>(isAdmin ? "/projects/to-invoice" : null);
+  const jobSettings = useData<CompanySettings>("/company/settings");
+  const divisions = jobSettings.data?.jobs.divisions ?? [];
+  const categories = jobSettings.data?.calendar.categories ?? [];
+  const colorOf = (name: string | null | undefined) => categories.find((c) => c.name === name)?.color;
+  const [division, setDivision] = useState("");
   const [tab, setTab] = useState<JobTab>("active");
-  const matching = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
+  const matching = (query.data ?? []).filter((item) => (!division || item.division === division)
+    && `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
   const billable = new Set(toInvoice.data ?? []);
   const inTab = (item: Project, which: JobTab) => which === "all" ? true : which === "invoice" ? billable.has(item.id) : JOB_TABS[which].includes(item.status);
   const rows = matching.filter((item) => inTab(item, tab));
@@ -233,6 +239,14 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
         </>
       ) : (
         <>
+          {divisions.length > 0 && (
+            <label className="hours-person">Toimiala
+              <select value={division} onChange={(e) => setDivision(e.target.value)}>
+                <option value="">Kaikki</option>
+                {divisions.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+          )}
           <div className="job-tabs" role="tablist" aria-label="Töiden tila">
             {(["active", "hold", "done", ...(isAdmin ? ["invoice" as const] : []), "all"] as JobTab[]).map((which) => (
               <button key={which} type="button" role="tab" aria-selected={tab === which} className={tab === which ? "active" : ""} onClick={() => setTab(which)}>
@@ -245,7 +259,8 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
           <div className="module-list panel">
             {rows.map((project) => (
               <button className="module-row row-button" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
-                <div><b>{project.code} · {project.name}</b><span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}</span>
+                <div><b>{colorOf(project.category) && <i className="category-dot" style={{ background: colorOf(project.category) }} aria-hidden="true" />}{project.code} · {project.name}</b>
+                  <span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}{project.division ? ` · ${project.division}` : ""}{project.category ? ` · ${project.category}` : ""}</span>
                   {billable.has(project.id) && <span className="state-pill bad to-invoice-pill">Laskutettava</span>}</div>
                 <StatusBadge status={project.status} /><ArrowUpRight size={16} />
               </button>
@@ -257,7 +272,8 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
         <Editor title="Uusi työ" kicker="Työ" onClose={() => setCreating(false)} saving={save.saving} error={save.error} submitLabel="Luo työ" onSubmit={(event) => {
           const form = readForm(event);
           void save.run(async () => {
-            await request("POST", "/projects", { name: form.get("name"), clientName: form.get("clientName"), budget: Number(form.get("budget") || 0), siteAddress: form.get("siteAddress"), description: form.get("description") });
+            await request("POST", "/projects", { name: form.get("name"), clientName: form.get("clientName"), budget: Number(form.get("budget") || 0), siteAddress: form.get("siteAddress"), description: form.get("description"),
+              division: form.get("division") || null, category: form.get("category") || null });
             setCreating(false);
           });
         }}>
@@ -266,6 +282,8 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
           <Field label="Osoite"><input name="siteAddress" /></Field>
           <Field label="Kuvaus"><input name="description" /></Field>
           <Field label="Budjetti €"><input name="budget" type="number" min="0" step="0.01" defaultValue="0" /></Field>
+          {divisions.length > 0 && <Field label="Toimiala"><select name="division" defaultValue=""><option value="">–</option>{divisions.map((d) => <option key={d} value={d}>{d}</option>)}</select></Field>}
+          {categories.length > 0 && <Field label="Luokka"><select name="category" defaultValue=""><option value="">–</option>{categories.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></Field>}
         </Editor>
       )}
     </ModuleFrame>

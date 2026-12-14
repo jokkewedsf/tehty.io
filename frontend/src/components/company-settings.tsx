@@ -77,3 +77,106 @@ export function InvoicingSettings({ canEdit }: { canEdit: boolean }) {
     </section>
   );
 }
+
+const STATUS_KEYS: [string, string][] = [["LEAD", "Liidi"], ["PLANNING", "Suunnittelu"], ["ACTIVE", "Aktiivinen"], ["ON_HOLD", "Pidossa"], ["COMPLETED", "Valmis"], ["CANCELLED", "Peruttu"]];
+
+/** Asetukset: time-entry rules, the work calendar and its colour categories, job statuses and divisions (owner edits). */
+export function WorkSettings({ canEdit }: { canEdit: boolean }) {
+  const settings = useData<CompanySettings>("/company/settings");
+  const [categories, setCategories] = useState<{ name: string; color: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const s = settings.data;
+  const cats = categories ?? s?.calendar.categories ?? [];
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!s) return;
+    const data = new FormData(event.currentTarget);
+    const text = (k: string) => String(data.get(k) ?? "").trim();
+    const labels: Record<string, string> = {};
+    STATUS_KEYS.forEach(([key]) => { const v = text(`label-${key}`); if (v) labels[key] = v; });
+    const next: CompanySettings = { ...s,
+      time: { roundingMinutes: Number(text("roundingMinutes") || 0), defaultStart: text("defaultStart"), defaultEnd: text("defaultEnd"),
+        lunchMinutes: Number(text("lunchMinutes") || 0), autoLunch: data.get("autoLunch") === "on", preventOverlap: data.get("preventOverlap") === "on",
+        requireDescription: data.get("requireDescription") === "on", kmExtras: lines(String(data.get("kmExtras") ?? "")) },
+      calendar: { dayStart: text("dayStart"), dayEnd: text("dayEnd"), categories: cats.filter((c) => c.name.trim()) },
+      jobs: { statusLabels: labels, hiddenFromTechnicians: STATUS_KEYS.map(([k]) => k).filter((k) => data.get(`hide-${k}`) === "on"),
+        divisions: lines(String(data.get("divisions") ?? "")) },
+    };
+    setBusy(true);
+    setError("");
+    setNotice("");
+    request<CompanySettings>("PUT", "/admin/company/settings", next)
+      .then(() => { setNotice("Asetukset tallennettu."); setCategories(null); return settings.reload(); })
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Tallennus epäonnistui"))
+      .finally(() => setBusy(false));
+  }
+
+  return (
+    <section className="panel" aria-labelledby="work-settings">
+      <h2 id="work-settings">Työaika, kalenteri ja työt</h2>
+      <StateMessage loading={settings.loading && !s} error={settings.error} onRetry={() => void settings.reload()} />
+      {s && (
+        <form className="settings-form" key={JSON.stringify([s.time, s.calendar, s.jobs])} onSubmit={save}>
+          <fieldset disabled={!canEdit} className="form-section">
+            <legend>Työajan kirjaus</legend>
+            <div className="form-row">
+              <Field label="Työajan pyöristys">
+                <select name="roundingMinutes" defaultValue={String(s.time.roundingMinutes)}>
+                  <option value="0">Ei pyöristystä</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option>
+                </select>
+              </Field>
+              <Field label="Ruokatauko (min)"><input name="lunchMinutes" type="number" min={0} max={120} defaultValue={s.time.lunchMinutes} /></Field>
+            </div>
+            <div className="form-row">
+              <Field label="Oletusaloitus"><input name="defaultStart" type="time" defaultValue={s.time.defaultStart} /></Field>
+              <Field label="Oletuslopetus"><input name="defaultEnd" type="time" defaultValue={s.time.defaultEnd} /></Field>
+            </div>
+            <label className="check"><input type="checkbox" name="autoLunch" defaultChecked={s.time.autoLunch} /> Lisää ruokatauko automaattisesti yli 6 tunnin kirjaukseen, jos taukoa ei ole merkitty</label>
+            <label className="check"><input type="checkbox" name="preventOverlap" defaultChecked={s.time.preventOverlap} /> Estä päällekkäiset kirjaukset samalla henkilöllä</label>
+            <label className="check"><input type="checkbox" name="requireDescription" defaultChecked={s.time.requireDescription} /> Kuvaus on pakollinen</label>
+            <Field label="Kilometrikorvauksen lisätiedot (yksi riville)"><textarea name="kmExtras" rows={3} defaultValue={s.time.kmExtras.join("\n")} /></Field>
+          </fieldset>
+          <fieldset disabled={!canEdit} className="form-section">
+            <legend>Työkalenteri</legend>
+            <div className="form-row">
+              <Field label="Työpäivän aloitus"><input name="dayStart" type="time" defaultValue={s.calendar.dayStart} /></Field>
+              <Field label="Työpäivän lopetus"><input name="dayEnd" type="time" defaultValue={s.calendar.dayEnd} /></Field>
+            </div>
+            <p className="hint">Luokat ja niiden värit näkyvät töissä ja aikataulussa.</p>
+            <ul className="category-list">
+              {cats.map((c, i) => (
+                <li key={i}>
+                  <input type="color" aria-label={`Luokan ${i + 1} väri`} value={c.color} onChange={(e) => setCategories(cats.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))} />
+                  <input aria-label={`Luokan ${i + 1} nimi`} value={c.name} maxLength={40} onChange={(e) => setCategories(cats.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                  <button type="button" className="ghost-button small-button" onClick={() => setCategories(cats.filter((_, j) => j !== i))}>Poista</button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="ghost-button" onClick={() => setCategories([...cats, { name: "Uusi luokka", color: "#64748b" }])}>Lisää luokka</button>
+          </fieldset>
+          <fieldset disabled={!canEdit} className="form-section">
+            <legend>Töiden tilat</legend>
+            <p className="hint">Oma nimi näkyy tilan tilalla. Piilotetut tilat eivät näy kenttätyöntekijöiden työlistalla.</p>
+            {STATUS_KEYS.map(([key, label]) => (
+              <div className="form-row status-setting" key={key}>
+                <Field label={`${label}: oma nimi`}><input name={`label-${key}`} defaultValue={s.jobs.statusLabels[key] ?? ""} placeholder={label} maxLength={30} /></Field>
+                <label className="check"><input type="checkbox" name={`hide-${key}`} defaultChecked={s.jobs.hiddenFromTechnicians.includes(key)} /> Piilota kenttätyöntekijöiltä</label>
+              </div>
+            ))}
+          </fieldset>
+          <fieldset disabled={!canEdit} className="form-section">
+            <legend>Toimialat</legend>
+            <Field label="Yksi toimiala riville (esim. Taloyhtiöt)"><textarea name="divisions" rows={3} defaultValue={s.jobs.divisions.join("\n")} /></Field>
+            <p className="hint">Työlle voi valita toimialan, ja työlistaa voi suodattaa sillä.</p>
+          </fieldset>
+          {canEdit ? <button type="submit" className="primary-button" disabled={busy}>Tallenna</button> : <p className="hint">Asetuksia muuttaa yrityksen omistaja.</p>}
+          {notice && <p className="hint" role="status">{notice}</p>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+        </form>
+      )}
+    </section>
+  );
+}

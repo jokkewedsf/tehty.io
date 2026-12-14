@@ -54,6 +54,14 @@ public class Project {
     @Column(length = 500)
     private String siteAddress;
 
+    /** Business division (toimiala) from Asetukset, for grouping jobs (V34). */
+    @Column(length = 60)
+    private String division;
+
+    /** Calendar category from Asetukset (Suunnittelu, Asennustyö …); its colour shows in the schedule. */
+    @Column(length = 40)
+    private String category;
+
     /** Map (V25): where the address is, the address it was looked up for, and AUTO, MANUAL or FAILED. */
     @Column(name = "latitude")
     private Double latitude;
