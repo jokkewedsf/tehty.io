@@ -439,6 +439,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  if (path === "/projects/to-invoice") return db.projects.filter((p) => p.billingMode !== "FIXED_PRICE" && pendingFor(db, p).lines.length > 0).map((p) => p.id);
   if (path === "/customers/lookup") throw new DemoError("Yrityshaku kaupparekisteristä toimii oikeassa palvelussa, ei selaimen demossa.");
   if (path.startsWith("/workforce")) {
     if (method === "GET" && path === "/workforce/kinds") return { absences: { SICK: "Sairauspoissaolo", HOLIDAY: "Vuosiloma", OTHER: "Muu poissaolo" },

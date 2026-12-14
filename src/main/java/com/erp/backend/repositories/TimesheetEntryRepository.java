@@ -36,4 +36,8 @@ public interface TimesheetEntryRepository extends JpaRepository<TimesheetEntry, 
         + "ORDER BY t.workDate, t.startTime")
     List<TimesheetEntry> findByTenantAndDateRange(@Param("tenantId") Long tenantId, @Param("startDate") LocalDate startDate,
                                                   @Param("endDate") LocalDate endDate);
+
+    /** Jobs that have hours not yet invoiced or marked billed elsewhere. */
+    @Query("select distinct t.project.id from TimesheetEntry t where t.tenant.id = :tenantId and t.project is not null and t.invoice is null and t.billedOutside = false")
+    List<Long> findProjectIdsWithUnbilled(@Param("tenantId") Long tenantId);
 }

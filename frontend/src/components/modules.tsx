@@ -202,9 +202,18 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
   );
 }
 
+type JobTab = "active" | "hold" | "done" | "invoice" | "all";
+const JOB_TABS: Record<Exclude<JobTab, "invoice" | "all">, string[]> = { active: ["ACTIVE", "PLANNING", "LEAD"], hold: ["ON_HOLD"], done: ["COMPLETED", "CANCELLED"] };
+const JOB_TAB_LABEL: Record<JobTab, string> = { active: "Aktiiviset", hold: "Pidossa", done: "Valmiit", invoice: "Laskutettava", all: "Kaikki" };
+
 export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", userName = "" }: { search: string; focusId?: number | null; isAdmin?: boolean; role?: string; userName?: string }) {
   const query = useData<Project[]>("/projects");
-  const rows = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
+  const toInvoice = useData<number[]>(isAdmin ? "/projects/to-invoice" : null);
+  const [tab, setTab] = useState<JobTab>("active");
+  const matching = (query.data ?? []).filter((item) => `${item.code} ${item.name} ${item.clientName}`.toLowerCase().includes(search.toLowerCase()));
+  const billable = new Set(toInvoice.data ?? []);
+  const inTab = (item: Project, which: JobTab) => which === "all" ? true : which === "invoice" ? billable.has(item.id) : JOB_TABS[which].includes(item.status);
+  const rows = matching.filter((item) => inTab(item, tab));
   const [selectedId, setSelectedId] = useState<number | null>(focusId);
   useEffect(() => {
     if (focusId) setSelectedId(focusId);
@@ -221,11 +230,20 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
         </>
       ) : (
         <>
-          <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+          <div className="job-tabs" role="tablist" aria-label="Töiden tila">
+            {(["active", "hold", "done", ...(isAdmin ? ["invoice" as const] : []), "all"] as JobTab[]).map((which) => (
+              <button key={which} type="button" role="tab" aria-selected={tab === which} className={tab === which ? "active" : ""} onClick={() => setTab(which)}>
+                {JOB_TAB_LABEL[which]} <span className="count">{matching.filter((item) => inTab(item, which)).length}</span>
+              </button>
+            ))}
+          </div>
+          <StateMessage loading={query.loading} error={query.error} onRetry={() => void query.reload()} />
+          {query.data && rows.length === 0 && <div className="panel empty-state">{tab === "invoice" ? "Kaikki on laskutettu." : "Ei töitä tässä tilassa."}</div>}
           <div className="module-list panel">
             {rows.map((project) => (
               <button className="module-row row-button" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
                 <div><b>{project.code} · {project.name}</b><span>{project.clientName} · {project.siteAddress || "Ei osoitetta"}</span></div>
+                {billable.has(project.id) && <span className="state-pill bad">Laskutettava</span>}
                 <StatusBadge status={project.status} /><ArrowUpRight size={16} />
               </button>
             ))}

@@ -18,4 +18,7 @@ public interface ExtraWorkRepository extends JpaRepository<ExtraWork, Long> {
 
     @Query("SELECT w FROM ExtraWork w JOIN FETCH w.project p JOIN FETCH w.tenant WHERE w.approvalToken = :token")
     Optional<ExtraWork> findByApprovalToken(@Param("token") String token);
+
+    @Query("select distinct w.project.id from ExtraWork w where w.tenant.id = :tenantId and w.invoice is null and w.status = com.erp.backend.enums.ExtraWorkStatus.APPROVED")
+    List<Long> findProjectIdsWithUnbilled(@Param("tenantId") Long tenantId);
 }

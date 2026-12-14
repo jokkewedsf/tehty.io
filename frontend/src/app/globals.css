@@ -981,3 +981,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .lookup-row { align-items: end; }
 .lookup-row > button { min-height: 44px; }
 label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+
+/* Job list tabs */
+.job-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.job-tabs button { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.job-tabs button.active { background: var(--accent, #15803d); border-color: var(--accent, #15803d); color: #fff; }
+.job-tabs .count { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.08); font-size: 13px; text-align: center; }
+.job-tabs button.active .count { background: rgba(255, 255, 255, 0.25); }

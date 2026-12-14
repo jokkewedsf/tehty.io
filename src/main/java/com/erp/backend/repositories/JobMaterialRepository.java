@@ -16,4 +16,7 @@ public interface JobMaterialRepository extends JpaRepository<JobMaterial, Long> 
 
     @Query("SELECT COUNT(m) FROM JobMaterial m WHERE m.budgetLine.id = :lineId")
     long countByBudgetLine(@Param("lineId") Long lineId);
+
+    @Query("select distinct m.project.id from JobMaterial m where m.tenant.id = :tenantId and m.invoice is null and m.billedOutside = false")
+    List<Long> findProjectIdsWithUnbilled(@Param("tenantId") Long tenantId);
 }

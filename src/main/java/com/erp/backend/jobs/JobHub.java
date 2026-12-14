@@ -560,6 +560,25 @@ public class JobHub {
     // ---- billing status and profitability ---------------------------------------------------
 
     @Transactional(readOnly = true)
+    /**
+     * Jobs with something to invoice (Laskutettava): hours or materials not yet invoiced on an hourly job,
+     * or approved extra work or billable supplier costs not yet invoiced on any job.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> toInvoice(User user) {
+        requireOfficeData(user);
+        Long tenantId = user.getTenant().getId();
+        java.util.Set<Long> hourlyOnly = new java.util.HashSet<>(timesheets.findProjectIdsWithUnbilled(tenantId));
+        hourlyOnly.addAll(materials.findProjectIdsWithUnbilled(tenantId));
+        java.util.Set<Long> out = new java.util.TreeSet<>();
+        for (Project p : projects.findByTenantId(tenantId)) {
+            if (p.getBillingMode() != BillingMode.FIXED_PRICE && hourlyOnly.contains(p.getId())) out.add(p.getId());
+        }
+        out.addAll(extraWorks.findProjectIdsWithUnbilled(tenantId));
+        out.addAll(purchases.findProjectIdsWithUnbilled(tenantId));
+        return out;
+    }
+
     public BillingStatus billingStatus(User user, Long projectId) {
         requireOfficeData(user);
         Project project = project(user, projectId);

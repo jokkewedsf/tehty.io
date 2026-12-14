@@ -14,4 +14,7 @@ public interface PurchaseAllocationRepository extends JpaRepository<PurchaseAllo
 
     @Query("SELECT COUNT(a) FROM PurchaseAllocation a WHERE a.budgetLine.id = :lineId")
     long countByBudgetLine(@Param("lineId") Long lineId);
+
+    @Query("select distinct a.project.id from PurchaseAllocation a where a.tenant.id = :tenantId and a.project is not null and a.billable = true and a.invoice is null")
+    List<Long> findProjectIdsWithUnbilled(@Param("tenantId") Long tenantId);
 }
