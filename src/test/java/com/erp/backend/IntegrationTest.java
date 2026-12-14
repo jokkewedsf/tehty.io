@@ -60,7 +60,9 @@ class IntegrationTest {
                 files.add(entry.getName());
                 String xml = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
                 assertThat(xml).contains("<Finvoice Version=\"3.0\"", "<SellerPartyIdentifier>", "<InvoiceTotalVatIncludedAmount AmountCurrencyIdentifier=\"EUR\">",
-                    "<EpiRemittanceInfoIdentifier IdentificationSchemeName=\"SPY\">", "<VatRatePercent>25,5</VatRatePercent>");
+                    "<EpiRemittanceInfoIdentifier IdentificationSchemeName=\"SPY\">");
+                // 25.5 % VAT, or 0 % with code AE for a reverse-charge invoice made by another test.
+                assertThat(xml.contains("<VatRatePercent>25,5</VatRatePercent>") || xml.contains("<VatCode>AE</VatCode>")).isTrue();
                 // What we write, a Finvoice reader reads back.
                 FinvoiceReader.Read back = FinvoiceReader.read(xml.getBytes(StandardCharsets.UTF_8));
                 assertThat(back.invoiceNumber()).isNotBlank();

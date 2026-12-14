@@ -49,12 +49,13 @@ const KIND_LABEL: Record<string, string> = { LABOUR: "Työ", MATERIAL: "Tarvike"
 
 /** A draft invoice: rows edited in place (saved when a field is left), more jobs, VAT handling, finish or delete. */
 export function InvoiceDraftEditor({ invoice, onChanged, onDeleted, onPreview }: {
-  invoice: Invoice; onChanged: (invoice: Invoice) => void; onDeleted: () => void; onPreview: (invoice: Invoice) => void;
+  invoice: Invoice; onChanged: (invoice: Invoice) => void; onDeleted: () => void; onPreview: (invoice: Invoice) => Promise<void> | void;
 }) {
   const jobs = useData<{ id: number; code: string; name: string }[]>("/projects");
   const toInvoice = useData<number[]>("/projects/to-invoice");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reverse, setReverse] = useState(invoice.vatMode === "REVERSE_CHARGE");
   const lines = invoice.lines ?? [];
 
   async function run(work: () => Promise<Invoice | void>) {
@@ -89,7 +90,6 @@ export function InvoiceDraftEditor({ invoice, onChanged, onDeleted, onPreview }:
   }
   const open = new Set(toInvoice.data ?? []);
   const moreJobs = (jobs.data ?? []).filter((j) => open.has(j.id));
-  const reverse = invoice.vatMode === "REVERSE_CHARGE";
 
   return (
     <div className="invoice-editor">
@@ -143,8 +143,8 @@ export function InvoiceDraftEditor({ invoice, onChanged, onDeleted, onPreview }:
       )}
       <fieldset className="form-section">
         <legend>Laskun tiedot</legend>
-        <label className="check"><input type="checkbox" checked={reverse} disabled={busy}
-          onChange={(e) => void run(() => request<Invoice>("PUT", `/invoices/${invoice.id}/draft`, { vatMode: e.target.checked ? "REVERSE_CHARGE" : "NORMAL" }))} />
+        <label className="check"><input type="checkbox" checked={reverse}
+          onChange={(e) => { const on = e.target.checked; setReverse(on); void run(() => request<Invoice>("PUT", `/invoices/${invoice.id}/draft`, { vatMode: on ? "REVERSE_CHARGE" : "NORMAL" })); }} />
           Rakentamispalvelujen käännetty verovelvollisuus (ALV 0 %, ostaja tilittää)</label>
         <div className="form-row">
           <Field label="Viitteenne / tilausnumero"><input defaultValue={invoice.buyerReference ?? ""} maxLength={70}
@@ -157,12 +157,15 @@ export function InvoiceDraftEditor({ invoice, onChanged, onDeleted, onPreview }:
       </fieldset>
       <div className="invoice-lines">
         <div className="kv"><span>Veroton yhteensä</span><b>{formatEuro(invoice.subtotal ?? invoice.labourNet + invoice.materialNet)}</b></div>
-        <div className="kv"><span>{reverse ? "ALV 0 % (käännetty verovelvollisuus)" : "ALV 25,5 %"}</span><b>{formatEuro(invoice.vat)}</b></div>
+        <div className="kv"><span>{invoice.vatMode === "REVERSE_CHARGE" ? "ALV 0 % (käännetty verovelvollisuus)" : "ALV 25,5 %"}</span><b>{formatEuro(invoice.vat)}</b></div>
         <div className="kv"><span>Yhteensä</span><b>{formatEuro(invoice.total)}</b></div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="modal-actions">
-        <button type="button" className="ghost-button" onClick={() => onPreview(invoice)}><FileDown size={16} aria-hidden="true" /> Esikatselu (PDF)</button>
+        <button type="button" className="ghost-button" onClick={() => {
+          setError("");
+          Promise.resolve().then(() => onPreview(invoice)).catch((failure) => setError(failure instanceof Error ? `PDF: ${failure.message}` : "PDF:n teko epäonnistui"));
+        }}><FileDown size={16} aria-hidden="true" /> Esikatselu (PDF)</button>
         <button type="button" className="ghost-button danger" disabled={busy} onClick={() => {
           if (window.confirm("Poistetaanko luonnos? Töiltä haetut rivit palaavat laskuttamattomiksi.")) void run(async () => { await request("DELETE", `/invoices/${invoice.id}`); onDeleted(); });
         }}>Poista luonnos</button>

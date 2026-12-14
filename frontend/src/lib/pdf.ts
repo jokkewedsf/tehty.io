@@ -149,7 +149,7 @@ export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   const y = rows(pdf, 78, sheet.rows, sheet.vat, sheet.total, sheet.vatLabel);
   pdf.setFontSize(9);
   pdf.setFont("Kentta", "normal");
-  pdf.text(`Viitenumero ${sheet.reference}`, 16, y + 2);
+  pdf.text(sheet.reference ? `Viitenumero ${sheet.reference}` : "LUONNOS – laskunumero ja viitenumero annetaan, kun lasku on valmis.", 16, y + 2);
   const account = [sheet.seller.iban ? `IBAN ${sheet.seller.iban}` : "Tilinumero puuttuu", sheet.seller.bic ? `BIC ${sheet.seller.bic}` : ""]
     .filter(Boolean).join(" · ");
   pdf.text(account, 16, y + 8);

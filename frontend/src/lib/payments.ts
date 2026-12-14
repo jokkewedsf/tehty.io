@@ -194,12 +194,15 @@ export function invoiceSheet(input: {
   vatMode?: string;
   buyerReference?: string | null;
   extraText?: string | null;
+  status?: string;
 }, seller: Seller = DEMO_SELLER): InvoiceSheet {
   const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
-  const normalizedReference = input.reference.replace(/\D/g, "") || viitenumero(input.number);
+  // A draft has no number or reference yet: its preview carries no payment details.
+  const draft = input.status === "DRAFT";
+  const normalizedReference = draft ? "" : input.reference.replace(/\D/g, "") || viitenumero(input.number);
   return {
     seller,
-    number: input.number,
+    number: draft ? "LUONNOS" : input.number,
     customerName: input.customerName,
     customerType: input.customerType,
     projectName: input.projectName,
@@ -221,7 +224,7 @@ export function invoiceSheet(input: {
     vatLabel: input.vatMode === "REVERSE_CHARGE" ? "ALV 0 % – rakentamispalvelujen käännetty verovelvollisuus (AVL 8 c §)" : undefined,
     buyerReference: input.buyerReference ?? null,
     extraText: input.extraText ?? null,
-    barcode: seller.iban && ibanIsValid(seller.iban)
+    barcode: !draft && seller.iban && ibanIsValid(seller.iban)
       ? virtuaaliviivakoodi({ iban: seller.iban, amount: input.total, reference: normalizedReference, dueDate: input.dueDate })
       : "",
   };

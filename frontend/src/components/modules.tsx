@@ -600,7 +600,7 @@ export function Invoices({ search }: { search: string }) {
               <p className="section-kicker">Laskuluonnos</p>
               <h2>{selected.customerName}</h2>
               <InvoiceDraftEditor key={selected.id} invoice={selected} onChanged={() => void query.reload()} onDeleted={() => { setSelectedId(null); void query.reload(); }}
-                onPreview={(draft) => { const s2 = sellerFromInvoice(draft, company.data); void downloadInvoicePdf(invoiceSheet(draft, s2)); }} />
+                onPreview={(draft) => downloadInvoicePdf(invoiceSheet(draft, sellerFromInvoice(draft, company.data)))} />
             </>
           ) : selected ? (
             <>
