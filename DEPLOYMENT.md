@@ -146,7 +146,7 @@ The Oma palvelin plan gives one company a server and database of its own. It is 
    - `APP_BASE_DOMAIN`: the customer's address, e.g. `asiakas.tehty.io` (a DNS record pointing to the new service) or their own domain.
    - `PLATFORM_ADMIN_EMAILS`: your own email, so you can create the company and support it.
 3. Deploy. Log in at the new address as the platform admin, and in Ylläpito create the customer's company with its owner (the welcome email goes out as usual). Set its plan to **Oma palvelin**.
-4. Moving existing data from tehty.io: there is no one-click company export yet (it is on the roadmap with GDPR export). For now, import customers and price lists with the import wizard (Asetukset > Tuonti) from Excel or CSV; moving a company's full history needs a database copy of that company's rows (every table has `tenant_id`), done by hand. Then delete the company on the main service.
+4. Moving existing data from tehty.io: the owner downloads the company's data under Asetukset > Tietosuoja > "Vie yrityksen tiedot" (a ZIP with one JSON file per table and the stored files). Customers and price lists can go straight into the new server with the import wizard (Asetukset > Tuonti); the full history is loaded from the JSON files by hand for now, as there is no import of the ZIP yet. Then the owner deletes the company on the main service (Asetukset > Tietosuoja > Poista yritys).
 5. Updates: the service deploys from `main` like the main one. To agree update times with the customer, turn off auto-deploy for that service and deploy by hand.
 
 Backups, logs and monitoring work as on the main service. Each own server is billed by Render separately, which is what the setup fee and the higher monthly price cover.
@@ -220,3 +220,10 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 - Stored secrets are encrypted with AES-256-GCM (`SecretCipher`), bound to their company.
 - API keys are stored only as SHA-256 hashes; webhook secrets are encrypted with `SecretCipher`. Webhooks may only point to public https addresses, checked when saved and before each delivery, so loopback, private and cloud-metadata addresses are refused. A host name that is re-pointed between that check and the connection is a remaining, small risk.
 - The demo data seed never runs with the `prod` profile.
+
+## Data protection (GDPR)
+
+- **Company export:** the owner downloads everything under Asetukset > Tietosuoja: one JSON file per table holding the company's rows, the stored job files, and a short description. Passwords, key hashes, one-time links and encrypted credentials are left out. Every export is logged.
+- **Personal data:** every user can download their own data (profile, hours, absences, expense claims, pay details, their entries in the event log) as JSON.
+- **Deleting a company:** the owner types the company's name to confirm. The company and its users stop working at once. A platform admin can restore it for 30 days (Ylläpito); after that the nightly job removes all its rows for good. Demo companies cannot be deleted this way; they expire by themselves.
+- **Data residency:** keep the Render service and database in the Frankfurt (EU) region, and choose EU providers for email and backups.

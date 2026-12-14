@@ -136,6 +136,16 @@ public class PlatformService {
         });
     }
 
+    /** The company's owner deletes it (Asetukset > Tietosuoja): same 30-day restore window as a platform delete. */
+    public Tenant deleteByOwner(long tenantId, String confirmName, String ownerEmail) {
+        return change(tenantId, "company.deleted_by_owner", "omistaja " + ownerEmail, tenant -> {
+            requireName(tenant, confirmName);
+            if (tenant.getStatus() == Tenant.Status.DELETED) throw new IllegalStateException("Yritys on jo poistettu");
+            tenant.setStatus(Tenant.Status.DELETED);
+            tenant.setDeletedAt(Instant.now());
+        });
+    }
+
     public Tenant restore(long tenantId) {
         return change(tenantId, "platform.tenant_restored", null, tenant -> {
             if (tenant.getStatus() != Tenant.Status.DELETED) throw new IllegalStateException("Yritystä ei ole poistettu");
