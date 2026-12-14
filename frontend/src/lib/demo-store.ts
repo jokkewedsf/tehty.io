@@ -400,6 +400,18 @@ export function demoRequest(method: string, path: string, body?: unknown): unkno
 
 const NOT_HANDLED = Symbol("not handled");
 
+/** Who is logged in to the browser demo (owner unless the field worker logged in). */
+function demoSession(): { role: string; name: string } {
+  try {
+    const raw = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem("kentta-session");
+    const s = raw ? JSON.parse(raw) : null;
+    if (s?.role) return { role: String(s.role), name: String(s.name ?? "") };
+  } catch { /* fall through */ }
+  return { role: "OWNER", name: "Emilia Laine" };
+}
+const demoActsForOthers = () => ["OWNER", "OFFICE"].includes(demoSession().role);
+const demoUserName = () => demoSession().name;
+
 /** Totals from the rows, as the server's InvoiceDrafts.recalculate: discounts, comments at zero, reverse charge without VAT. */
 function recalculateDraft(invoice: Invoice) {
   const lines = invoice.lines ?? [];
@@ -1359,16 +1371,31 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
         vat: 25.5,
         stockQuantity: number(record.stockQuantity),
         reorderPoint: number(record.reorderPoint),
+        approved: demoActsForOthers(),
+        createdByName: demoUserName(),
       };
       db.materials.unshift(material);
       return material;
     }
   }
 
+  const materialAction = path.match(/^\/materials\/(\d+)\/(approve|merge)$/);
+  if (materialAction && method === "POST") {
+    if (!demoActsForOthers()) throw new DemoError("Materiaalit hyväksyy toimisto.", 403);
+    const material = must(db.materials.find((item) => item.id === Number(materialAction[1])), "Materiaalia ei löydy");
+    if (materialAction[2] === "approve") { material.approved = true; return material; }
+    const target = must(db.materials.find((item) => item.id === Number(record.intoId)), "Valitse materiaali, johon yhdistetään");
+    if (target.id === material.id) throw new DemoError("Valitse toinen materiaali.");
+    db.jobMaterials.forEach((row) => { if (row.materialId === material.id) { row.materialId = target.id; row.name = target.name; row.sku = target.sku; } });
+    db.materials = db.materials.filter((item) => item.id !== material.id);
+    return target;
+  }
+
   const materialId = path.match(/^\/materials\/(\d+)$/);
   if (materialId) {
     const material = must(db.materials.find((item) => item.id === Number(materialId[1])), "Materiaalia ei löydy");
     if (method === "GET") return material;
+    if (method === "PUT" && material.approved !== false && !demoActsForOthers()) throw new DemoError("Hyväksyttyä materiaalia muuttaa toimisto.", 403);
     if (method === "PUT") return Object.assign(material, {
       name: text(record.name, material.name),
       sku: text(record.sku, material.sku),

@@ -525,20 +525,31 @@ export function Tasks({ search }: { search: string }) {
   );
 }
 
-export function Materials({ search }: { search: string }) {
+export function Materials({ search, isOffice = true }: { search: string; isOffice?: boolean }) {
   const query = useData<Material[]>("/materials");
-  const rows = (query.data ?? []).filter((item) => `${item.name} ${item.sku}`.toLowerCase().includes(search.toLowerCase()));
+  const [onlyWaiting, setOnlyWaiting] = useState(false);
+  const waiting = (query.data ?? []).filter((item) => item.approved === false);
+  const rows = (query.data ?? []).filter((item) => (!onlyWaiting || item.approved === false) && `${item.name} ${item.sku}`.toLowerCase().includes(search.toLowerCase()));
   const [editing, setEditing] = useState<Material | "new" | null>(null);
+  const [mergeInto, setMergeInto] = useState("");
   const save = useSave(query.reload);
   const draft = editing === "new" ? null : editing;
+  const locked = Boolean(draft && draft.approved !== false && !isOffice);
   return (
     <ModuleFrame title="Materiaalit" kicker="Varasto" text="Hinnat ovat verottomia. Laskulle lisätään ALV 25,5 %." action="Uusi materiaali" onAction={() => setEditing("new")}>
+      {waiting.length > 0 && (
+        <div className="job-tabs" role="group" aria-label="Materiaalien suodatus">
+          <button type="button" aria-pressed={!onlyWaiting} className={!onlyWaiting ? "active" : ""} onClick={() => setOnlyWaiting(false)}>Kaikki <span className="count">{(query.data ?? []).length}</span></button>
+          <button type="button" aria-pressed={onlyWaiting} className={onlyWaiting ? "active" : ""} onClick={() => setOnlyWaiting(true)}>Hyväksymättömät <span className="count">{waiting.length}</span></button>
+        </div>
+      )}
       <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
       <div className="module-list panel">
         {rows.map((item) => (
-          <button className="module-row row-button" type="button" key={item.id} onClick={() => setEditing(item)}>
-            <div><b>{item.sku} · {item.name}</b><span>{item.category || "Ei kategoriaa"} · varasto {item.stockQuantity} · {formatEuro(item.salesPrice)}</span></div>
-            <StatusBadge status={item.stockQuantity <= item.reorderPoint ? "OVERDUE" : "ACTIVE"} /><ArrowUpRight size={16} />
+          <button className="module-row row-button" type="button" key={item.id} onClick={() => { setMergeInto(""); setEditing(item); }}>
+            <div><b>{item.sku} · {item.name}</b><span>{item.category || "Ei kategoriaa"} · varasto {item.stockQuantity} · {formatEuro(item.salesPrice)}</span>
+              {item.approved === false && <span className="state-pill bad to-invoice-pill">Hyväksymätön{item.createdByName ? ` · lisännyt ${item.createdByName}` : ""}</span>}</div>
+            {item.reorderPoint > 0 && item.stockQuantity <= item.reorderPoint ? <span className="state-pill bad">Vähissä</span> : <span />}<ArrowUpRight size={16} />
           </button>
         ))}
       </div>
@@ -558,6 +569,29 @@ export function Materials({ search }: { search: string }) {
           <Field label="Myyntihinta veroton €"><input name="salesPrice" type="number" min="0" step="0.01" required defaultValue={draft?.salesPrice ?? ""} /></Field>
           <Field label="Varasto"><input name="stockQuantity" type="number" min="0" step="0.1" defaultValue={draft?.stockQuantity ?? 0} /></Field>
           <Field label="Hälytysraja"><input name="reorderPoint" type="number" min="0" step="0.1" defaultValue={draft?.reorderPoint ?? 0} /></Field>
+          {!draft && !isOffice && <p className="hint">Uusi materiaali on käytettävissä heti, mutta toimisto tarkistaa ja hyväksyy sen.</p>}
+          {locked && <p className="hint">Hyväksyttyä materiaalia muuttaa toimisto.</p>}
+          {draft && draft.approved === false && isOffice && (
+            <fieldset className="form-section">
+              <legend>Hyväksyntä{draft.createdByName ? ` (lisännyt ${draft.createdByName})` : ""}</legend>
+              <p className="hint">Tarkista nimi ja hinnat, tallenna ja hyväksy. Jos materiaali on jo listalla, yhdistä se olemassa olevaan: töiden rivit siirtyvät ja kaksoiskappale poistuu.</p>
+              <div className="hub-actions">
+                <button type="button" className="primary-button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/materials/${draft.id}/approve`); setEditing(null); })}>Hyväksy</button>
+              </div>
+              <Field label="Yhdistä materiaaliin">
+                <select value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
+                  <option value="">Valitse materiaali</option>
+                  {(query.data ?? []).filter((m) => m.id !== draft.id && m.approved !== false).map((m) => <option key={m.id} value={m.id}>{m.sku} · {m.name}</option>)}
+                </select>
+              </Field>
+              <div className="hub-actions">
+                <button type="button" className="ghost-button" disabled={!mergeInto || save.saving} onClick={() => void save.run(async () => {
+                  await request("POST", `/materials/${draft.id}/merge`, { intoId: Number(mergeInto) });
+                  setEditing(null);
+                })}>Yhdistä ja poista kaksoiskappale</button>
+              </div>
+            </fieldset>
+          )}
         </Editor>
       )}
     </ModuleFrame>

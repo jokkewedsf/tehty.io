@@ -230,7 +230,7 @@ function App() {
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}
             {section === "Tunnit" && <HoursView isAdmin={isAdmin} userId={session.userId} isOffice={session.role === "OWNER" || session.role === "OFFICE"} canWrite={!readOnly} />}
-            {section === "Materiaalit" && <Materials search={search} />}
+            {section === "Materiaalit" && <Materials search={search} isOffice={session.role === "OWNER" || session.role === "OFFICE"} />}
             {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}

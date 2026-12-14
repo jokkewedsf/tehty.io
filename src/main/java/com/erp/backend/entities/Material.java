@@ -49,6 +49,14 @@ public class Material {
     @Column(length = 500)
     private String notes;
 
+
+    /** False for a material a field worker added; the office approves it (or merges it into an existing one) (V32). */
+    @Column(nullable = false)
+    private boolean approved = true;
+
+    @Column(name = "created_by_name", length = 160)
+    private String createdByName;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

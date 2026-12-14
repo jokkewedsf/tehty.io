@@ -141,6 +141,9 @@ export type Material = {
   vat: number;
   stockQuantity: number;
   reorderPoint: number;
+  /** False for a material a field worker added; the office approves or merges it. */
+  approved?: boolean;
+  createdByName?: string | null;
 };
 
 export type WorkType = {
