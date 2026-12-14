@@ -205,6 +205,53 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
     fail("Toimintoa ei löydy", 404);
   }
 
+  const reportMatch = path.match(/^\/projects\/(\d+)\/report$/);
+  if (reportMatch && method === "GET") {
+    if (!office(me.role) && me.role !== "READ_ONLY") fail("Raportit tekee toimisto.", 403);
+    const job = db.projects.find((p) => p.id === Number(reportMatch[1])) ?? fail("Työtä ei löydy.", 404);
+    const rounding = Number(query.get("rounding") ?? 0);
+    if (![0, 15, 30, 60].includes(rounding)) fail("Pyöristys on 0, 15, 30 tai 60 minuuttia.");
+    const from = query.get("from");
+    const to = query.get("to");
+    const inPeriod = (d: string | null | undefined) => !d || ((!from || d >= from) && (!to || d <= to));
+    const include = new Set((query.get("include") ?? "hours,materials").split(","));
+    const sale = query.get("salePrices") === "true";
+    const cost = query.get("costPrices") === "true";
+    const person = num(query.get("userId"));
+    const types = query.getAll("workTypeIds").map(Number);
+    const scope = [job, ...(query.get("subJobs") === "true" ? db.projects.filter((p) => p.parentId === job.id) : [])];
+    const ids = new Set(scope.map((p) => p.id));
+    const codeOf = (id: number) => db.projects.find((p) => p.id === id)?.code ?? "";
+    const roundH = (h: number) => (rounding ? Math.round(h / (rounding / 60)) * (rounding / 60) : h);
+    const weekday = (d: string) => ["su", "ma", "ti", "ke", "to", "pe", "la"][new Date(`${d}T12:00:00Z`).getUTCDay()];
+    const hours = include.has("hours") ? db.timesheets.filter((t) => ids.has(t.projectId) && t.status !== "REJECTED" && inPeriod(t.workDate)
+      && (person === null || (t.userId ?? 1) === person) && (!types.length || types.includes(t.workTypeId))).map((t) => {
+      const type = db.workTypes.find((w) => w.id === t.workTypeId);
+      const h = round(roundH(t.totalHours));
+      return { date: t.workDate, weekday: weekday(t.workDate), jobCode: codeOf(t.projectId), person: nameOf(t.userId ?? 1), workType: type?.name ?? t.workTypeName,
+        start: t.startTime?.slice(0, 5) ?? null, end: t.endTime?.slice(0, 5) ?? null, hours: h, description: t.description,
+        salePrice: sale ? type?.hourlyRate ?? 0 : null, saleAmount: sale ? round(h * (type?.hourlyRate ?? 0)) : null,
+        costAmount: cost ? round(h * (s.pay.find((p) => p.userId === (t.userId ?? 1))?.hourlyCost ?? type?.costRate ?? 0)) : null };
+    }).sort((a, b) => a.date.localeCompare(b.date)) : [];
+    const materials = include.has("materials") ? db.jobMaterials.filter((m) => ids.has(m.projectId)).map((m) => ({
+      date: null, jobCode: codeOf(m.projectId), name: m.name, sku: m.sku, quantity: m.quantity, unitCost: cost ? m.unitCost ?? null : null,
+      unitPrice: sale ? m.unitPrice : null, saleAmount: sale ? round(m.quantity * m.unitPrice) : null, costAmount: cost && m.unitCost != null ? round(m.quantity * m.unitCost) : null })) : [];
+    const expenses = include.has("expenses") ? s.expenses.filter((x) => x.projectId !== null && ids.has(x.projectId) && x.status !== "REJECTED" && inPeriod(x.date)
+      && (person === null || x.userId === person)).map((x) => ({ date: x.date, person: nameOf(x.userId), kind: EXPENSE_KINDS[x.kind], quantity: x.quantity,
+      detail: x.route ?? x.description, amount: x.amount })) : [];
+    const purchases = include.has("purchases") ? (db.purchaseInvoices ?? []).flatMap((inv) => inv.allocations.filter((a) => ids.has(a.projectId) && inPeriod(inv.invoiceDate))
+      .map((a) => ({ date: inv.invoiceDate, jobCode: codeOf(a.projectId), supplier: inv.supplierName, invoiceNumber: inv.invoiceNumber,
+        description: a.description ?? inv.description, amount: cost ? a.amount : null }))) : [];
+    const signoffs = (db.jobHub?.signoffs ?? []).filter((x) => ids.has(x.projectId) && inPeriod(x.signedAt.slice(0, 10)))
+      .map((x) => ({ kind: x.kind, description: x.description, signerName: x.signerName, date: x.signedAt.slice(0, 10) }));
+    const total = (values: (number | null)[]) => round(values.reduce<number>((a, v) => a + (v ?? 0), 0));
+    return { handled: true, result: { jobCode: job.code, jobName: job.name, clientName: job.clientName, siteAddress: job.siteAddress, from, to, roundingMinutes: rounding,
+      hours, materials, expenses, purchases, signoffs,
+      totals: { hours: total(hours.map((h) => h.hours)), hoursSale: sale ? total(hours.map((h) => h.saleAmount)) : null, hoursCost: cost ? total(hours.map((h) => h.costAmount)) : null,
+        materialsSale: sale ? total(materials.map((m) => m.saleAmount)) : null, materialsCost: cost ? total(materials.map((m) => m.costAmount)) : null,
+        expenses: total(expenses.map((x) => x.amount)), purchases: cost ? total(purchases.map((p) => p.amount)) : null } } };
+  }
+
   if (path.startsWith("/developer")) {
     if (me.role !== "OWNER") fail("Rajapintaa hallitsee yrityksen omistaja.", 403);
     if (path === "/developer/keys") {

@@ -20,6 +20,7 @@ import { OrdersPanel } from "./orders-panel";
 import { SurveyCard } from "./survey-card";
 import { CustomerFields, customerBody } from "./customer-form";
 import { InvoiceDraftEditor, NewInvoiceDialog } from "./invoice-editor";
+import { JobReportPanel } from "./job-report";
 import { MessagesCard } from "./messages-card";
 import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
 
@@ -270,7 +271,7 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
   );
 }
 
-type HubSection = "info" | "work" | "tasks" | "forms" | "orders" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget";
+type HubSection = "info" | "work" | "tasks" | "forms" | "orders" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget" | "report";
 const HUB_COLLAPSED_KEY = "kentta-hub-collapsed";
 
 function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
@@ -321,6 +322,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
     { id: "economy", label: "Kannattavuus", icon: <TrendingUp size={20} />, badge: summary?.marginPercent !== null && summary?.marginPercent !== undefined ? `${summary.marginPercent} %` : null,
       tone: summary?.marginPercent === null || summary?.marginPercent === undefined ? null : summary.marginPercent < 0 ? "bad" : summary.marginPercent < 15 ? "warn" : "good", show: isAdmin },
     { id: "budget", label: "Budjetti", icon: <Calculator size={20} />, show: isAdmin },
+    { id: "report", label: "Raportti", icon: <FileText size={20} />, show: isAdmin },
   ];
   const visibleTiles = tiles.filter((tile) => tile.show);
   const current = visibleTiles.find((tile) => tile.id === section) ?? visibleTiles[0];
@@ -410,6 +412,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
         </>
       )}
       {current.id === "economy" && <EconomyPanel projectId={project.id} version={costVersion} onChanged={refresh} />}
+      {current.id === "report" && <JobReportPanel project={project} />}
       {current.id === "budget" && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
       {current.id === "work" && <div className="split">
         <section className="panel">
