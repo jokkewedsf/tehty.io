@@ -975,6 +975,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .workforce-panel .positive { color: var(--good, inherit); }
 .workforce-panel .row-actions { white-space: nowrap; text-align: right; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.form-row > * { min-width: 0; }
+.form-row input, .form-row select { width: 100%; min-width: 0; }
 
 /* Customer card */
 .form-section { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin: 10px 0 0; display: grid; gap: 6px; }

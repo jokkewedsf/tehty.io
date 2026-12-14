@@ -27,6 +27,7 @@ import { MapView } from "./map-view";
 import { DeveloperView } from "./developer-view";
 import { PayView } from "./workforce-view";
 import { InvoicingSettings, WorkSettings } from "./company-settings";
+import { PrivacyCard } from "./privacy-card";
 import { setJobStatusNames } from "@/lib/labels";
 import type { CompanySettings } from "@/lib/company-settings";
 import { IntegrationsView } from "./integrations-view";
@@ -243,6 +244,7 @@ function App() {
             {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Asetukset" && isAdmin && <InvoicingSettings canEdit={isOwner(session.role)} />}
             {section === "Asetukset" && isAdmin && <WorkSettings canEdit={isOwner(session.role)} />}
+            {section === "Asetukset" && <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
             {section === "Ylläpito" && session.platformAdmin && <PlatformView />}
           </div>
