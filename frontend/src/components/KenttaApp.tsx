@@ -26,7 +26,9 @@ import { ImportView } from "./import-view";
 import { MapView } from "./map-view";
 import { DeveloperView } from "./developer-view";
 import { PayView } from "./workforce-view";
-import { InvoicingSettings } from "./company-settings";
+import { InvoicingSettings, WorkSettings } from "./company-settings";
+import { setJobStatusNames } from "@/lib/labels";
+import type { CompanySettings } from "@/lib/company-settings";
 import { IntegrationsView } from "./integrations-view";
 import { BillingView } from "./billing-view";
 import { TrialBanner } from "./trial-banner";
@@ -59,6 +61,9 @@ function App() {
   useServiceWorker();
   const [resetting, setResetting] = useState(false);
   const company_ = useData<Company>(session?.mode === "api" ? "/company" : null);
+  // The company's own job status names, used wherever a status is shown.
+  const companySettings = useData<CompanySettings>(session ? "/company/settings" : null);
+  if (companySettings.data) setJobStatusNames(companySettings.data.jobs.statusLabels);
   // Back from connecting Google or Outlook (?kalenteri=ok|peruttu|virhe): open the calendar page.
   useEffect(() => {
     if (!session) return;
@@ -237,6 +242,7 @@ function App() {
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
             {section === "Asetukset" && isAdmin && <InvoicingSettings canEdit={isOwner(session.role)} />}
+            {section === "Asetukset" && isAdmin && <WorkSettings canEdit={isOwner(session.role)} />}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
             {section === "Ylläpito" && session.platformAdmin && <PlatformView />}
           </div>

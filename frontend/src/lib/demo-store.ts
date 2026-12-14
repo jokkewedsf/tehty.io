@@ -913,7 +913,11 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   }
 
   if (path === "/projects") {
-    if (method === "GET") return db.projects;
+    if (method === "GET") {
+      // Statuses the company hides from field workers (Asetukset > Työt).
+      const hidden = demoActsForOthers() ? [] : demoSettings(db).jobs.hiddenFromTechnicians;
+      return db.projects.filter((p) => !hidden.includes(p.status));
+    }
     if (method === "POST") {
       const customer = db.customers.find((item) => item.name === record.clientName);
       const project: Project = {
@@ -930,6 +934,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
         description: optional(record.description),
         startDate: todayIso(),
         endDate: addDays(todayIso(), 30),
+        division: optional(record.division),
+        category: optional(record.category),
       };
       db.projects.unshift(project);
       return project;
@@ -1452,9 +1458,23 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     const workType = must(db.workTypes.find((item) => item.id === Number(record.workTypeId)), "Työlajia ei löydy");
     const start = text(record.startTime, "08:00");
     const end = text(record.endTime, "16:00");
-    const breakMinutes = number(record.breakMinutes);
-    const total = hoursBetween(start, end, breakMinutes);
+    // The company's time-entry rules, as on the server.
+    const rules = demoSettings(db).time;
+    if (rules.requireDescription && !optional(record.description)) throw new DemoError("Kirjoita kuvaus tehdystä työstä");
+    let breakMinutes = number(record.breakMinutes);
+    if (rules.autoLunch && breakMinutes === 0 && hoursBetween(start, end, 0) > 6) breakMinutes = rules.lunchMinutes;
+    let total = hoursBetween(start, end, breakMinutes);
     if (total <= 0) throw new DemoError("Lopetusajan pitää olla aloituksen jälkeen");
+    if (rules.roundingMinutes > 0) {
+      const step = rules.roundingMinutes / 60;
+      total = Math.max(step, Math.round(total / step) * step);
+    }
+    if (rules.preventOverlap) {
+      const day = text(record.workDate, todayIso());
+      const who = record.userId ? Number(record.userId) : 1;
+      const clash = db.timesheets.find((t) => t.workDate === day && (t.userId ?? 1) === who && start < t.endTime && end > t.startTime);
+      if (clash) throw new DemoError(`Aika menee päällekkäin kirjauksen ${clash.startTime}–${clash.endTime} kanssa`);
+    }
     const budget = lineOrNull(db, Number(record.projectId), record.budgetLineId);
     const entry: Timesheet = {
       id: nextId(db),

@@ -1009,3 +1009,10 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 fieldset { min-width: 0; }
 .report-form { display: grid; gap: 8px; }
 .detail-stack > * { min-width: 0; }
+
+/* Settings: colour categories and status names */
+.category-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.category-list li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.category-list input[type="color"] { width: 44px; height: 40px; padding: 2px; }
+.status-setting { align-items: end; }
+.category-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }

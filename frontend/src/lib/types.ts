@@ -87,6 +87,8 @@ export type JobPhoto = {
 };
 
 export type Project = {
+  division?: string | null;
+  category?: string | null;
   id: number;
   code: string;
   name: string;

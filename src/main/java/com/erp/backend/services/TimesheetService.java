@@ -17,6 +17,11 @@ import java.util.List;
 @Service
 public class TimesheetService {
 
+    /** Field-injected so the constructor stays as it was. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
+
+
     private final TimesheetEntryRepository timesheetRepository;
     private final TenantRepository tenantRepository;
     private final UserRepository userRepository;
@@ -90,10 +95,31 @@ public class TimesheetService {
         WorkType workType = workTypeRepository.findByIdAndTenantId(workTypeId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Työlajia ei löydy"));
 
+        // The company's time-entry rules (Asetukset > Työaika).
+        var rules = companySettings == null ? com.erp.backend.settings.CompanySettings.defaults().time() : companySettings.get(tenantId).time();
+        if (rules.requireDescription() && (description == null || description.isBlank())) {
+            throw new IllegalArgumentException("Kirjoita kuvaus tehdystä työstä");
+        }
+        long spanMinutes = java.time.Duration.between(startTime, endTime).toMinutes();
         BigDecimal breaks = breakMinutes == null ? BigDecimal.ZERO : breakMinutes.max(BigDecimal.ZERO);
-        BigDecimal totalMinutes = BigDecimal.valueOf(java.time.Duration.between(startTime, endTime).toMinutes()).subtract(breaks);
+        // A working day over six hours needs a break (Työaikalaki); with the rule on, the lunch break is added when none is given.
+        if (rules.autoLunch() && breaks.signum() == 0 && spanMinutes > 360) breaks = BigDecimal.valueOf(rules.lunchMinutes());
+        BigDecimal totalMinutes = BigDecimal.valueOf(spanMinutes).subtract(breaks);
         if (totalMinutes.signum() <= 0) {
             throw new IllegalArgumentException("Lopetusajan pitää olla aloituksen jälkeen ja tauon mahtua työaikaan");
+        }
+        if (rules.roundingMinutes() > 0) {
+            BigDecimal step = BigDecimal.valueOf(rules.roundingMinutes());
+            totalMinutes = totalMinutes.divide(step, 0, RoundingMode.HALF_UP).multiply(step).max(step);
+        }
+        if (rules.preventOverlap()) {
+            LocalDate day = workDate == null ? LocalDate.now() : workDate;
+            for (TimesheetEntry other : timesheetRepository.findByTenantAndDateRange(tenantId, day, day)) {
+                if (other.getUser() == null || !other.getUser().getId().equals(userId) || other.getStartTime() == null || other.getEndTime() == null) continue;
+                if (startTime.isBefore(other.getEndTime()) && endTime.isAfter(other.getStartTime())) {
+                    throw new IllegalArgumentException("Aika menee päällekkäin kirjauksen " + other.getStartTime() + "–" + other.getEndTime() + " kanssa");
+                }
+            }
         }
 
         TimesheetEntry entry = new TimesheetEntry();
