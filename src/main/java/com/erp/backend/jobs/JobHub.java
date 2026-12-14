@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -58,6 +59,11 @@ import com.erp.backend.services.ProjectNumbers;
  */
 @Service
 public class JobHub {
+
+    /** Field-injected so the constructor stays as it was. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.workforce.Workforce workforce;
+
 
     public static final long MAX_FILE_BYTES = 15L * 1024 * 1024;
     private static final Set<String> SIGNOFF_KINDS = Set.of("HANDOVER", "INSPECTION", "EXTRA_WORK", "OTHER");
@@ -653,6 +659,7 @@ public class JobHub {
         BigDecimal bought = BigDecimal.ZERO;
         BigDecimal other = BigDecimal.ZERO;
         BigDecimal invoiced = BigDecimal.ZERO;
+        Map<Long, BigDecimal> personCosts = workforce.hourlyCosts(tenantId);
         for (Project job : scope) {
             boolean fixed = job.getBillingMode() == BillingMode.FIXED_PRICE;
             if (fixed) {
@@ -660,8 +667,7 @@ public class JobHub {
             }
             for (TimesheetEntry entry : timesheets.findByProjectAndTenant(job.getId(), tenantId)) {
                 BigDecimal hours = entry.getTotalHours() == null ? BigDecimal.ZERO : entry.getTotalHours();
-                labour = labour.add(hours.multiply(entry.getWorkType() == null || entry.getWorkType().getCostRate() == null
-                    ? BigDecimal.ZERO : entry.getWorkType().getCostRate()));
+                labour = labour.add(hours.multiply(costRate(entry, personCosts)));
                 if (!fixed) value = value.add(salesValue(entry));
             }
             for (JobMaterial line : materials.findByProjectAndTenant(job.getId(), tenantId)) {
@@ -848,5 +854,12 @@ public class JobHub {
 
     private static CostView view(JobRows.Cost row) {
         return new CostView(row.getId(), row.getCostDate(), row.getCostType(), row.getDescription(), row.getAmount());
+    }
+
+    /** A person's hourly cost with overheads when set (Palkat), otherwise the work type's cost rate. */
+    public static BigDecimal costRate(TimesheetEntry entry, Map<Long, BigDecimal> personCosts) {
+        BigDecimal own = entry.getUser() == null ? null : personCosts.get(entry.getUser().getId());
+        if (own != null) return own;
+        return entry.getWorkType() == null || entry.getWorkType().getCostRate() == null ? BigDecimal.ZERO : entry.getWorkType().getCostRate();
     }
 }

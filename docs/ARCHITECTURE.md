@@ -37,6 +37,15 @@ Kenttä is becoming a multi-tenant SaaS for Finnish trade companies (HVAC/plumbi
 | 13 | Observability and GDPR | Error tracking, per-tenant usage metrics, GDPR export and deletion per company | |
 | 14 | Native apps | Capacitor apps for iOS and Android, push notifications, tenant lookup by email or QR code | |
 
+## Jobi parity (Phase 13)
+
+Compared against Jobi's screens (customer card, quotes, jobs, report builder, orders, calendar, task lists, hours, materials, invoices, employees, pay, admin settings). In order:
+
+- **A, working time (V29):** absences and expense claims with approval, monthly hour balance, pay details (payroll number, hourly wage, hourly cost with overheads, daily hours, wage group) and company expense rates. Hourly cost is the labour cost in profitability; absences and claims go into the payroll file.
+- **B, customer card:** company details by Y-tunnus, billing and delivery addresses, invoicing defaults per customer (payment term, delivery method, language, purchase margin %).
+- **C, jobs and invoicing:** job list tabs with counts, job report builder, discount % and comment rows on quotes and invoices, combined invoice, approval of materials added in the field.
+- **D, settings:** second bank account, auxiliary trade names, business divisions, API key expiry, invoice defaults and reminder text, calendar categories, time-entry rules, configurable job statuses. The four fixed roles stay; a custom role editor only if asked.
+
 ## AI (Phase 8)
 
 - **Drafts only.** Every feature returns a draft that the app shows with a "Tekoälyn luonnos" label. Nothing is saved until the person opens the normal form from the draft and saves it; using or discarding the draft is logged.

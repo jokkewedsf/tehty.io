@@ -39,6 +39,7 @@ export const MESSAGES = m({
   "section.Lomakepohjat": { fi: "Lomakepohjat", sv: "Formulärmallar", en: "Form templates" },
   "section.Kalenteri": { fi: "Kalenteri", sv: "Kalender", en: "Calendar" },
   "section.Integraatiot": { fi: "Integraatiot", sv: "Integrationer", en: "Integrations" },
+  "section.Palkat": { fi: "Palkat", sv: "Löner", en: "Pay" },
   "section.Rajapinta": { fi: "Rajapinta", sv: "API", en: "API" },
   "section.Paketti": { fi: "Paketti", sv: "Abonnemang", en: "Plan" },
   "section.Tuonti": { fi: "Tuonti", sv: "Import", en: "Import" },

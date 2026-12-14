@@ -25,6 +25,7 @@ import { AiUsageView } from "./ai-usage-view";
 import { ImportView } from "./import-view";
 import { MapView } from "./map-view";
 import { DeveloperView } from "./developer-view";
+import { PayView } from "./workforce-view";
 import { IntegrationsView } from "./integrations-view";
 import { BillingView } from "./billing-view";
 import { TrialBanner } from "./trial-banner";
@@ -101,6 +102,7 @@ function App() {
   const allowed = (page: Section) => {
     if ((page === "Paketti" || page === "Tuonti" || page === "Integraatiot" || page === "Rajapinta") && session.mode !== "api") return false;
     if (page === "Rajapinta") return session.role === "OWNER";
+    if (page === "Palkat") return session.mode === "api" && (session.role === "OWNER" || session.role === "OFFICE");
     if (OFFICE_ONLY.includes(page)) return isAdmin;
     if (page === "Käyttäjät") return canManageUsers;
     if (page === "Ylläpito") return Boolean(session.platformAdmin);
@@ -221,12 +223,13 @@ function App() {
             {section === "Paketti" && <BillingView />}
             {section === "Integraatiot" && <IntegrationsView isOwner={session.role === "OWNER"} />}
             {section === "Rajapinta" && <DeveloperView />}
+            {section === "Palkat" && <PayView isOwner={session.role === "OWNER"} />}
             {section === "Kalenteri" && <CalendarView office={isAdmin} result={calendarResult} />}
             {section === "Kartta" && <MapView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Aikataulu" && <Schedule search={search} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Oma päivä" && <MyDay session={session} focusId={null} isAdmin={isAdmin} />}
             {section === "Tehtävät" && <Tasks search={search} />}
-            {section === "Tunnit" && <HoursView isAdmin={isAdmin} userId={session.userId} />}
+            {section === "Tunnit" && <HoursView isAdmin={isAdmin} userId={session.userId} isOffice={session.role === "OWNER" || session.role === "OFFICE"} canWrite={!readOnly} />}
             {section === "Materiaalit" && <Materials search={search} />}
             {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
