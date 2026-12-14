@@ -100,9 +100,9 @@ function App() {
   const readOnly = isReadOnly(session.role);
   // Field workers get their work tools; sales and finances are for the office.
   const allowed = (page: Section) => {
-    if ((page === "Paketti" || page === "Tuonti" || page === "Integraatiot" || page === "Rajapinta") && session.mode !== "api") return false;
+    if ((page === "Paketti" || page === "Tuonti" || page === "Integraatiot") && session.mode !== "api") return false;
     if (page === "Rajapinta") return session.role === "OWNER";
-    if (page === "Palkat") return session.mode === "api" && (session.role === "OWNER" || session.role === "OFFICE");
+    if (page === "Palkat") return session.role === "OWNER" || session.role === "OFFICE";
     if (OFFICE_ONLY.includes(page)) return isAdmin;
     if (page === "Käyttäjät") return canManageUsers;
     if (page === "Ylläpito") return Boolean(session.platformAdmin);

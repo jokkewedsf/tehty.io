@@ -7,6 +7,7 @@ import { boardRequest } from "./demo-boards";
 import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
+import { jobiRequest } from "./demo-jobi";
 import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
@@ -397,6 +398,151 @@ export function demoRequest(method: string, path: string, body?: unknown): unkno
   return result;
 }
 
+const NOT_HANDLED = Symbol("not handled");
+
+/** Totals from the rows, as the server's InvoiceDrafts.recalculate: discounts, comments at zero, reverse charge without VAT. */
+function recalculateDraft(invoice: Invoice) {
+  const lines = invoice.lines ?? [];
+  const subtotal = money(lines.reduce((sum, l) => sum + l.amount, 0));
+  const labour = money(lines.reduce((sum, l) => sum + (l.workShare ?? 0), 0));
+  const vat = invoice.vatMode === "REVERSE_CHARGE" ? 0 : money(subtotal * 0.255);
+  invoice.subtotal = subtotal;
+  invoice.labourNet = labour;
+  invoice.materialNet = money(subtotal - labour);
+  invoice.vat = vat;
+  invoice.total = money(subtotal + vat);
+  invoice.householdCredit = householdCredit(labour, invoice.customerType === "PRIVATE").estimate;
+}
+
+/** The invoice editor in the browser demo: drafts, edited rows, jobs added, reverse charge, finish and delete. */
+function invoiceDraftRequest(db: DemoDb, method: string, path: string, record: Record<string, unknown>): unknown {
+  const draftOf = (id: number) => {
+    const invoice = must(db.invoices.find((i) => i.id === id), "Laskua ei löydy");
+    if (invoice.status !== "DRAFT") throw new DemoError("Lasku on jo valmis eikä sitä voi muokata", 409);
+    invoice.lines ??= [];
+    return invoice;
+  };
+  const addJob = (invoice: Invoice, projectId: number) => {
+    const project = must(db.projects.find((p) => p.id === projectId), "Työtä ei löydy");
+    const pending = pendingFor(db, project);
+    if (pending.lines.length === 0) throw new DemoError(`Työllä ${project.code} ei ole laskuttamatonta.`, 409);
+    if (!invoice.projectId) { invoice.projectId = project.id; invoice.projectName = project.name; }
+    if ((invoice.lines ?? []).length > 0) invoice.lines!.push({ ...lineOf("COMMENT", `${project.code} ${project.name}`, 0, null, 0, 0), id: nextId(db) });
+    pending.lines.forEach((line) => invoice.lines!.push({ ...line, id: nextId(db), manual: false } as InvoiceLine));
+    pending.hours.forEach((h) => { h.invoiceId = invoice.id; });
+    pending.materials.forEach((m) => { m.invoiceId = invoice.id; });
+    pending.purchases.forEach(({ allocation }) => { allocation.invoiceId = invoice.id; });
+    pending.extras.forEach((w) => { w.invoiceNumber = invoice.number; });
+    recalculateDraft(invoice);
+  };
+  const applyLine = (line: InvoiceLine & { manual?: boolean }) => {
+    const description = record.description !== undefined ? String(record.description).trim() : line.description;
+    if (!description) throw new DemoError("Kirjoita riville teksti");
+    line.description = description;
+    if (record.productCode !== undefined) line.productCode = String(record.productCode).trim() || null;
+    if (line.kind === "COMMENT") { line.quantity = 0; line.unitPrice = 0; line.amount = 0; line.workShare = 0; line.discountPercent = null; return; }
+    const quantity = record.quantity !== undefined ? Number(record.quantity) : line.quantity;
+    const price = record.unitPrice !== undefined ? Number(record.unitPrice) : line.unitPrice;
+    const discount = record.discountPercent !== undefined ? Number(record.discountPercent) : line.discountPercent ?? 0;
+    if (!Number.isFinite(quantity) || !Number.isFinite(price)) throw new DemoError("Anna määrä ja à-hinta");
+    if (discount < 0 || discount > 100) throw new DemoError("Alennus 0–100 %");
+    if (record.unit !== undefined) line.unit = String(record.unit).trim() || null;
+    const before = line.amount;
+    const beforeWork = line.workShare ?? 0;
+    line.quantity = quantity;
+    line.unitPrice = price;
+    line.discountPercent = discount ? discount : null;
+    line.amount = money(quantity * price * (1 - discount / 100));
+    if (line.manual) line.workShare = line.kind === "LABOUR" ? line.amount : 0;
+    else line.workShare = before ? money(beforeWork * line.amount / before) : 0;
+  };
+
+  if (path === "/invoices/drafts" && method === "POST") {
+    const company = companyOf(db);
+    if (!company.iban) throw new DemoError("Lisää yrityksen tilinumero asetuksiin ennen laskutusta", 409);
+    const projectId = record.projectId ? Number(record.projectId) : null;
+    const project = projectId ? db.projects.find((p) => p.id === projectId) : undefined;
+    const customer = db.customers.find((c) => c.id === Number(record.customerId)) ?? (project ? db.customers.find((c) => c.id === project.customerId) : undefined);
+    if (!customer) throw new DemoError("Valitse asiakas");
+    const term = customer.paymentTermDays ?? company.paymentTermDays;
+    const invoice: Invoice = {
+      id: nextId(db), number: `LUONNOS-${nextId(db)}`, reference: "", status: "DRAFT", issueDate: todayIso(), dueDate: addDays(todayIso(), term),
+      paymentTerms: paymentTermsText(term), customerId: customer.id, customerName: customer.name, customerType: customer.type, projectId: null, projectName: "",
+      labourNet: 0, materialNet: 0, subtotal: 0, vat: 0, total: 0, householdCredit: 0, sellerName: company.name, sellerBusinessId: company.businessId,
+      sellerAddress: company.address, sellerEmail: company.email, sellerPhone: company.phone, sellerIban: company.iban, sellerBic: company.bic, lines: [], vatMode: "NORMAL",
+    };
+    db.invoices.unshift(invoice);
+    if (projectId) addJob(invoice, projectId);
+    return invoice;
+  }
+  const jobMatch = path.match(/^\/invoices\/(\d+)\/jobs\/(\d+)$/);
+  if (jobMatch && method === "POST") {
+    const invoice = draftOf(Number(jobMatch[1]));
+    addJob(invoice, Number(jobMatch[2]));
+    return invoice;
+  }
+  const linesMatch = path.match(/^\/invoices\/(\d+)\/lines(?:\/(\d+))?$/);
+  if (linesMatch) {
+    const invoice = draftOf(Number(linesMatch[1]));
+    const lines = invoice.lines!;
+    if (!linesMatch[2] && method === "POST") {
+      const kind = String(record.kind ?? "MATERIAL").toUpperCase() as InvoiceLineKind;
+      if (!["LABOUR", "MATERIAL", "COMMENT"].includes(kind)) throw new DemoError("Rivin laji on työ, tarvike tai kommentti");
+      const line = { ...lineOf(kind, "", 0, null, 0, 0), id: nextId(db), manual: true } as InvoiceLine & { manual?: boolean };
+      applyLine(line);
+      lines.push(line);
+    } else {
+      const index = lines.findIndex((l) => l.id === Number(linesMatch[2]));
+      if (index < 0) throw new DemoError("Riviä ei löydy");
+      const line = lines[index] as InvoiceLine & { manual?: boolean };
+      if (method === "DELETE") {
+        if (!line.manual && line.kind !== "COMMENT") throw new DemoError("Työltä haettua riviä ei voi poistaa yksin. Poista luonnos, jolloin työn rivit palaavat laskuttamattomiksi.", 409);
+        lines.splice(index, 1);
+      } else {
+        applyLine(line);
+      }
+    }
+    recalculateDraft(invoice);
+    return invoice;
+  }
+  const draftMatch = path.match(/^\/invoices\/(\d+)\/(draft|finish)$/);
+  if (draftMatch) {
+    const invoice = draftOf(Number(draftMatch[1]));
+    if (draftMatch[2] === "draft") {
+      if (record.vatMode !== undefined) invoice.vatMode = record.vatMode === "REVERSE_CHARGE" ? "REVERSE_CHARGE" : "NORMAL";
+      if (record.buyerReference !== undefined) invoice.buyerReference = String(record.buyerReference).trim() || null;
+      if (record.extraText !== undefined) invoice.extraText = String(record.extraText).trim() || null;
+      if (typeof record.dueDate === "string" && record.dueDate) {
+        if (record.dueDate < todayIso()) throw new DemoError("Eräpäivä ei voi olla menneisyydessä");
+        invoice.dueDate = record.dueDate;
+      }
+      recalculateDraft(invoice);
+      return invoice;
+    }
+    if (!(invoice.lines ?? []).some((l) => l.kind !== "COMMENT")) throw new DemoError("Laskulla ei ole rivejä", 409);
+    const used = db.invoices.reduce((max, i) => Math.max(max, i.status === "DRAFT" ? 0 : Number(i.number.replace(/\D/g, "")) || 0), 1040);
+    const draftNumber = invoice.number;
+    invoice.number = `L-${used + 1}`;
+    invoice.reference = viitenumero(String(used + 1));
+    invoice.status = "SENT";
+    invoice.issueDate = todayIso();
+    (db.extraWorks ?? []).forEach((w) => { if (w.invoiceNumber === draftNumber) w.invoiceNumber = invoice.number; });
+    recalculateDraft(invoice);
+    return invoice;
+  }
+  const deleteMatch = path.match(/^\/invoices\/(\d+)$/);
+  if (deleteMatch && method === "DELETE") {
+    const invoice = draftOf(Number(deleteMatch[1]));
+    db.timesheets.forEach((h) => { if (h.invoiceId === invoice.id) h.invoiceId = null; });
+    db.jobMaterials.forEach((m) => { if (m.invoiceId === invoice.id) m.invoiceId = null; });
+    (db.purchaseInvoices ?? []).forEach((p) => p.allocations.forEach((a) => { if (a.invoiceId === invoice.id) a.invoiceId = null; }));
+    (db.extraWorks ?? []).forEach((w) => { if (w.invoiceNumber === invoice.number) w.invoiceNumber = null; });
+    db.invoices = db.invoices.filter((i) => i.id !== invoice.id);
+    return undefined;
+  }
+  return NOT_HANDLED;
+}
+
 /** Customer messages in the browser demo: the same ready texts; "sending" only keeps the message on the job. */
 function demoMessages(db: DemoDb, method: string, projectId: number, draft: boolean, record: Record<string, unknown>, query: URLSearchParams): unknown {
   const project = must(db.projects.find((item) => item.id === projectId), "Työtä ei löydy");
@@ -439,19 +585,11 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
-  if (path === "/invoices/drafts" || /^\/invoices\/\d+\/(lines|jobs|draft|finish)/.test(path) || (method === "DELETE" && /^\/invoices\/\d+$/.test(path))) {
-    throw new DemoError("Laskun muokkaus toimii oikeassa palvelussa. Selaimen demossa lasku tehdään työn Laskutus-välilehdeltä.");
-  }
+  const jobi = jobiRequest(db, method, path, query, body, () => nextId(db), (message, status) => { throw new DemoError(message, status ?? 400); });
+  if (jobi.handled) return jobi.result;
+  const draftResult = invoiceDraftRequest(db, method, path, record);
+  if (draftResult !== NOT_HANDLED) return draftResult;
   if (path === "/projects/to-invoice") return db.projects.filter((p) => p.billingMode !== "FIXED_PRICE" && pendingFor(db, p).lines.length > 0).map((p) => p.id);
-  if (path === "/customers/lookup") throw new DemoError("Yrityshaku kaupparekisteristä toimii oikeassa palvelussa, ei selaimen demossa.");
-  if (path.startsWith("/workforce")) {
-    if (method === "GET" && path === "/workforce/kinds") return { absences: { SICK: "Sairauspoissaolo", HOLIDAY: "Vuosiloma", OTHER: "Muu poissaolo" },
-      expenses: { KM: "Kilometrikorvaus", DAILY_FULL: "Kokopäiväraha", RECEIPT: "Kuitti (oma osto)" }, rates: { kmRate: 0.52, dailyFull: 51, dailyPartial: 24, meal: 13.25 } };
-    if (method === "GET" && path === "/workforce/balance") return { workdays: 0, absenceDays: 0, dailyHours: 7.5, target: 0, worked: 0, balance: 0, expenses: 0 };
-    if (method === "GET") return [];
-    throw new DemoError("Poissaolot ja kulukorvaukset toimivat oikeassa palvelussa, ei selaimen demossa.");
-  }
-  if (path.startsWith("/developer")) throw new DemoError("Rajapinta ja webhookit toimivat oikeassa palvelussa, ei selaimen demossa.");
   if (path === "/surveys/summary") return { sent: 0, answered: 0, averageScore: null, nps: null, latest: [] };
   if (/^\/projects\/\d+\/surveys$/.test(path)) {
     if (method === "GET") return [];
@@ -459,7 +597,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   }
   if (path === "/billing/features") {
     return { plan: "DEMO", label: "Demo", trialExpired: false, trialEndsAt: null,
-      features: ["PURCHASES", "PURCHASE_ORDERS", "CONTRACT_BILLING", "OWN_FORMS", "CALENDAR_SYNC", "BOARDS", "MAP"] };
+      features: ["PURCHASES", "PURCHASE_ORDERS", "CONTRACT_BILLING", "OWN_FORMS", "CALENDAR_SYNC", "BOARDS", "MAP", "INTEGRATIONS"] };
   }
   if (path.startsWith("/billing")) throw new DemoError("Paketit näkyvät oikeassa palvelussa, ei selaimen demossa.");
   if (path.startsWith("/imports")) {
@@ -1245,6 +1383,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (path === "/invoices" && method === "GET") return db.invoices.map(displayInvoice);
 
   const markPaid = path.match(/^\/invoices\/(\d+)\/mark-paid$/);
+  if (markPaid && db.invoices.find((i) => i.id === Number(markPaid[1]))?.status === "DRAFT") throw new DemoError("Luonnosta ei voi merkitä maksetuksi. Viimeistele lasku ensin.", 409);
   if (markPaid && method === "POST") {
     const invoice = must(db.invoices.find((item) => item.id === Number(markPaid[1])), "Laskua ei löydy");
     invoice.status = "PAID";

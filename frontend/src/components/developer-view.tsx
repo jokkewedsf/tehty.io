@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { KeyRound, Webhook } from "lucide-react";
-import { API_BASE, request } from "@/lib/api";
+import { API_BASE, currentSession, request } from "@/lib/api";
 import { useData } from "@/lib/use-data";
 import { copyText } from "./ai";
 import { PlanNotice } from "./plan-notice";
@@ -91,6 +91,7 @@ export function DeveloperView() {
   return (
     <div className="stack">
       <PlanNotice feature="INTEGRATIONS" />
+      {currentSession()?.mode !== "api" && <p className="plan-notice" role="note">Demossa avaimet ja webhookit ovat esimerkkejä: mitään ei lähetetä eikä avaimilla pääse oikeaan rajapintaan.</p>}
       <section className="panel">
         <h2>Rajapinta muille järjestelmille</h2>
         <p className="hint">
