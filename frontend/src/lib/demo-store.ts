@@ -439,6 +439,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  if (path === "/customers/lookup") throw new DemoError("Yrityshaku kaupparekisteristä toimii oikeassa palvelussa, ei selaimen demossa.");
   if (path.startsWith("/workforce")) {
     if (method === "GET" && path === "/workforce/kinds") return { absences: { SICK: "Sairauspoissaolo", HOLIDAY: "Vuosiloma", OTHER: "Muu poissaolo" },
       expenses: { KM: "Kilometrikorvaus", DAILY_FULL: "Kokopäiväraha", RECEIPT: "Kuitti (oma osto)" }, rates: { kmRate: 0.52, dailyFull: 51, dailyPartial: 24, meal: 13.25 } };
@@ -516,6 +517,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
         city: optional(record.city),
         address: optional(record.address),
         businessId: optional(record.businessId),
+        ...customerCard(record),
       };
       db.customers.unshift(customer);
       return customer;
@@ -1334,6 +1336,18 @@ function cleanCustomer(record: Record<string, unknown>): Partial<Customer> {
     address: optional(record.address),
     businessId: optional(record.businessId),
     status: text(record.status, "ACTIVE"),
+    ...customerCard(record),
+  };
+}
+
+/** The customer card's other fields, as the server keeps them (a negative number clears the customer's own value). */
+function customerCard(record: Record<string, unknown>): Partial<Customer> {
+  const own = (value: unknown) => (typeof value === "number" && value >= 0 ? value : null);
+  return {
+    einvoiceAddress: optional(record.einvoiceAddress), einvoiceOperator: optional(record.einvoiceOperator),
+    postalCode: optional(record.postalCode), deliveryAddress: optional(record.deliveryAddress), deliveryPostalCode: optional(record.deliveryPostalCode),
+    deliveryCity: optional(record.deliveryCity), invoiceDelivery: optional(record.invoiceDelivery), invoiceLanguage: optional(record.invoiceLanguage),
+    paymentTermDays: own(record.paymentTermDays), purchaseMarginPercent: own(record.purchaseMarginPercent), notes: optional(record.notes),
   };
 }
 

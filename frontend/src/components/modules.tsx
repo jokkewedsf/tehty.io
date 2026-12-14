@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
-import { request } from "@/lib/api";
+import { currentSession, request } from "@/lib/api";
 import { downloadInvoicePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
@@ -18,6 +18,7 @@ import { AddressPanel } from "./address-panel";
 import { FormsPanel } from "./forms-panel";
 import { OrdersPanel } from "./orders-panel";
 import { SurveyCard } from "./survey-card";
+import { CustomerFields, customerBody } from "./customer-form";
 import { MessagesCard } from "./messages-card";
 import { BillingStatusCard, ComplaintsPanel, ContactsCard, DiaryPanel, EconomyPanel, FilesPanel, HubTile, SignoffsPanel, SubJobsPanel, TasksPanel } from "./job-hub";
 
@@ -167,33 +168,14 @@ export function Customers({ search }: { search: string }) {
       </div>
       {editing && (
         <Editor title={draft ? "Muokkaa asiakasta" : "Uusi asiakas"} kicker="Asiakas" onClose={() => { setEditing(null); save.setError(""); }} saving={save.saving} error={save.error} submitLabel={draft ? "Tallenna" : "Luo asiakas"} onSubmit={(event) => {
-          const form = readForm(event);
-          const body = {
-            name: String(form.get("name") || ""),
-            email: String(form.get("email") || ""),
-            phone: String(form.get("phone") || ""),
-            city: String(form.get("city") || ""),
-            address: String(form.get("address") || ""),
-            businessId: String(form.get("businessId") || ""),
-            type: String(form.get("type") || "COMPANY"),
-            einvoiceAddress: String(form.get("einvoiceAddress") || ""),
-            einvoiceOperator: String(form.get("einvoiceOperator") || ""),
-          };
+          const body = customerBody(readForm(event));
           void save.run(async () => {
             const saved = await request<Customer>(draft ? "PUT" : "POST", draft ? `/customers/${draft.id}` : "/customers", body);
             setEditing(null);
             setSelected(saved);
           });
         }}>
-          <Field label="Nimi"><input name="name" required defaultValue={draft?.name ?? ""} /></Field>
-          <Field label="Tyyppi"><select name="type" defaultValue={draft?.type ?? "COMPANY"}><option value="COMPANY">Yritys</option><option value="PRIVATE">Yksityinen</option></select></Field>
-          <Field label="Sähköposti"><input name="email" type="email" defaultValue={draft?.email ?? ""} /></Field>
-          <Field label="Puhelin"><input name="phone" defaultValue={draft?.phone ?? ""} /></Field>
-          <Field label="Kaupunki"><input name="city" defaultValue={draft?.city ?? ""} /></Field>
-          <Field label="Osoite"><input name="address" defaultValue={draft?.address ?? ""} /></Field>
-          <Field label="Y-tunnus"><input name="businessId" defaultValue={draft?.businessId ?? ""} /></Field>
-          <Field label="Verkkolaskuosoite (esim. 003712345678)"><input name="einvoiceAddress" defaultValue={draft?.einvoiceAddress ?? ""} /></Field>
-          <Field label="Välittäjän tunnus (esim. E204503)"><input name="einvoiceOperator" defaultValue={draft?.einvoiceOperator ?? ""} /></Field>
+          <CustomerFields draft={draft} canLookup={currentSession()?.mode === "api"} />
         </Editor>
       )}
     </ModuleFrame>
@@ -208,8 +190,12 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
       <div className="kv"><span>Tyyppi</span><b>{labelStatus(customer.type)}</b></div>
       <div className="kv"><span>Sähköposti</span><b>{customer.email || "—"}</b></div>
       <div className="kv"><span>Puhelin</span><b>{customer.phone || "—"}</b></div>
-      <div className="kv"><span>Osoite</span><b>{customer.address || customer.city || "—"}</b></div>
+      <div className="kv"><span>Laskutusosoite</span><b>{[customer.address, [customer.postalCode, customer.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "—"}</b></div>
+      {customer.deliveryAddress && <div className="kv"><span>Toimitusosoite</span><b>{[customer.deliveryAddress, [customer.deliveryPostalCode, customer.deliveryCity].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</b></div>}
       <div className="kv"><span>Y-tunnus</span><b>{customer.businessId || "—"}</b></div>
+      {customer.paymentTermDays != null && <div className="kv"><span>Maksuehto</span><b>{customer.paymentTermDays} pv netto</b></div>}
+      {customer.purchaseMarginPercent != null && <div className="kv"><span>Ostolaskujen kate</span><b>{String(customer.purchaseMarginPercent).replace(".", ",")} %</b></div>}
+      {customer.notes && <div className="kv"><span>Muistiinpanot</span><b>{customer.notes}</b></div>}
       {customer.einvoiceAddress && <div className="kv"><span>Verkkolasku</span><b>{customer.einvoiceAddress}{customer.einvoiceOperator ? ` / ${customer.einvoiceOperator}` : ""}</b></div>}
       <button className="ghost-button" type="button" onClick={onEdit}>Muokkaa</button>
     </>

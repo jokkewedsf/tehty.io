@@ -17,6 +17,9 @@ public class CustomerController {
 
     private final CustomerService customerService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.services.CompanyLookup companyLookup;
+
     public CustomerController(CustomerService customerService) {
         this.customerService = customerService;
     }
@@ -34,6 +37,13 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.searchByName(tenantId, q).stream()
             .map(CustomerSummary::from)
             .collect(Collectors.toList()));
+    }
+
+    /** Company details by Y-tunnus from the Trade Register, to fill the customer card. Nothing is saved. */
+    @GetMapping("/lookup")
+    public ResponseEntity<com.erp.backend.services.CompanyLookup.Company> lookup(@RequestParam String businessId) {
+        return companyLookup.find(businessId).map(ResponseEntity::ok)
+            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Y-tunnuksella ei löytynyt yritystä."));
     }
 
     @GetMapping("/{customerId}")
@@ -55,6 +65,7 @@ public class CustomerController {
         if (request.einvoiceAddress() != null || request.einvoiceOperator() != null) {
             customer = customerService.setEinvoice(tenantId, customer.getId(), request.einvoiceAddress(), request.einvoiceOperator());
         }
+        if (request.hasDetails()) customer = customerService.setDetails(tenantId, customer.getId(), request.details());
         return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
@@ -67,15 +78,30 @@ public class CustomerController {
         if (request.einvoiceAddress() != null || request.einvoiceOperator() != null) {
             customer = customerService.setEinvoice(tenantId, customerId, request.einvoiceAddress(), request.einvoiceOperator());
         }
+        if (request.hasDetails()) customer = customerService.setDetails(tenantId, customer.getId(), request.details());
         return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
     public record CreateCustomerRequest(String name, String email, String phone, String city, String address, String businessId, String type,
-                                        String einvoiceAddress, String einvoiceOperator) {
+                                        String einvoiceAddress, String einvoiceOperator,
+                                        String postalCode, String deliveryAddress, String deliveryPostalCode, String deliveryCity, String country,
+                                        String invoiceDelivery, Integer paymentTermDays, String invoiceLanguage, java.math.BigDecimal purchaseMarginPercent,
+                                        String notes) {
+        CustomerService.Details details() {
+            return new CustomerService.Details(postalCode, deliveryAddress, deliveryPostalCode, deliveryCity, country, invoiceDelivery, paymentTermDays,
+                invoiceLanguage, purchaseMarginPercent, notes);
+        }
+
+        boolean hasDetails() {
+            return postalCode != null || deliveryAddress != null || deliveryPostalCode != null || deliveryCity != null || country != null
+                || invoiceDelivery != null || paymentTermDays != null || invoiceLanguage != null || purchaseMarginPercent != null || notes != null;
+        }
     }
 
     public record CustomerSummary(Long id, String name, String type, String status, String email, String phone, String city, String address, String businessId,
-                                  String einvoiceAddress, String einvoiceOperator) {
+                                  String einvoiceAddress, String einvoiceOperator, String postalCode, String deliveryAddress, String deliveryPostalCode,
+                                  String deliveryCity, String country, String invoiceDelivery, Integer paymentTermDays, String invoiceLanguage,
+                                  java.math.BigDecimal purchaseMarginPercent, String notes) {
         static CustomerSummary from(Customer customer) {
             return new CustomerSummary(
                 customer.getId(),
@@ -88,7 +114,17 @@ public class CustomerController {
                 customer.getAddress(),
                 customer.getBusinessId(),
                 customer.getEinvoiceAddress(),
-                customer.getEinvoiceOperator()
+                customer.getEinvoiceOperator(),
+                customer.getPostalCode(),
+                customer.getDeliveryAddress(),
+                customer.getDeliveryPostalCode(),
+                customer.getDeliveryCity(),
+                customer.getCountry(),
+                customer.getInvoiceDelivery(),
+                customer.getPaymentTermDays(),
+                customer.getInvoiceLanguage(),
+                customer.getPurchaseMarginPercent(),
+                customer.getNotes()
             );
         }
     }

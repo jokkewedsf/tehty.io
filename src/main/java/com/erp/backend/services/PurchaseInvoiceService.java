@@ -122,7 +122,10 @@ public class PurchaseInvoiceService {
     }
 
     private static void applyBilling(PurchaseAllocation allocation, Boolean billable, BigDecimal markupPercent) {
-        BigDecimal markup = markupPercent == null ? BigDecimal.ZERO : markupPercent;
+        // Without a markup of its own, a billed-on cost takes the job's customer's default margin.
+        BigDecimal customerMargin = allocation.getProject() == null || allocation.getProject().getCustomer() == null ? null
+            : allocation.getProject().getCustomer().getPurchaseMarginPercent();
+        BigDecimal markup = markupPercent != null ? markupPercent : customerMargin != null && Boolean.TRUE.equals(billable) ? customerMargin : BigDecimal.ZERO;
         if (markup.signum() < 0 || markup.compareTo(BigDecimal.valueOf(500)) > 0) {
             throw new IllegalArgumentException("Katteen on oltava 0–500 %");
         }

@@ -974,3 +974,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .workforce-panel .positive { color: var(--good, inherit); }
 .workforce-panel .row-actions { white-space: nowrap; text-align: right; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+
+/* Customer card */
+.form-section { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin: 10px 0 0; display: grid; gap: 6px; }
+.form-section legend { font-weight: 600; padding: 0 4px; }
+.lookup-row { align-items: end; }
+.lookup-row > button { min-height: 44px; }
+label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
