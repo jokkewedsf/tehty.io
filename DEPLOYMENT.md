@@ -227,3 +227,12 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 - **Personal data:** every user can download their own data (profile, hours, absences, expense claims, pay details, their entries in the event log) as JSON.
 - **Deleting a company:** the owner types the company's name to confirm. The company and its users stop working at once. A platform admin can restore it for 30 days (Ylläpito); after that the nightly job removes all its rows for good. Demo companies cannot be deleted this way; they expire by themselves.
 - **Data residency:** keep the Render service and database in the Frankfurt (EU) region, and choose EU providers for email and backups.
+
+## Monitoring
+
+- **Ylläpito > Seuranta** (platform admins): requests, server errors and slow requests (over 2 s) per company for today, 7, 30 or 90 days, plus open server errors grouped by cause. The same bug is one row with a count; "Merkitse korjatuksi" closes it, and it reopens if it happens again.
+- **Request id:** every answer has an `X-Request-Id` header. An error row shows the id, so you can find the matching lines in the log.
+- **Logs:** in production every log line is one JSON object (Elastic Common Schema) with `requestId`, `tenantId` and `userId` when known. Render's log view and any log service that reads JSON can filter by them.
+- **Health:** `/actuator/health` for Render's health check.
+- **Kept for:** daily usage 13 months, fixed errors 90 days (cleaned nightly).
+- **Not included:** alerts by email or phone, and an external error tracker such as Sentry. Render can alert when the service is down; for error alerts, a Sentry account (EU region) can be added later.

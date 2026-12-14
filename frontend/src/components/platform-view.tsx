@@ -8,6 +8,7 @@ import { ROLE_LABEL, normalizeRole } from "@/lib/roles";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, Modal, StateMessage } from "./ui";
 import { DraftNotice } from "./ai";
+import { PlatformMonitoring } from "./monitoring-view";
 
 type Usage = { users: number; activeUsers30d: number; jobs: number; invoicesThisMonth: number; invoicedThisMonth: number; photoBytes: number; lastActivity: string | null };
 type TenantSummary = {
@@ -63,7 +64,7 @@ const megabytes = (bytes: number) => bytes < 100_000 ? "< 0,1 Mt" : `${(bytes / 
 /** Platform administration: every customer company. Platform admins only. */
 export function PlatformView() {
   const tenants = useData<TenantSummary[]>("/platform/tenants");
-  const [tab, setTab] = useState<"tenants" | "features" | "ai" | "billing" | "log">("tenants");
+  const [tab, setTab] = useState<"tenants" | "features" | "ai" | "billing" | "monitoring" | "log">("tenants");
   const [filter, setFilter] = useState<"ALL" | "DEMO" | TenantSummary["status"]>("ALL");
   const [creatingDemo, setCreatingDemo] = useState(false);
   const [search, setSearch] = useState("");
@@ -93,10 +94,11 @@ export function PlatformView() {
         <button type="button" className={tab === "features" ? "active" : ""} onClick={() => setTab("features")}>Ominaisuudet</button>
         <button type="button" className={tab === "ai" ? "active" : ""} onClick={() => setTab("ai")}>Tekoäly</button>
         <button type="button" className={tab === "billing" ? "active" : ""} onClick={() => setTab("billing")}>Laskutus</button>
+        <button type="button" className={tab === "monitoring" ? "active" : ""} onClick={() => setTab("monitoring")}>Seuranta</button>
         <button type="button" className={tab === "log" ? "active" : ""} onClick={() => setTab("log")}>Tapahtumaloki</button>
       </nav>
 
-      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "ai" ? <PlatformAi /> : tab === "billing" ? <PlatformBilling /> : tab === "log" ? <PlatformLog /> : (
+      {tab === "features" ? <section className="panel"><FeatureSwitches path="/platform/features" scope="platform" /></section> : tab === "ai" ? <PlatformAi /> : tab === "billing" ? <PlatformBilling /> : tab === "monitoring" ? <PlatformMonitoring /> : tab === "log" ? <PlatformLog /> : (
         <>
           <div className="platform-toolbar">
             <div className="invoice-filters" role="group" aria-label="Tila">

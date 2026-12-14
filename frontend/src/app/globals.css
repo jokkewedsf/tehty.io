@@ -1018,3 +1018,10 @@ fieldset { min-width: 0; }
 .category-list input[type="color"] { width: 44px; height: 40px; padding: 2px; }
 .status-setting { align-items: end; }
 .category-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+/* Ylläpito > Seuranta: grouped server errors. */
+.error-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.error-list li { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.error-list li > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.error-list code { font-size: 0.82rem; color: var(--muted); }
+@media (max-width: 640px) { .error-list li { flex-direction: column; } }
