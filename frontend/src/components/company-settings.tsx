@@ -172,7 +172,7 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
             <Field label="Yksi toimiala riville (esim. Taloyhtiöt)"><textarea name="divisions" rows={3} defaultValue={s.jobs.divisions.join("\n")} /></Field>
             <p className="hint">Työlle voi valita toimialan, ja työlistaa voi suodattaa sillä.</p>
           </fieldset>
-          {canEdit ? <button type="submit" className="primary-button" disabled={busy}>Tallenna</button> : <p className="hint">Asetuksia muuttaa yrityksen omistaja.</p>}
+          {canEdit ? <button type="submit" className="primary-button" disabled={busy}>Tallenna työaika- ja työasetukset</button> : <p className="hint">Asetuksia muuttaa yrityksen omistaja.</p>}
           {notice && <p className="hint" role="status">{notice}</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
         </form>
