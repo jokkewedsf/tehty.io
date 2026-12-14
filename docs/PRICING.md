@@ -38,6 +38,26 @@ A company with 5 technicians who each write a daily diary with photos (5 × 20 �
 
 Yritys looks expensive on AI, but large companies rarely use all of it, and the extra users and the yearly price make up for it. If the first months show heavy use, lower Yritys to 1 000 credits.
 
+### Oma palvelin (own server): the top plan, sold by us
+
+For larger companies, housing companies' maintenance firms and public-sector buyers who ask for their data on a server of their own. It is still SaaS: we run, back up and update it; the customer only uses it.
+
+| | **Oma palvelin** |
+| --- | --- |
+| Price per month | 790 € (658 € paid yearly) |
+| One-time setup | 2 500 € |
+| Users included | 50, extra user 6 € |
+| AI drafts per month | 3 000 credits |
+| Files | 500 GB |
+| Everything in Yritys | ✓ |
+| Own server and own database (EU), own address or domain | ✓ |
+| Updates scheduled with the customer, named contact person | ✓ |
+
+- **Not self-service.** The owner sees the plan in Asetukset > Paketti with "Sovitaan myynnin kanssa"; only a platform admin can set it (Ylläpito), after the contract and setup.
+- **Our running cost (*estimate*, check current prices):** a web service and a managed PostgreSQL database on Render in the EU, roughly 60–120 € a month together, plus AI use (up to about 150 € if all 3 000 credits are used) and about half a day of work a month. That leaves roughly 450–550 € a month. The setup fee pays for setting it up and moving the data (about 2–3 days).
+- **Why this plan sells:** it answers "where is our data and who else is on the server?", which large customers and tenders ask; it raises the average price without building another product; and the same code runs it, so there is nothing separate to maintain.
+- How to set one up: DEPLOYMENT.md, "Oma palvelin".
+
 **Kokeilu (trial):** 30 days of Pro, 100 credits, up to 5 users, no card needed. When it ends, the company picks a plan; until then, data is read-only for 30 days and then deleted (GDPR).
 
 ### What is in each plan

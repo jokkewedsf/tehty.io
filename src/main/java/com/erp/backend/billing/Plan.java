@@ -13,7 +13,12 @@ public enum Plan {
     DEMO("Demo", "0", 25, "0", 100, 25, false),
     PERUS("Perus", "59", 3, "12", 50, 5, true),
     PRO("Pro", "129", 10, "10", 400, 25, true),
-    YRITYS("Yritys", "249", 25, "8", 1200, 100, true);
+    YRITYS("Yritys", "249", 25, "8", 1200, 100, true),
+    /**
+     * Oma palvelin: everything in Yritys on the company's own server and database, run and updated by us.
+     * Agreed with sales (setup fee, contract); only a platform admin can set it, the owner can't pick it.
+     */
+    OMA_PALVELIN("Oma palvelin", "790", 50, "6", 3000, 500, true);
 
     /** What a plan unlocks beyond Perus. Data from a locked feature stays readable; only changes are refused. */
     public enum Feature {
@@ -35,6 +40,9 @@ public enum Plan {
 
         public String label() { return label; }
     }
+
+    /** One-time setup of a company's own server (Oma palvelin), VAT 0 %. */
+    public static final BigDecimal DEDICATED_SETUP_FEE = new BigDecimal("2500.00");
 
     public static final BigDecimal AI_PACK_PRICE = new BigDecimal("49.00");
     public static final int AI_PACK_CREDITS = 500;
@@ -61,7 +69,7 @@ public enum Plan {
     public Set<Feature> features() {
         return switch (this) {
             case PERUS -> EnumSet.noneOf(Feature.class);
-            case YRITYS -> EnumSet.allOf(Feature.class);
+            case YRITYS, OMA_PALVELIN -> EnumSet.allOf(Feature.class);
             default -> EnumSet.complementOf(EnumSet.of(Feature.CUSTOM_DOMAIN, Feature.INTEGRATIONS));
         };
     }
@@ -88,6 +96,12 @@ public enum Plan {
     public int aiCredits() { return aiCredits; }
     public int storageGb() { return storageGb; }
     public boolean paid() { return paid; }
+
+    /** Whether the owner can choose the plan in Asetukset > Paketti; Oma palvelin is agreed with sales. */
+    public boolean selfService() { return paid && this != OMA_PALVELIN; }
+
+    /** One-time setup fee, VAT 0 %; zero for plans that need none. */
+    public BigDecimal setupFee() { return this == OMA_PALVELIN ? DEDICATED_SETUP_FEE : BigDecimal.ZERO.setScale(2); }
 
     public static Plan of(String value) {
         try {
