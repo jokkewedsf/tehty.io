@@ -104,6 +104,7 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
       calendar: { dayStart: text("dayStart"), dayEnd: text("dayEnd"), categories: cats.filter((c) => c.name.trim()) },
       jobs: { statusLabels: labels, hiddenFromTechnicians: STATUS_KEYS.map(([k]) => k).filter((k) => data.get(`hide-${k}`) === "on"),
         divisions: lines(String(data.get("divisions") ?? "")) },
+      sms: { dayBeforeReminder: data.get("dayBeforeReminder") === "on", sender: text("smsSender") || null },
     };
     setBusy(true);
     setError("");
@@ -171,6 +172,12 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
             <legend>Toimialat</legend>
             <Field label="Yksi toimiala riville (esim. Taloyhtiöt)"><textarea name="divisions" rows={3} defaultValue={s.jobs.divisions.join("\n")} /></Field>
             <p className="hint">Työlle voi valita toimialan, ja työlistaa voi suodattaa sillä.</p>
+          </fieldset>
+          <fieldset disabled={!canEdit} className="form-section">
+            <legend>Tekstiviestit asiakkaille</legend>
+            <label className="check"><input type="checkbox" name="dayBeforeReminder" defaultChecked={s.sms?.dayBeforeReminder ?? false} /> Muistuta asiakasta tekstiviestillä edellisenä iltana klo 17 (aika ja osoite)</label>
+            <Field label="Lähettäjän nimi (enintään 11 merkkiä, ei ääkkösiä)"><input name="smsSender" maxLength={11} pattern="[A-Za-z0-9 ]{1,11}" defaultValue={s.sms?.sender ?? ""} placeholder="esim. Kattomestari" /></Field>
+            <p className="hint">Asentaja voi lisäksi lähettää työkortilta viestin &quot;saapuu noin 20 minuutin kuluttua&quot;. Viestit menevät asiakaskortin matkapuhelinnumeroon.</p>
           </fieldset>
           {canEdit ? <button type="submit" className="primary-button" disabled={busy}>Tallenna työaika- ja työasetukset</button> : <p className="hint">Asetuksia muuttaa yrityksen omistaja.</p>}
           {notice && <p className="hint" role="status">{notice}</p>}

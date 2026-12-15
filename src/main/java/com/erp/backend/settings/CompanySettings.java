@@ -8,7 +8,7 @@ import java.util.Map;
  * A company's settings (Asetukset), as in Jobi's admin screens. Every part has a default, so a company
  * that never opens the settings works as before. Stored as JSON (company_settings).
  */
-public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs) {
+public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs, Sms sms) {
 
     /** Invoices: a second bank account, website, default late-payment interest and purchase margin, trade names. */
     public record Invoicing(String secondIban, String secondBic, String website, BigDecimal lateInterest, BigDecimal purchaseMarginPercent,
@@ -31,6 +31,10 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
     public record Jobs(Map<String, String> statusLabels, List<String> hiddenFromTechnicians, List<String> divisions) {
     }
 
+    /** Text messages to customers: a reminder the day before a visit, and the sender name shown on the phone. */
+    public record Sms(boolean dayBeforeReminder, String sender) {
+    }
+
     public static final String DEFAULT_REMINDER = "Hei! Laskunne on erääntynyt. Pyydämme maksamaan laskun pikaisesti laskun viitenumeroa käyttäen. "
         + "Jos olette jo maksaneet laskun, tämä muistutus on aiheeton.";
 
@@ -40,6 +44,7 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
             new TimeRules(0, "08:00", "16:00", 30, false, false, false, List.of("Peräkärry", "Yli 80 kg kuorma", "Raskas kuorma")),
             new Calendar("07:00", "17:00", List.of(new Category("Suunnittelu", "#14b8a6"), new Category("Asennustyö", "#3b82f6"),
                 new Category("Purkutyö", "#f59e0b"), new Category("Rakentaminen", "#22c55e"))),
-            new Jobs(Map.of(), List.of(), List.of()));
+            new Jobs(Map.of(), List.of(), List.of()),
+            new Sms(false, null));
     }
 }

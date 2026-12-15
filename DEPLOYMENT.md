@@ -242,3 +242,17 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 The office downloads the account statement from the online bank and imports it. Supported: ISO 20022 statements and notifications (camt.053, camt.054, XML) and the Finnish reference payment file (viitesiirto, 90-character records). Payments are matched by reference number (Finnish or RF); a preview comes first. Each payment is booked once (by the bank's archive id), so importing the same file twice is safe. Partial payments add up; the invoice turns paid when the total is covered. Payments with no matching invoice are kept as unmatched.
 
 A live bank connection (an account information service under PSD2) can later feed the same matching without files; it needs an agreement with a licensed provider.
+
+## Text messages (SMS)
+
+Customers can get two messages: "on the way" (the technician taps "Ilmoita tulosta" on the job card and picks 10–45 min) and, if the company turns it on under Asetukset > Työaika ja työt, a reminder at 17.00 the evening before a visit with the time and address. Messages go to the customer card's mobile number; landlines are refused. The sender name is the company's own (up to 11 plain letters) or its name shortened.
+
+Set `SMS_PROVIDER` on the server:
+
+| Value | Also set | Notes |
+|---|---|---|
+| `log` (default) | – | Nothing is sent; messages are written to the log. |
+| `gatewayapi` | `SMS_API_TOKEN` | GatewayAPI (EU). |
+| `twilio` | `SMS_ACCOUNT_SID`, `SMS_API_TOKEN` | Twilio. |
+
+Messages are queued and sent in the background with retries; each job's messages are listed at `GET /api/v1/projects/{id}/sms`. Both providers' requests follow their public REST APIs as I know them and have only been tested against a local stand-in, so send a test message before going live. SMS costs per message: decide whether plans include a quota.

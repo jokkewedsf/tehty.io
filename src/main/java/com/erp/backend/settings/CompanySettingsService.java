@@ -84,7 +84,8 @@ public class CompanySettingsService {
         var j = s.jobs() == null ? d.jobs() : s.jobs();
         j = new CompanySettings.Jobs(j.statusLabels() == null ? Map.of() : j.statusLabels(), j.hiddenFromTechnicians() == null ? List.of() : j.hiddenFromTechnicians(),
             j.divisions() == null ? List.of() : j.divisions());
-        return new CompanySettings(i, t, c, j);
+        var sms = s.sms() == null ? d.sms() : s.sms();
+        return new CompanySettings(i, t, c, j, sms);
     }
 
     private static CompanySettings validate(CompanySettings s) {
@@ -130,7 +131,11 @@ public class CompanySettingsService {
         });
         for (String hidden : j.hiddenFromTechnicians()) if (!STATUSES.contains(hidden)) throw bad("Tuntematon työn tila: " + hidden);
         var jobs = new CompanySettings.Jobs(labels, List.copyOf(j.hiddenFromTechnicians()), clean(j.divisions(), 30, 60, "Toimialoja voi olla enintään 30."));
-        return new CompanySettings(invoicing, timeRules, calendar, jobs);
+        String sender = blank(s.sms().sender());
+        // Operators show at most 11 letters or digits as the sender of a text message.
+        if (sender != null && !sender.matches("[A-Za-z0-9 ]{1,11}")) throw bad("Tekstiviestin lähettäjä: enintään 11 kirjainta tai numeroa (ei ääkkösiä).");
+        var sms = new CompanySettings.Sms(s.sms().dayBeforeReminder(), sender);
+        return new CompanySettings(invoicing, timeRules, calendar, jobs, sms);
     }
 
     private static List<String> clean(List<String> values, int max, int length, String tooMany) {
