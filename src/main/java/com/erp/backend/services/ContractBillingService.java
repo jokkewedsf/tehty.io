@@ -27,6 +27,10 @@ import java.util.List;
 @Service
 public class ContractBillingService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.push.PushService push;
+
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final ProjectRepository projectRepository;
@@ -169,7 +173,12 @@ public class ContractBillingService {
     /** The customer answers on the approval page. */
     @Transactional
     public ExtraWork respond(String token, boolean approved, String name) {
-        return decide(byToken(token), approved, name);
+        ExtraWork work = decide(byToken(token), approved, name);
+        Long tenantId = work.getTenant().getId();
+        push.notify(tenantId, push.office(tenantId), approved ? "Lisätyö hyväksytty" : "Lisätyö hylätty",
+            (work.getProject() != null ? work.getProject().getName() + ": " : "") + work.getTitle() + " – " + name.strip(),
+            java.util.Map.of("type", "extra-work", "jobId", work.getProject() == null ? "" : String.valueOf(work.getProject().getId())));
+        return work;
     }
 
     private ExtraWork decide(ExtraWork work, boolean approved, String name) {

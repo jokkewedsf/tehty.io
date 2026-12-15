@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kenttä</string>
+    <string name="title_activity_main">Kenttä</string>
+    <string name="package_name">io.tehty.kentta</string>
+    <string name="custom_url_scheme">io.tehty.kentta</string>
+</resources>

@@ -1,0 +1,7 @@
+node_modules/
+ios/App/Pods/
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/
+android/app/google-services.json
