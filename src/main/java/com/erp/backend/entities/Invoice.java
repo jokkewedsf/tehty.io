@@ -110,6 +110,13 @@ public class Invoice {
     @Column(name = "reminded_at")
     private java.time.Instant remindedAt;
 
+    /** Paid so far, from bank statements or marked by hand; null until the first payment. */
+    @Column(name = "paid_amount", precision = 12, scale = 2)
+    private BigDecimal paidAmount;
+
+    @Column(name = "paid_on")
+    private LocalDate paidOn;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

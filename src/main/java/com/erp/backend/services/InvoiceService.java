@@ -195,7 +195,11 @@ public class InvoiceService {
         if (invoice.getStatus() == InvoiceStatus.DRAFT) throw new IllegalStateException("Luonnosta ei voi merkitä maksetuksi. Viimeistele lasku ensin.");
         boolean wasPaid = invoice.getStatus() == InvoiceStatus.PAID;
         invoice.setStatus(InvoiceStatus.PAID);
-        if (!wasPaid) webhookEvents.invoicePaid(invoice);
+        if (!wasPaid) {
+            invoice.setPaidAmount(invoice.getTotal());
+            invoice.setPaidOn(LocalDate.now());
+            webhookEvents.invoicePaid(invoice);
+        }
         return invoiceRepository.save(invoice);
     }
 

@@ -1,9 +1,10 @@
 "use client";
 
+import { BankImport } from "./bank-import";
 import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
-import { request } from "@/lib/api";
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
+import { currentSession, request } from "@/lib/api";
 import { downloadInvoicePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
@@ -627,6 +628,7 @@ export function Invoices({ search }: { search: string }) {
   const [filter, setFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const save = useSave(query.reload);
   const rows = (query.data ?? []).filter((invoice) => (filter === "ALL" || invoice.status === filter) && `${invoice.number} ${invoice.customerName} ${invoice.projectName}`.toLowerCase().includes(search.toLowerCase()));
   const selected = (query.data ?? []).find((invoice) => invoice.id === selectedId) ?? rows[0];
@@ -634,7 +636,11 @@ export function Invoices({ search }: { search: string }) {
   return (
     <div className="page-content invoice-page">
       <div className="module-heading"><div><p className="eyebrow">Laskutus</p><h1>Laskut</h1><p className="subheading">ALV 25,5 %, viitenumero ja eräpäivä. Maksu jää muistiin.</p></div>
-        <button className="primary-button" type="button" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Uusi lasku</button></div>
+        <div className="quick-create">
+          {currentSession()?.mode === "api" && <button className="ghost-button" type="button" onClick={() => setImporting(true)}><Landmark size={16} aria-hidden="true" /> Tuo tiliote</button>}
+          <button className="primary-button" type="button" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Uusi lasku</button>
+        </div></div>
+      {importing && <BankImport onClose={() => setImporting(false)} onDone={() => void query.reload()} />}
       {creating && <NewInvoiceDialog onClose={() => setCreating(false)} onCreated={(created) => { setCreating(false); setFilter("ALL"); setSelectedId(created.id); void query.reload(); }} />}
       <StateMessage loading={query.loading} error={query.error} empty={!query.loading && (query.data ?? []).length === 0} onRetry={() => void query.reload()} />
       <div className="invoice-filters">
@@ -669,6 +675,10 @@ export function Invoices({ search }: { search: string }) {
               <h2>{selected.customerName}</h2>
               <StatusBadge status={selected.status} />
               <div className="kv"><span>Eräpäivä</span><b>{fiDate(selected.dueDate)}</b></div>
+              {selected.paidAmount != null && selected.status !== "PAID" && Number(selected.paidAmount) > 0 && (
+                <div className="kv"><span>Maksettu</span><b>{formatEuro(Number(selected.paidAmount))} / {formatEuro(selected.total)}</b></div>
+              )}
+              {selected.status === "PAID" && selected.paidOn && <div className="kv"><span>Maksettu</span><b>{fiDate(selected.paidOn)}</b></div>}
               <div className="kv"><span>Maksuehto</span><b>{selected.paymentTerms}</b></div>
               <div className="kv"><span>Viitenumero</span><b>{formatViite(selected.reference)}</b></div>
               {selected.remindedAt && <div className="kv"><span>Muistutettu</span><b>{new Date(selected.remindedAt).toLocaleDateString("fi-FI")}</b></div>}
