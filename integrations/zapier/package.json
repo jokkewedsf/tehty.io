@@ -1,0 +1,16 @@
+{
+  "name": "kentta-zapier",
+  "version": "1.0.0",
+  "description": "Kenttä for Zapier: triggers on invoices, jobs, quotes and surveys; create customers and jobs; find customers.",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.4.0"
+  }
+}

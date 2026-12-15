@@ -103,13 +103,36 @@ public class Webhooks {
     @Transactional
     public Created create(User user, String url, List<String> events) {
         requireOwner(user);
+        return createHook(user, url, events);
+    }
+
+    /**
+     * A subscription from an automation service (Zapier "REST hooks"): the owner, or an API key with
+     * write access, subscribes one event to one address and removes it when the automation is turned off.
+     */
+    @Transactional
+    public Created subscribe(User user, String url, String event) {
+        requireOwnerOrWriteKey(user);
+        if (event == null || !EVENTS.contains(event)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tuntematon tapahtuma.");
+        return createHook(user, url, List.of(event));
+    }
+
+    @Transactional
+    public void unsubscribe(User user, long id) {
+        requireOwnerOrWriteKey(user);
+        WebhookRows.Hook hook = own(user, id);
+        hooks.delete(hook);
+        audit.record("WEBHOOK_DELETED", "Webhook", id, hook.getUrl());
+    }
+
+    private Created createHook(User user, String url, List<String> events) {
         plans.require(user.getTenant(), Plan.Feature.INTEGRATIONS);
         URI uri = targets.check(url);
         if (events == null || events.isEmpty() || !EVENTS.containsAll(events)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valitse tapahtumat: " + String.join(", ", EVENTS.stream().sorted().toList()) + ".");
         }
-        if (hooks.findByTenantIdOrderByCreatedAtDesc(user.getTenant().getId()).size() >= 10) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Yrityksellä voi olla enintään 10 webhookia.");
+        if (hooks.findByTenantIdOrderByCreatedAtDesc(user.getTenant().getId()).size() >= 25) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Yrityksellä voi olla enintään 25 webhookia.");
         }
         byte[] bytes = new byte[24];
         RANDOM.nextBytes(bytes);
@@ -247,6 +270,32 @@ public class Webhooks {
     private WebhookRows.Hook own(User user, long id) {
         return hooks.findById(id).filter((h) -> h.getTenantId().equals(user.getTenant().getId()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Webhookia ei löydy."));
+    }
+
+    private static void requireOwnerOrWriteKey(User user) {
+        boolean owner = user.getRole() == Role.OWNER && !user.isViaApiKey();
+        boolean writeKey = user.isViaApiKey() && user.getRole() == Role.OFFICE;
+        if (!owner && !writeKey) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tilaus vaatii kirjoitusoikeudella luodun API-avaimen.");
+    }
+
+    /** Example payloads, so an automation tool can show the fields before a real event happens. */
+    public static Map<String, Object> sample(String event) {
+        Map<String, Object> data = switch (event == null ? "" : event) {
+            case "invoice.created", "invoice.paid" -> Map.of("invoiceId", 1048, "number", "L-1048", "status", event.equals("invoice.paid") ? "PAID" : "SENT",
+                "total", 1506.00, "dueDate", "2026-12-31", "customerId", 12, "customerName", "Asunto Oy Esimerkki", "jobId", 2408);
+            case "job.completed" -> Map.of("jobId", 2408, "name", "Ilmalämpöpumpun asennus", "customerId", 12, "customerName", "Asunto Oy Esimerkki",
+                "siteAddress", "Esimerkkikatu 1, 00100 Helsinki");
+            case "quote.accepted" -> Map.of("quoteId", 77, "number", "T-1077", "title", "Kylpyhuoneremontti", "total", 12400.00, "customerId", 12,
+                "customerName", "Asunto Oy Esimerkki");
+            case "survey.answered" -> Map.of("surveyId", 5, "jobId", 2408, "stars", 5, "recommend", 10, "comment", "Siisti ja nopea työ.");
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tuntematon tapahtuma.");
+        };
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("id", "evt_sample_" + event.replace('.', '_'));
+        body.put("event", event);
+        body.put("createdAt", Instant.now().toString());
+        body.put("data", data);
+        return body;
     }
 
     private static void requireOwner(User user) {
