@@ -1,5 +1,6 @@
 "use client";
 
+import { fiDate, fiNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
@@ -53,16 +54,19 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
     <div className="page-content day-page">
       <div className="module-heading">
         <div>
-          <p className="eyebrow">{t("day.kicker", { date: day })}</p>
+          <p className="eyebrow">{t("day.kicker", { date: fiDate(day) })}</p>
           <h1>{t("day.today")}</h1>
           <p className="subheading">{t("day.intro")}</p>
         </div>
       </div>
-      <label className="tech-select">{t("day.technician")}
-        <select value={techId} onChange={(event) => setTechId(Number(event.target.value))}>
-          {techs.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
-        </select>
-      </label>
+      {/* A field worker sees their own day; the office can look at anyone's. */}
+      {(isAdmin || !techs.some((tech) => tech.id === session.userId)) && (
+        <label className="tech-select">{t("day.technician")}
+          <select value={techId} onChange={(event) => setTechId(Number(event.target.value))}>
+            {techs.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
+          </select>
+        </label>
+      )}
       <StateMessage loading={projects.loading || technicians.loading} error={projects.error || technicians.error} empty={!projects.loading && jobs.length === 0} onRetry={() => void projects.reload()} />
       <div className="day-list">
         {jobs.map((project) => {
@@ -274,7 +278,7 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               </label>
             )}
             {running ? <button className="tap" type="button" onClick={() => void stopTimer()}><Square size={18} aria-hidden="true" /> {t("sheet.stopTimer")}</button> : <button className="tap" type="button" onClick={startTimer}><Timer size={18} aria-hidden="true" /> {t("sheet.startTimer")}</button>}
-            {(timesheets.data ?? []).map((entry) => <div className="kv" key={entry.id}><span>{entry.workDate} · {entry.description || "Tunnit"}{entry.budgetLineCode ? ` · ${entry.budgetLineCode}` : ""}</span><b>{entry.totalHours} h</b></div>)}
+            {(timesheets.data ?? []).map((entry) => <div className="kv" key={entry.id}><span>{fiDate(entry.workDate)} · {entry.description || "Tunnit"}{entry.budgetLineCode ? ` · ${entry.budgetLineCode}` : ""}</span><b>{fiNumber(entry.totalHours)} h</b></div>)}
           </section>
           <section className="panel">
             <h2>{t("sheet.materials")}</h2>

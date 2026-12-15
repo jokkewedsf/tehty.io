@@ -1,5 +1,6 @@
 "use client";
 
+import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useState } from "react";
 import { Plus } from "lucide-react";
 import { request } from "@/lib/api";
@@ -87,7 +88,7 @@ export function CostPanel({ projectId, version, onChanged }: { projectId: number
                   {data.lines.map((line) => (
                     <tr key={line.id}>
                       <td><b>{line.code}</b></td>
-                      <td>{line.name}<span>{COST_TYPE_LABEL[line.costType]}{line.budgetHours != null ? ` · ${line.actualHours} / ${line.budgetHours} h` : ""}</span></td>
+                      <td>{line.name}<span>{COST_TYPE_LABEL[line.costType]}{line.budgetHours != null ? ` · ${fiNumber(line.actualHours)} / ${fiNumber(line.budgetHours)} h` : ""}</span></td>
                       <td>{formatEuro(line.budget)}</td>
                       <td>{formatEuro(line.actual)}</td>
                       <td className={line.remaining < 0 ? "over" : undefined}>{formatEuro(line.remaining)}</td>
@@ -103,7 +104,7 @@ export function CostPanel({ projectId, version, onChanged }: { projectId: number
                   {data.unbookedActual > 0 && (
                     <tr className="unbooked">
                       <td>–</td>
-                      <td>Kohdistamatta<span>{data.unbookedHours > 0 ? `${data.unbookedHours} h · ` : ""}valitse rivi tunneille ja materiaaleille alla</span></td>
+                      <td>Kohdistamatta<span>{data.unbookedHours > 0 ? `${fiNumber(data.unbookedHours)} h · ` : ""}valitse rivi tunneille ja materiaaleille alla</span></td>
                       <td>–</td>
                       <td>{formatEuro(data.unbookedActual)}</td>
                       <td>–</td>
@@ -120,7 +121,7 @@ export function CostPanel({ projectId, version, onChanged }: { projectId: number
               <h3 className="purchase-subhead">Ostolaskuista kohdistettu</h3>
               {(purchases.data ?? []).map((purchase) => (
                 <div className="kv" key={purchase.id}>
-                  <span>{purchase.invoiceDate} · {purchase.supplierName} {purchase.invoiceNumber}{purchase.budgetLineCode ? ` · ${purchase.budgetLineCode}` : " · kohdistamatta riville"}{purchase.description ? ` · ${purchase.description}` : ""}</span>
+                  <span>{fiDate(purchase.invoiceDate)} · {purchase.supplierName} {purchase.invoiceNumber}{purchase.budgetLineCode ? ` · ${purchase.budgetLineCode}` : " · kohdistamatta riville"}{purchase.description ? ` · ${purchase.description}` : ""}</span>
                   <b>{formatEuro(purchase.amount)}</b>
                 </div>
               ))}

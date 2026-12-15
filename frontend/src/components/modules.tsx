@@ -1,5 +1,6 @@
 "use client";
 
+import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
@@ -81,7 +82,7 @@ export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (sec
         <div>
           <p className="eyebrow">{dashboard.data ? `${dashboard.data.companyName} · Y-tunnus ${dashboard.data.businessId}` : "\u00a0"}</p>
           <h1>Hei {userName.split(" ")[0]}</h1>
-          <p className="subheading">Pyyntö, tarjous, työ ja lasku samassa ketjussa.</p>
+          <p className="subheading home-date">{new Date().toLocaleDateString("fi-FI", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
         <div className="quick-create">
           {isAdmin && <button className="primary-button" type="button" onClick={() => onOpen("Tarjoukset")}><Plus size={16} /> Uusi tarjous</button>}
@@ -94,7 +95,7 @@ export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (sec
         <button className="summary-card" type="button" onClick={() => onOpen("Työt")}><CalendarCheck className="card-icon" size={22} /><span>Käynnissä tänään</span><strong>{dashboard.data?.todayJobCount ?? (projects.data ?? []).filter((item) => item.status === "ACTIVE").length}</strong><small>Aktiiviset työmaat</small></button>
         {isAdmin ? (
           <>
-            <button className="summary-card" type="button" onClick={() => onOpen("Tunnit")}><Clock className="card-icon" size={22} /><span>Tunnit ilman laskua</span><strong>{dashboard.data?.unbilledHours ?? "–"} h</strong><small>Ei vielä laskutettu</small></button>
+            <button className="summary-card" type="button" onClick={() => onOpen("Tunnit")}><Clock className="card-icon" size={22} /><span>Tunnit ilman laskua</span><strong>{dashboard.data?.unbilledHours != null ? fiNumber(dashboard.data.unbilledHours, 1) : "–"} h</strong><small>Ei vielä laskutettu</small></button>
             <button className="summary-card" type="button" onClick={() => onOpen("Tarjoukset")}><FileText className="card-icon" size={22} /><span>Avoimet tarjoukset</span><strong>{dashboard.data?.openQuoteCount ?? "–"}</strong><small>Luonnos tai lähetetty</small></button>
             <button className="summary-card" type="button" onClick={() => onOpen("Laskut")}><AlertCircle className="card-icon bad" size={22} /><span>Erääntyneet</span><strong>{formatEuro(overdueSum)}</strong><small>{overdue.length} laskua</small></button>
           </>
@@ -135,7 +136,7 @@ export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (sec
           <StateMessage loading={tasks.loading} error={tasks.error} empty={(tasks.data ?? []).length === 0} onRetry={() => void tasks.reload()} />
           <div className="task-list">
             {(tasks.data ?? []).slice(0, 5).map((task) => (
-              <div className="task-row" key={task.id}><span className="task-text">{task.title}</span><span className="task-date">{task.dueDate}</span></div>
+              <div className="task-row" key={task.id}><span className="task-text">{task.title}</span><span className="task-date">{fiDate(task.dueDate)}</span></div>
             ))}
           </div>
         </section>
@@ -231,7 +232,7 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
   const save = useSave(query.reload);
   const selected = rows.find((item) => item.id === selectedId) ?? query.data?.find((item) => item.id === selectedId) ?? null;
   return (
-    <ModuleFrame title="Työt" kicker="Työmääräys" text="Tunnit ja materiaalit kirjataan työlle, ja niistä syntyy lasku." action="Uusi työ" onAction={() => setCreating(true)}>
+    <ModuleFrame title="Työt" kicker="Työmääräys" text="Tunnit ja materiaalit kirjataan työlle, ja niistä syntyy lasku." action="Uusi työ" onAction={() => setCreating(true)} compact={Boolean(selected)}>
       {selected ? (
         <>
           <button className="back-link" type="button" onClick={() => setSelectedId(null)}><ArrowLeft size={16} /> Kaikki työt</button>
@@ -326,7 +327,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
   const phone = contacts.data?.find((contact) => contact.phone)?.phone ?? null;
   const tiles: { id: HubSection; label: string; icon: React.ReactNode; badge?: string | null; tone?: "warn" | "bad" | "good" | null; show: boolean }[] = [
     { id: "info", label: "Tiedot", icon: <Info size={20} />, badge: summary?.contacts ? String(summary.contacts) : null, show: true },
-    { id: "work", label: "Tunnit ja materiaalit", icon: <Clock size={20} />, badge: hours ? `${hours} h` : null, show: true },
+    { id: "work", label: "Tunnit ja materiaalit", icon: <Clock size={20} />, badge: hours ? `${fiNumber(hours, 1)} h` : null, show: true },
     { id: "tasks", label: "Tehtävät", icon: <ListChecks size={20} />, badge: summary?.tasksTotal ? `${summary.tasksDone}/${summary.tasksTotal}` : null, show: true },
     { id: "forms", label: "Lomakkeet", icon: <ClipboardCheck size={20} />, badge: summary?.formsTotal ? `${summary.formsDone}/${summary.formsTotal}` : null,
       tone: summary && summary.formsTotal > summary.formsDone ? "warn" : null, show: true },
@@ -376,7 +377,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
         </div>
         <div className="job-stats">
           <div><span>Eteneminen</span><b>{project.progressPercent} %</b><i className="progress-meter"><i style={{ width: `${Math.min(100, project.progressPercent)}%` }} /></i></div>
-          <div><span>Tunnit</span><b>{hours} h</b></div>
+          <div><span>Tunnit</span><b>{fiNumber(hours, 1)} h</b></div>
           {isAdmin && <div><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>}
           {isAdmin && summary?.marginPercent !== null && summary?.marginPercent !== undefined && <div><span>Kate</span><b>{summary.marginPercent} %</b></div>}
         </div>
@@ -406,7 +407,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
               <div><dt>Työnumero</dt><dd>{project.code}</dd></div>
               <div><dt>Asiakas</dt><dd>{project.clientName}</dd></div>
               <div><dt>Osoite</dt><dd>{project.siteAddress || "–"}</dd></div>
-              <div><dt>Aikataulu</dt><dd>{project.startDate} – {project.endDate}</dd></div>
+              <div><dt>Aikataulu</dt><dd>{fiDate(project.startDate)} – {fiDate(project.endDate)}</dd></div>
               {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{project.scheduledStart.slice(0, 16).replace("T", " klo ")}</dd></div>}
               {project.billingMode && isAdmin && <div><dt>Laskutus</dt><dd>{project.billingMode === "FIXED_PRICE" ? "Urakka" : "Laskutustyö"}</dd></div>}
             </dl>
@@ -439,9 +440,9 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           <StateMessage loading={timesheets.loading} error={timesheets.error} empty={(timesheets.data ?? []).length === 0} onRetry={() => void timesheets.reload()} />
           {(timesheets.data ?? []).map((entry) => (
             <div className="kv booked-row" key={entry.id}>
-              <span>{entry.workDate} · {entry.description || entry.workTypeName}{!isAdmin && entry.budgetLineCode ? ` · ${entry.budgetLineCode}` : ""}</span>
+              <span>{fiDate(entry.workDate)} · {entry.description || entry.workTypeName}{!isAdmin && entry.budgetLineCode ? ` · ${entry.budgetLineCode}` : ""}</span>
               {isAdmin && lines.length > 0 && <RebookSelect lines={lines} value={entry.budgetLineId} disabled={save.saving} onChange={(lineId) => void save.run(async () => { await request("PUT", `/projects/${project.id}/timesheets/${entry.id}/budget-line`, { budgetLineId: lineId }); })} />}
-              <b>{entry.totalHours} h</b>
+              <b>{fiNumber(entry.totalHours)} h</b>
             </div>
           ))}
           <form className="inline-form entry-form" onSubmit={(event) => {
@@ -514,7 +515,7 @@ export function Tasks({ search }: { search: string }) {
       <div className="module-list panel">
         {rows.map((task) => (
           <button className="module-row row-button" type="button" key={task.id} onClick={() => setEditing(task)}>
-            <div><b>{task.title}</b><span>{task.projectName || "Ei työtä"} · {task.dueDate}{task.assigneeName ? ` · ${task.assigneeName}` : ""}</span></div>
+            <div><b>{task.title}</b><span>{task.projectName || "Ei työtä"} · {fiDate(task.dueDate)}{task.assigneeName ? ` · ${task.assigneeName}` : ""}</span></div>
             <StatusBadge status={task.status} /><ArrowUpRight size={16} />
           </button>
         ))}
@@ -647,7 +648,7 @@ export function Invoices({ search }: { search: string }) {
             <button className={selected?.id === invoice.id ? "invoice-row active" : "invoice-row"} type="button" key={invoice.id} onClick={() => setSelectedId(invoice.id)}>
               <div><b>{invoice.number}</b><span>{invoice.projectName}</span></div>
               <div><b>{invoice.customerName}</b><span className={`invoice-status ${invoice.status.toLowerCase()}`}>{labelStatus(invoice.status)}</span></div>
-              <span>{invoice.dueDate}</span>
+              <span>{fiDate(invoice.dueDate)}</span>
               <strong>{formatEuro(invoice.total)}</strong>
             </button>
           ))}
@@ -667,7 +668,7 @@ export function Invoices({ search }: { search: string }) {
               <p className="section-kicker">{selected.number}</p>
               <h2>{selected.customerName}</h2>
               <StatusBadge status={selected.status} />
-              <div className="kv"><span>Eräpäivä</span><b>{selected.dueDate}</b></div>
+              <div className="kv"><span>Eräpäivä</span><b>{fiDate(selected.dueDate)}</b></div>
               <div className="kv"><span>Maksuehto</span><b>{selected.paymentTerms}</b></div>
               <div className="kv"><span>Viitenumero</span><b>{formatViite(selected.reference)}</b></div>
               {selected.remindedAt && <div className="kv"><span>Muistutettu</span><b>{new Date(selected.remindedAt).toLocaleDateString("fi-FI")}</b></div>}
@@ -779,13 +780,14 @@ export function Settings({ canEdit, showAddress = false, onSaved }: { canEdit: b
   );
 }
 
-function ModuleFrame({ title, kicker, text, action, onAction, children }: { title: string; kicker: string; text: string; action: string; onAction?: () => void; children: React.ReactNode }) {
+function ModuleFrame({ title, kicker, text, action, onAction, children, compact = false }: { title: string; kicker: string; text: string; action: string; onAction?: () => void; children: React.ReactNode; compact?: boolean }) {
   return (
     <div className="page-content module-page">
-      <div className="module-heading">
+      {/* An open record (a job) has its own header; the list header would only repeat it. */}
+      {!compact && <div className="module-heading">
         <div><p className="eyebrow">{kicker}</p><h1>{title}</h1><p className="subheading">{text}</p></div>
         {action && <button className="primary-button" type="button" onClick={onAction}><Plus size={16} /> {action}</button>}
-      </div>
+      </div>}
       {children}
     </div>
   );
