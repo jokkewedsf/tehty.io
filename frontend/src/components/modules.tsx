@@ -5,7 +5,7 @@ import { BankImport } from "./bank-import";
 import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
-import { currentSession, request } from "@/lib/api";
+import { request } from "@/lib/api";
 import { downloadInvoicePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
@@ -345,7 +345,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
       tone: summary?.marginPercent === null || summary?.marginPercent === undefined ? null : summary.marginPercent < 0 ? "bad" : summary.marginPercent < 15 ? "warn" : "good", show: isAdmin },
     { id: "budget", label: "Budjetti", icon: <Calculator size={20} />, show: isAdmin },
     { id: "report", label: "Raportti", icon: <FileText size={20} />, show: isAdmin },
-    { id: "construction", label: "Rakentamisilmoitus", icon: <HardHat size={20} />, show: isAdmin && currentSession()?.mode === "api" },
+    { id: "construction", label: "Rakentamisilmoitus", icon: <HardHat size={20} />, show: isAdmin },
   ];
   const visibleTiles = tiles.filter((tile) => tile.show);
   const current = visibleTiles.find((tile) => tile.id === section) ?? visibleTiles[0];
@@ -640,7 +640,7 @@ export function Invoices({ search }: { search: string }) {
     <div className="page-content invoice-page">
       <div className="module-heading"><div><p className="eyebrow">Laskutus</p><h1>Laskut</h1><p className="subheading">ALV 25,5 %, viitenumero ja eräpäivä. Maksu jää muistiin.</p></div>
         <div className="quick-create">
-          {currentSession()?.mode === "api" && <button className="ghost-button" type="button" onClick={() => setImporting(true)}><Landmark size={16} aria-hidden="true" /> Tuo tiliote</button>}
+          <button className="ghost-button" type="button" onClick={() => setImporting(true)}><Landmark size={16} aria-hidden="true" /> Tuo tiliote</button>
           <button className="primary-button" type="button" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Uusi lasku</button>
         </div></div>
       {importing && <BankImport onClose={() => setImporting(false)} onDone={() => void query.reload()} />}

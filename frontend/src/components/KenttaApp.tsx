@@ -209,7 +209,7 @@ function App() {
                 if (token && isNativeApp()) void request("DELETE", `/me/devices?token=${encodeURIComponent(token)}`).catch(() => undefined).finally(done);
                 else done();
               }}
-              onConnectPhone={session.mode === "api" && !isNativeApp() ? () => setConnectingPhone(true) : undefined} />
+              onConnectPhone={!isNativeApp() ? () => setConnectingPhone(true) : undefined} />
           </div>
         </aside>
         {open && <button className="sidebar-scrim" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko" />}
