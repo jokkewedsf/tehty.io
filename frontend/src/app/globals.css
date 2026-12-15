@@ -1146,3 +1146,35 @@ td { padding: 11px 8px; }
   .app-frame .app-shell { align-items: flex-start; }
   .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 }
+
+/* Settings: tabs, sections and fields */
+.settings-parts { margin-bottom: 16px; flex-wrap: wrap; max-width: 100%; }
+.settings-parts button { padding: 8px 14px; font-size: 13.5px; min-height: 38px; }
+.settings-part .page-content { padding: 0; }
+.form-row input[type="checkbox"], .form-row input[type="radio"], .form-row input[type="color"] { width: auto; }
+input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+.settings-form select, .settings-form textarea, .settings-form input[type="time"] { width: 100%; min-height: 40px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.settings-form textarea { min-height: 72px; resize: vertical; line-height: 1.45; }
+.settings-form input { border-color: var(--line-strong); font-size: 14px; }
+.settings-form label { font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.settings-form label.check { color: var(--ink); font-size: 14px; font-weight: 450; min-height: 36px; }
+.form-section { padding: 14px 16px 16px; margin-top: 14px; gap: 10px; border-radius: var(--radius); }
+.form-section legend { font-size: 14px; padding: 0 6px; }
+.status-setting { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.status-setting label.check { padding-bottom: 2px; white-space: nowrap; }
+.settings-form .primary-button { margin-top: 14px; }
+.create-modal .modal-actions { margin-top: 18px; }
+@media (max-width: 640px) {
+  .status-setting { grid-template-columns: 1fr; }
+  .settings-parts { display: flex; overflow-x: auto; flex-wrap: nowrap; }
+  .settings-parts button { flex-shrink: 0; }
+}
+.work-type-margin { display: inline-flex; align-items: center; justify-content: center; min-width: 76px; height: 36px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13.5px; }
+.work-type-head span:last-child { text-align: center; }
+.settings-parts { display: flex; gap: 6px; border: 0; overflow: visible; background: transparent; }
+.settings-parts button { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-2); font-weight: 550; }
+.settings-parts button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+@media (max-width: 640px) {
+  .settings-parts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .settings-parts::-webkit-scrollbar { display: none; }
+}

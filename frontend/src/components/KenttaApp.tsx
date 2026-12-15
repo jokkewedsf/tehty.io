@@ -239,10 +239,16 @@ function App() {
             {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
-            {section === "Asetukset" && <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />}
-            {section === "Asetukset" && isAdmin && <InvoicingSettings canEdit={isOwner(session.role)} />}
-            {section === "Asetukset" && isAdmin && <WorkSettings canEdit={isOwner(session.role)} />}
-            {section === "Asetukset" && <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} />}
+            {section === "Asetukset" && (
+              <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))}
+                parts={[
+                  ...(isAdmin ? [
+                    { id: "invoicing", label: "Laskutus", node: <InvoicingSettings canEdit={isOwner(session.role)} /> },
+                    { id: "work", label: "Työaika ja työt", node: <WorkSettings canEdit={isOwner(session.role)} /> },
+                  ] : []),
+                  { id: "privacy", label: "Tietosuoja", node: <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} /> },
+                ]} />
+            )}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
             {section === "Ylläpito" && session.platformAdmin && <PlatformView />}
           </div>

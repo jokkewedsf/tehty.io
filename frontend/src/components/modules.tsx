@@ -699,8 +699,12 @@ export function Invoices({ search }: { search: string }) {
   );
 }
 
-export function Settings({ canEdit, showAddress = false, onSaved }: { canEdit: boolean; showAddress?: boolean; onSaved?: (company: Company) => void }) {
+export type SettingsPart = { id: string; label: string; node: React.ReactNode };
+
+/** Asetukset: one part at a time (company, pricing and the parts the app adds), not one long page. */
+export function Settings({ canEdit, showAddress = false, onSaved, parts = [] }: { canEdit: boolean; showAddress?: boolean; onSaved?: (company: Company) => void; parts?: SettingsPart[] }) {
   const company = useData<Company>("/company");
+  const [part, setPart] = useState("company");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -740,8 +744,15 @@ export function Settings({ canEdit, showAddress = false, onSaved }: { canEdit: b
 
   return (
     <ModuleFrame title="Asetukset" kicker={data?.name ?? "Yritys"} text="Yrityksen tiedot näkyvät tarjouksissa ja laskuissa. Lähetetyt laskut pitävät tiedot, joilla ne laadittiin." action="">
-      <StateMessage loading={company.loading} error={company.error} onRetry={() => void company.reload()} />
-      {data && !canEdit && (
+      <div className="segmented settings-parts" role="tablist" aria-label="Asetusten osat">
+        {[{ id: "company", label: "Yrityksen tiedot" }, { id: "pricing", label: "Työlajit ja hinnat" }, ...parts].map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={part === item.id} className={part === item.id ? "active" : ""} onClick={() => setPart(item.id)}>{item.label}</button>
+        ))}
+      </div>
+      {part === "pricing" && data && <WorkTypesPanel canEdit={canEdit} />}
+      {parts.filter((item) => item.id === part).map((item) => <div key={item.id} className="settings-part">{item.node}</div>)}
+      {part === "company" && <StateMessage loading={company.loading} error={company.error} onRetry={() => void company.reload()} />}
+      {part === "company" && data && !canEdit && (
         <section className="panel">
           <div className="kv"><span>Yritys</span><b>{data.name}</b></div>
           <div className="kv"><span>Y-tunnus</span><b>{data.businessId}</b></div>
@@ -753,7 +764,7 @@ export function Settings({ canEdit, showAddress = false, onSaved }: { canEdit: b
           <p className="subheading">Vain omistaja voi muuttaa yrityksen tietoja.</p>
         </section>
       )}
-      {data && canEdit && (
+      {part === "company" && data && canEdit && (
         <form className="panel settings-form" key={JSON.stringify(data)} onSubmit={submit}>
           {!data.iban && <p className="form-error">Lisää tilinumero. Ilman sitä laskuja ei voi luoda.</p>}
           <div className="settings-grid">
@@ -774,8 +785,7 @@ export function Settings({ canEdit, showAddress = false, onSaved }: { canEdit: b
           <div className="modal-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? "Tallennetaan…" : "Tallenna"}</button></div>
         </form>
       )}
-      {data && showAddress && <AddressPanel />}
-      {data && <WorkTypesPanel canEdit={canEdit} />}
+      {part === "company" && data && showAddress && <AddressPanel />}
     </ModuleFrame>
   );
 }
