@@ -13,7 +13,7 @@ type Absence = { id: number; userId: number; kind: string; startDate: string; en
   createdByName: string | null; decidedByName: string | null };
 type Expense = { id: number; userId: number; projectId: number | null; date: string; kind: string; quantity: number; unitPrice: number; amount: number;
   description: string | null; route: string | null; status: string; createdByName: string | null; decidedByName: string | null };
-type Pay = { userId: number; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null; dailyHours: number; wageGroup: string | null };
+type Pay = { userId: number; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null; dailyHours: number; wageGroup: string | null; taxNumber?: string | null };
 type Rates = { kmRate: number; dailyFull: number; dailyPartial: number; meal: number };
 type ApiKey = { id: number; name: string; prefix: string; access: string; createdByName: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null;
   expiresAt?: string | null };
@@ -54,6 +54,15 @@ function people(): { id: number; name: string; role: string; email: string }[] {
   const out = DEMO_USERS.map((u) => ({ id: u.userId, name: u.name, role: u.role, email: u.email }));
   TECHNICIANS.forEach((t) => { if (!out.some((p) => p.id === t.id)) out.push({ id: t.id, name: t.name, role: "TECHNICIAN", email: "" }); });
   return out;
+}
+
+/** For the construction report in the demo: people and their tax numbers. */
+export function demoPeople() {
+  return people();
+}
+
+export function demoTaxNumber(db: DemoDb, userId: number): string | null {
+  return state(db).pay.find((p) => p.userId === userId)?.taxNumber ?? null;
 }
 
 const nameOf = (id: number) => people().find((p) => p.id === id)?.name ?? "Käyttäjä";
@@ -210,7 +219,7 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       return { handled: true, result: people().map((p) => {
         const row = s.pay.find((x) => x.userId === p.id);
         return { userId: p.id, name: p.name, email: p.email, role: p.role, employeeNumber: row?.employeeNumber ?? null, hourlyWage: row?.hourlyWage ?? null,
-          hourlyCost: row?.hourlyCost ?? null, dailyHours: row?.dailyHours ?? 7.5, wageGroup: row?.wageGroup ?? null };
+          hourlyCost: row?.hourlyCost ?? null, dailyHours: row?.dailyHours ?? 7.5, wageGroup: row?.wageGroup ?? null, taxNumber: row?.taxNumber ?? null };
       }) };
     }
     const payMatch = path.match(/^\/workforce\/pay\/(\d+)$/);
@@ -219,7 +228,9 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       const userId = Number(payMatch[1]);
       const daily = num(record.dailyHours) ?? 7.5;
       if (daily < 0 || daily > 24) fail("Päivittäinen työaika 0–24 h.");
-      const row: Pay = { userId, employeeNumber: text(record.employeeNumber), hourlyWage: num(record.hourlyWage), hourlyCost: num(record.hourlyCost), dailyHours: daily, wageGroup: text(record.wageGroup) };
+      const tax = text(record.taxNumber)?.replace(/\s/g, "") ?? null;
+      if (tax && !/^\d{12}$/.test(tax)) fail("Veronumerossa on 12 numeroa.");
+      const row: Pay = { userId, employeeNumber: text(record.employeeNumber), hourlyWage: num(record.hourlyWage), hourlyCost: num(record.hourlyCost), dailyHours: daily, wageGroup: text(record.wageGroup), taxNumber: tax };
       s.pay = [...s.pay.filter((p) => p.userId !== userId), row];
       const person = people().find((p) => p.id === userId);
       return { handled: true, result: { ...row, name: person?.name ?? "", email: person?.email ?? "", role: person?.role ?? "TECHNICIAN" } };

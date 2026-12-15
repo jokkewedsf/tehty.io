@@ -1,4 +1,5 @@
 import { COMPANY, addDays, householdCredit, money, paymentTermsText, quoteTotals, todayIso, viitenumero } from "./money";
+import { recentRequest } from "./demo-recent";
 import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
 import { DEMO_USERS } from "./seed";
@@ -611,6 +612,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  const recent = recentRequest(db, method, path, query, body, demoSession().role, (message, status) => { throw new DemoError(message, status ?? 400); });
+  if (recent.handled) return recent.result;
   const jobi = jobiRequest(db, method, path, query, body, () => nextId(db), (message, status) => { throw new DemoError(message, status ?? 400); });
   if (jobi.handled) return jobi.result;
   const draftResult = invoiceDraftRequest(db, method, path, record);

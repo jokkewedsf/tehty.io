@@ -8,7 +8,7 @@ import { Modal } from "./ui";
 
 /** User menu > Yhdistä puhelin: a QR code of this company's Kenttä link. Scanned with the phone camera it opens the app (or Kenttä in the browser). */
 export function ConnectPhone({ onClose }: { onClose: () => void }) {
-  const link = `${window.location.origin}/yhdista/`;
+  const link = `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/yhdista/`;
   const [svg, setSvg] = useState("");
   const [note, setNote] = useState("");
   useEffect(() => {

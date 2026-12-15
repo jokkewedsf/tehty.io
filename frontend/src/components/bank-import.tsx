@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { upload } from "@/lib/api";
+import { currentSession, fileBlobUrl, upload } from "@/lib/api";
 import { fiDate } from "@/lib/format";
 import { formatEuro } from "@/lib/money";
 import { Modal } from "./ui";
@@ -28,6 +28,13 @@ export function BankImport({ onClose, onDone }: { onClose: () => void; onDone: (
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  async function sample() {
+    const url = await fileBlobUrl("/invoices/payments/sample");
+    const a = document.createElement("a");
+    a.href = url; a.download = "esimerkkitiliote.xml";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
   async function run(save: boolean) {
     if (!file) return;
     setBusy(true);
@@ -48,6 +55,9 @@ export function BankImport({ onClose, onDone }: { onClose: () => void; onDone: (
   return (
     <Modal title="Tuo tiliote" kicker="Maksut" onClose={onClose}>
       <p className="hint">Lataa pankin verkkopankista tiliote (camt.053 tai camt.054, XML) tai viitesiirtotiedosto. Maksut kohdistetaan laskuihin viitenumerolla. Näet ensin, mitä kirjataan.</p>
+      {currentSession()?.mode === "demo" && !result && (
+        <p className="hint">Demossa: <button type="button" className="link-button" onClick={() => void sample()}>lataa esimerkkitiliote</button> demon avoimista laskuista ja tuo se alla.</p>
+      )}
       {!result?.saved && (
         <label className="file-pick">Tiedosto
           <input type="file" accept=".xml,.txt,.dat,.nda,text/xml,text/plain" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }} />
