@@ -85,7 +85,8 @@ public class CompanySettingsService {
         j = new CompanySettings.Jobs(j.statusLabels() == null ? Map.of() : j.statusLabels(), j.hiddenFromTechnicians() == null ? List.of() : j.hiddenFromTechnicians(),
             j.divisions() == null ? List.of() : j.divisions());
         var sms = s.sms() == null ? d.sms() : s.sms();
-        return new CompanySettings(i, t, c, j, sms);
+        var reviews = s.reviews() == null ? d.reviews() : s.reviews();
+        return new CompanySettings(i, t, c, j, sms, reviews);
     }
 
     private static CompanySettings validate(CompanySettings s) {
@@ -135,7 +136,9 @@ public class CompanySettingsService {
         // Operators show at most 11 letters or digits as the sender of a text message.
         if (sender != null && !sender.matches("[A-Za-z0-9 ]{1,11}")) throw bad("Tekstiviestin lähettäjä: enintään 11 kirjainta tai numeroa (ei ääkkösiä).");
         var sms = new CompanySettings.Sms(s.sms().dayBeforeReminder(), sender);
-        return new CompanySettings(invoicing, timeRules, calendar, jobs, sms);
+        String reviewUrl = blank(s.reviews().reviewUrl());
+        if (reviewUrl != null && (reviewUrl.length() > 300 || !reviewUrl.matches("https://[^\\s]+"))) throw bad("Arvostelulinkin pitää alkaa https://.");
+        return new CompanySettings(invoicing, timeRules, calendar, jobs, sms, new CompanySettings.Reviews(reviewUrl));
     }
 
     private static List<String> clean(List<String> values, int max, int length, String tooMany) {

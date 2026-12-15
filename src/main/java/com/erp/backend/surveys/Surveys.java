@@ -60,7 +60,11 @@ public class Surveys {
     private final EmailOutbox email;
     private final AuditService audit;
 
-    public Surveys(SurveyRepository surveys, ProjectRepository projects, TenantRepository tenants, EmailOutbox email, AuditService audit) {
+    private final com.erp.backend.settings.CompanySettingsService settings;
+
+    public Surveys(SurveyRepository surveys, ProjectRepository projects, TenantRepository tenants, EmailOutbox email, AuditService audit,
+                   com.erp.backend.settings.CompanySettingsService settings) {
+        this.settings = settings;
         this.surveys = surveys;
         this.projects = projects;
         this.tenants = tenants;
@@ -115,7 +119,8 @@ public class Surveys {
 
     /** The customer's answer; a link answers once. */
     @Transactional
-    public void answer(String token, Integer score, Integer recommend, String comment) {
+    /** Saves the answer; returns the company's review page when the customer was happy (4–5 stars), else null. */
+    public String answer(String token, Integer score, Integer recommend, String comment) {
         SurveyRows survey = byToken(token);
         if (survey.getAnsweredAt() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Kiitos, vastauksesi on jo tallennettu.");
         if (score == null || score < 1 || score > 5) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valitse 1–5 tähteä.");
@@ -127,6 +132,7 @@ public class Surveys {
         survey.setAnsweredAt(Instant.now());
         surveys.save(survey);
         webhookEvents.surveyAnswered(survey);
+        return score >= 4 ? settings.get(survey.getTenantId()).reviews().reviewUrl() : null;
     }
 
     /** Sent and answered surveys, the average stars and the Net Promoter Score (promoters 9–10 minus detractors 0–6). */

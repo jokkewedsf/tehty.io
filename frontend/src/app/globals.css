@@ -1189,3 +1189,4 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .create-modal:has(.bank-table) { width: min(100%, 860px); }
 .on-the-way { display: grid; gap: 6px; grid-column: 1 / -1; }
 .eta-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.review-link { margin-top: 14px; text-decoration: none; justify-content: center; min-height: 48px; }

@@ -59,7 +59,8 @@ public class SurveyController {
 
     @PostMapping("/api/portal/surveys/{token}")
     public Map<String, String> answer(@PathVariable String token, @RequestBody Answer answer) {
-        surveys.answer(token, answer.score(), answer.recommend(), answer.comment());
-        return Map.of("message", "Kiitos palautteesta!");
+        String reviewUrl = surveys.answer(token, answer.score(), answer.recommend(), answer.comment());
+        return reviewUrl == null ? Map.of("message", "Kiitos palautteesta!")
+            : Map.of("message", "Kiitos palautteesta! Kertoisitko kokemuksestasi myös muille?", "reviewUrl", reviewUrl);
     }
 }
