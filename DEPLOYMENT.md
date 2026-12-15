@@ -236,3 +236,9 @@ The website calls the API at `/backend/*` in development; put a proxy in front t
 - **Health:** `/actuator/health` for Render's health check.
 - **Kept for:** daily usage 13 months, fixed errors 90 days (cleaned nightly).
 - **Not included:** alerts by email or phone, and an external error tracker such as Sentry. Render can alert when the service is down; for error alerts, a Sentry account (EU region) can be added later.
+
+## Bank payments (Laskut > Tuo tiliote)
+
+The office downloads the account statement from the online bank and imports it. Supported: ISO 20022 statements and notifications (camt.053, camt.054, XML) and the Finnish reference payment file (viitesiirto, 90-character records). Payments are matched by reference number (Finnish or RF); a preview comes first. Each payment is booked once (by the bank's archive id), so importing the same file twice is safe. Partial payments add up; the invoice turns paid when the total is covered. Payments with no matching invoice are kept as unmatched.
+
+A live bank connection (an account information service under PSD2) can later feed the same matching without files; it needs an agreement with a licensed provider.

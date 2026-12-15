@@ -308,6 +308,8 @@ export type Invoice = {
   lateInterest?: number | null;
   extraText?: string | null;
   remindedAt?: string | null;
+  paidAmount?: number | null;
+  paidOn?: string | null;
 };
 
 export type InvoiceLineKind = "LABOUR" | "MATERIAL" | "PURCHASE" | "INSTALMENT" | "EXTRA_WORK" | "COMMENT";

@@ -124,7 +124,7 @@ public class InvoiceController {
                                  BigDecimal householdCredit, String sellerName, String sellerBusinessId,
                                  String sellerAddress, String sellerEmail, String sellerPhone, String sellerIban,
                                  String sellerBic, List<LineRow> lines, String vatMode, String buyerReference, BigDecimal lateInterest,
-                                 String extraText, java.time.Instant remindedAt) {
+                                 String extraText, java.time.Instant remindedAt, BigDecimal paidAmount, LocalDate paidOn) {
         static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
@@ -140,7 +140,7 @@ public class InvoiceController {
                 com.erp.backend.services.FinnishIban.format(invoice.getSellerIban()), invoice.getSellerBic(),
                 invoice.getLines().stream().sorted(java.util.Comparator.comparingInt(com.erp.backend.entities.InvoiceLine::getPosition)).map(LineRow::from).toList(),
                 invoice.getVatMode() == null ? "NORMAL" : invoice.getVatMode(), invoice.getBuyerReference(), invoice.getLateInterest(), invoice.getExtraText(),
-                invoice.getRemindedAt());
+                invoice.getRemindedAt(), invoice.getPaidAmount(), invoice.getPaidOn());
         }
 
         private static String displayedStatus(Invoice invoice) {

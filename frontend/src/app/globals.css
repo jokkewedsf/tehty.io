@@ -1178,3 +1178,12 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .settings-parts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .settings-parts::-webkit-scrollbar { display: none; }
 }
+
+/* Bank statement import */
+.file-pick { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.file-pick input { font: inherit; }
+.import-summary { margin: 14px 0 8px; font-weight: 550; }
+.bank-table td, .bank-table th { white-space: nowrap; }
+.bank-table td span { display: block; color: var(--muted); font-size: 12px; }
+.bank-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.create-modal:has(.bank-table) { width: min(100%, 860px); }
