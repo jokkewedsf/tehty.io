@@ -149,6 +149,26 @@ class PublicApiTest {
         call(HttpMethod.POST, "/api/v1/projects/" + noEmail + "/messages", Map.of("kind", "FREE", "subject", "Hei", "body", "Teksti"), owner).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void automationToolsSubscribeWithAWriteKey() throws Exception {
+        String owner = signup();
+        call(HttpMethod.PUT, "/api/v1/billing/plan", Map.of("plan", "YRITYS"), owner).andExpect(status().isOk());
+        String readKey = json(call(HttpMethod.POST, "/api/v1/developer/keys", Map.of("name", "Luku", "access", "READ"), owner)).get("secret").asText();
+        String writeKey = json(call(HttpMethod.POST, "/api/v1/developer/keys", Map.of("name", "Zapier", "access", "WRITE"), owner)).get("secret").asText();
+        Map<String, String> sub = Map.of("url", "https://hooks.zapier.com/hooks/standard/1/abc", "event", "invoice.paid");
+        withKey(HttpMethod.POST, "/api/v1/hooks", sub, readKey).andExpect(status().isForbidden());
+        withKey(HttpMethod.POST, "/api/v1/hooks", Map.of("url", "https://hooks.zapier.com/x", "event", "nope"), writeKey).andExpect(status().isBadRequest());
+        long id = json(withKey(HttpMethod.POST, "/api/v1/hooks", sub, writeKey).andExpect(status().isCreated())).get("id").asLong();
+        JsonNode listed = json(call(HttpMethod.GET, "/api/v1/developer/webhooks", null, owner));
+        assertThat(listed.get("webhooks").toString()).contains("hooks.zapier.com").contains("invoice.paid");
+        // The key can identify its company, as the automation tool's connection test does.
+        assertThat(json(withKey(HttpMethod.GET, "/api/v1/auth/me", null, writeKey).andExpect(status().isOk())).get("company").asText()).startsWith("Api ");
+        JsonNode sample = json(withKey(HttpMethod.GET, "/api/v1/hooks/samples/invoice.paid", null, writeKey).andExpect(status().isOk()));
+        assertThat(sample.get("data").get("status").asText()).isEqualTo("PAID");
+        withKey(HttpMethod.DELETE, "/api/v1/hooks/" + id, null, writeKey).andExpect(status().isNoContent());
+        assertThat(json(call(HttpMethod.GET, "/api/v1/developer/webhooks", null, owner)).get("webhooks")).isEmpty();
+    }
+
     private String signup() throws Exception {
         String unique = unique();
         return json(mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON)
