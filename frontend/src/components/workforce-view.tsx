@@ -17,7 +17,7 @@ type Expense = { id: number; userId: number; userName: string; projectName: stri
 type Status = "PENDING" | "APPROVED" | "REJECTED";
 type Balance = { workdays: number; absenceDays: number; dailyHours: number; target: number; worked: number; balance: number; expenses: number };
 type Pay = { userId: number; name: string; email: string; role: string; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null;
-  dailyHours: number; wageGroup: string | null };
+  dailyHours: number; wageGroup: string | null; taxNumber?: string | null };
 type Job = { id: number; code: string; name: string };
 
 const STATUS: Record<Status, [string, string]> = { PENDING: ["Odottaa", ""], APPROVED: ["Hyväksytty", "good"], REJECTED: ["Hylätty", "bad"] };
@@ -302,10 +302,12 @@ export function PayView({ isOwner }: { isOwner: boolean }) {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             void save(() => request("PUT", `/workforce/pay/${editing.userId}`, { employeeNumber: String(data.get("employeeNumber") ?? ""), hourlyWage: num(data, "hourlyWage"),
-              hourlyCost: num(data, "hourlyCost"), dailyHours: num(data, "dailyHours"), wageGroup: String(data.get("wageGroup") ?? "") }), "Palkkatiedot tallennettu.")
+              hourlyCost: num(data, "hourlyCost"), dailyHours: num(data, "dailyHours"), wageGroup: String(data.get("wageGroup") ?? ""),
+              taxNumber: String(data.get("taxNumber") ?? "") }), "Palkkatiedot tallennettu.")
               .then((ok) => { if (ok) setEditing(null); });
           }}>
           <Field label="Palkkanumero (palkanlaskennan henkilönumero)"><input name="employeeNumber" defaultValue={editing.employeeNumber ?? ""} maxLength={40} /></Field>
+          <Field label="Veronumero (12 numeroa, Valtti-kortista; rakentamisilmoitukseen)"><input name="taxNumber" inputMode="numeric" defaultValue={editing.taxNumber ?? ""} maxLength={14} /></Field>
           <div className="form-row">
             <Field label="Tuntipalkka (€)"><input name="hourlyWage" inputMode="decimal" defaultValue={editing.hourlyWage ?? ""} /></Field>
             <Field label="Tuntihinta sivukuluineen (€)"><input name="hourlyCost" inputMode="decimal" defaultValue={editing.hourlyCost ?? ""} /></Field>

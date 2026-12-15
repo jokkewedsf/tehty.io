@@ -104,6 +104,9 @@ public final class WorkforceRows {
         private Long userId;
         @Column(name = "employee_number", length = 40)
         private String employeeNumber;
+        /** Veronumero: 12 digits, on the worker's Valtti card; needed for the construction site report. */
+        @Column(name = "tax_number", length = 12)
+        private String taxNumber;
         @Column(name = "hourly_wage", precision = 10, scale = 2)
         private BigDecimal hourlyWage;
         @Column(name = "hourly_cost", precision = 10, scale = 2)

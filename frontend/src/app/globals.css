@@ -1190,3 +1190,19 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .on-the-way { display: grid; gap: 6px; grid-column: 1 / -1; }
 .eta-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .review-link { margin-top: 14px; text-decoration: none; justify-content: center; min-height: 48px; }
+
+/* Construction site report */
+.construction { display: grid; gap: 4px; }
+.construction-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) auto; gap: 8px; align-items: end; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.construction-row > * { min-width: 0; }
+.construction-actions { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.construction-actions input[type="month"] { height: 36px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 8px; background: var(--surface); color: var(--ink); }
+.construction-report { margin-top: 16px; display: grid; gap: 10px; }
+.construction-report h3 { margin: 0; font-size: 15px; }
+.problem-list { margin: 0; padding: 10px 14px 10px 30px; border: 1px solid var(--warn-soft); background: var(--warn-soft); border-radius: var(--radius-sm); color: var(--warn); font-size: 13.5px; }
+.construction-report td span { display: inline; margin-left: 6px; font-size: 11px; color: var(--accent); }
+.construction-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.construction-row > label { flex: 1 1 150px; margin-top: 0; }
+.construction-row > .icon-button { flex: 0 0 36px; margin-bottom: 2px; }
+.construction-row > label { min-width: 0; }
+.construction-row input { width: 100%; min-width: 0; }
