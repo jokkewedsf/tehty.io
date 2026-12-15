@@ -12,6 +12,9 @@ export function WorkTypesPanel({ canEdit }: { canEdit: boolean }) {
   const workTypes = useData<WorkType[]>("/worktypes");
   const [saving, setSaving] = useState<number | "new" | null>(null);
   const [error, setError] = useState("");
+  // Rows with unsaved changes show "Tallenna"; the others show their margin.
+  const [dirty, setDirty] = useState<Set<number>>(new Set());
+  const markDirty = (id: number) => setDirty((set) => (set.has(id) ? set : new Set(set).add(id)));
 
   const save = (event: FormEvent<HTMLFormElement>, id: number | "new") => {
     event.preventDefault();
@@ -29,6 +32,7 @@ export function WorkTypesPanel({ canEdit }: { canEdit: boolean }) {
       try {
         await request(id === "new" ? "POST" : "PUT", id === "new" ? "/worktypes" : `/worktypes/${id}`, body);
         if (id === "new") target.reset();
+        else setDirty((set) => { const next = new Set(set); next.delete(id); return next; });
         await workTypes.reload();
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Tallennus epäonnistui");
@@ -48,13 +52,15 @@ export function WorkTypesPanel({ canEdit }: { canEdit: boolean }) {
       ))}
       {canEdit && (
         <div className="work-type-rows">
-          <div className="work-type-row work-type-head"><span>Nimi</span><span>Myyntihinta €/h</span><span>Kustannus €/h</span><span /></div>
+          <div className="work-type-row work-type-head"><span>Nimi</span><span>Myyntihinta €/h</span><span>Kustannus €/h</span><span>Kate</span></div>
           {(workTypes.data ?? []).map((type) => (
-            <form className="work-type-row" key={`${type.id}-${type.name}-${type.hourlyRate}-${type.costRate}`} onSubmit={(event) => save(event, type.id)}>
+            <form className="work-type-row" key={`${type.id}-${type.name}-${type.hourlyRate}-${type.costRate}`} onSubmit={(event) => save(event, type.id)} onInput={() => markDirty(type.id)}>
               <input name="name" aria-label="Nimi" required defaultValue={type.name} />
               <input name="hourlyRate" aria-label="Myyntihinta €/h" type="number" min="0" step="0.01" required defaultValue={type.hourlyRate} />
               <input name="costRate" aria-label="Kustannus €/h" type="number" min="0" step="0.01" required defaultValue={type.costRate} />
-              <button className="ghost-button" type="submit" disabled={saving !== null}>{saving === type.id ? "Tallennetaan…" : "Tallenna"}</button>
+              {dirty.has(type.id)
+                ? <button className="primary-button" type="submit" disabled={saving !== null}>{saving === type.id ? "Tallennetaan…" : "Tallenna"}</button>
+                : <span className="work-type-margin">{type.hourlyRate > 0 ? `${Math.round(((type.hourlyRate - type.costRate) / type.hourlyRate) * 100)} %` : "–"}</span>}
             </form>
           ))}
           <form className="work-type-row" onSubmit={(event) => save(event, "new")}>
