@@ -31,6 +31,11 @@ import java.util.stream.Collectors;
 @PreAuthorize("hasRole('TECHNICIAN')")
 public class ProjectController {
 
+    /** Visit notifications to the technician's phone (native app). */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.push.PushService push;
+
+
     /** Field-injected so the constructor stays as it was; see publicapi.WebhookEvents. */
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.publicapi.WebhookEvents webhookEvents;
@@ -126,6 +131,15 @@ public class ProjectController {
                                                    @RequestBody ScheduleRequest request) {
         Project project = projectRepository.findByIdAndTenantId(projectId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
+        boolean changed = request.technicianId() != null && request.scheduledStart() != null
+            && (!request.technicianId().equals(project.getTechnicianId()) || !request.scheduledStart().equals(project.getScheduledStart()));
+        boolean wasTheirs = request.technicianId() != null && request.technicianId().equals(project.getTechnicianId());
+        if (changed) {
+            String when = request.scheduledStart().format(java.time.format.DateTimeFormatter.ofPattern("d.M. 'klo' H.mm"));
+            push.notify(tenantId, java.util.List.of(request.technicianId()), wasTheirs ? "Käynti muuttui" : "Uusi käynti",
+                project.getName() + ", " + when + (project.getSiteAddress() != null ? ", " + project.getSiteAddress() : ""),
+                java.util.Map.of("type", "visit", "jobId", String.valueOf(project.getId())));
+        }
         project.setTechnicianId(request.technicianId());
         project.setScheduledStart(request.scheduledStart());
         project.setScheduledEnd(request.scheduledEnd());

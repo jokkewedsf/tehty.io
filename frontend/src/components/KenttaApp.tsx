@@ -4,7 +4,9 @@ import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "
 import { FormEvent, useEffect, useState } from "react";
 import { ClipboardList, FileText, FolderKanban, LayoutDashboard, Menu, Search, Settings, Shield, Users, X } from "lucide-react";
 import { UserMenu } from "./user-menu";
-import { type AddressOwner, currentSession, fetchAddressOwner, resetDemoCompany, startSupportLoginFromUrl, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
+import { ConnectPhone, NativeServerLine } from "./connect-phone";
+import { followCompanyAddress, isNativeApp, listenForCompanyLinks, pushToken, registerPush } from "@/lib/native";
+import { type AddressOwner, currentSession, fetchAddressOwner, resetDemoCompany, startSupportLoginFromUrl, isDemoMode, login, logout, request, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
 import { UsersView } from "./users-view";
@@ -59,6 +61,7 @@ function App() {
   const [demoVersion, setDemoVersion] = useState(0);
   const [focusJob, setFocusJob] = useState<number | null>(null);
   const [touring, setTouring] = useState(false);
+  const [connectingPhone, setConnectingPhone] = useState(false);
   const [calendarResult, setCalendarResult] = useState<string | null>(null);
   useServiceWorker();
   const [resetting, setResetting] = useState(false);
@@ -66,6 +69,13 @@ function App() {
   // The company's own job status names, used wherever a status is shown.
   const companySettings = useData<CompanySettings>(session ? "/company/settings" : null);
   if (companySettings.data) setJobStatusNames(companySettings.data.jobs.statusLabels);
+  // Native app: company links open the app; once logged in, this phone gets notifications.
+  useEffect(() => { void listenForCompanyLinks(); }, []);
+  useEffect(() => {
+    if (!session || session.mode !== "api" || !isNativeApp()) return;
+    void registerPush((platform, token) => request("POST", "/me/devices", { platform, token }),
+      (jobId) => { setFocusJob(jobId); setSection("Työt"); }).catch(() => undefined);
+  }, [session]);
   // Back from connecting Google or Outlook (?kalenteri=ok|peruttu|virhe): open the calendar page.
   useEffect(() => {
     if (!session) return;
@@ -99,7 +109,8 @@ function App() {
   if (!ready) {
     return <main className="app-shell"><div className="login-screen"><div className="login-card"><h1>Kenttä</h1><p>{t("shell.loading")}</p></div></div></main>;
   }
-  if (!session) return <Login onSuccess={setSession} />;
+  // In the native app, a login at the main address continues at the company's own address.
+  if (!session) return <Login onSuccess={(next) => { if (!followCompanyAddress(next.url)) setSession(next); }} />;
 
   const company = session.company ?? "Nordic Service Oy";
   const canManageUsers = session.mode === "api" && isOwner(session.role);
@@ -159,6 +170,7 @@ function App() {
           </span>
         </div>
       )}
+      {connectingPhone && <ConnectPhone onClose={() => setConnectingPhone(false)} />}
       {touring && <GuidedTour onNavigate={setSection} onClose={() => setTouring(false)} />}
       {session.impersonatedBy && (
         <div className="support-banner" role="alert">
@@ -191,7 +203,13 @@ function App() {
           </nav>
           <div className="sidebar-footer">
             <UserMenu name={session.name} role={ROLE_LABEL[normalizeRole(session.role)]} dark={dark} onToggleDark={() => setDark((value) => !value)}
-              onLogout={() => { logout(); setSession(null); }} />
+              onLogout={() => {
+                const token = pushToken();
+                const done = () => { logout(); setSession(null); };
+                if (token && isNativeApp()) void request("DELETE", `/me/devices?token=${encodeURIComponent(token)}`).catch(() => undefined).finally(done);
+                else done();
+              }}
+              onConnectPhone={session.mode === "api" && !isNativeApp() ? () => setConnectingPhone(true) : undefined} />
           </div>
         </aside>
         {open && <button className="sidebar-scrim" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko" />}
@@ -340,6 +358,7 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
                 {error && <p className="form-error">{error}</p>}
                 <button className="primary-button" type="submit" disabled={loading}>{loading ? t("login.submitting") : t("login.submit")}</button>
               </form>
+              {isNativeApp() && <NativeServerLine />}
               {demo && <small className="demo-note">Demo: admin@demo.local / admin123. Tiedot tallentuvat vain selaimeesi.</small>}
               {demo === false && owner.kind === "ROOT" && <p className="login-switch">{t("login.newCustomer")} <button type="button" className="link-button" onClick={() => switchTo("signup")}>{t("login.createAccount")}</button></p>}
             </>

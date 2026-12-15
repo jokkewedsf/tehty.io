@@ -1,4 +1,5 @@
 import { DemoError, demoRequest, resetDemo } from "./demo-store";
+import { nativeServer } from "./native";
 import { DEMO_USERS } from "./seed";
 import type { Session } from "./types";
 import { normalizeRole } from "./roles";
@@ -11,7 +12,9 @@ const SESSION_KEY = "kentta-session";
  * "/api/v1" when the backend serves this site itself (the Render deployment builds with
  * NEXT_PUBLIC_API_BASE=/api/v1, the versioned API; plain /api is kept as an alias).
  */
-export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/backend";
+// In the native app the pages are on the phone, so the API is at the company's absolute address (lib/native.ts).
+const NATIVE_SERVER = nativeServer();
+export const API_BASE = NATIVE_SERVER ? `${NATIVE_SERVER}/api/v1` : process.env.NEXT_PUBLIC_API_BASE || "/backend";
 
 let memorySession: Session | null = null;
 
@@ -135,6 +138,8 @@ async function backendReachable(): Promise<boolean> {
 }
 
 export async function login(email: string, password: string): Promise<Session> {
+  // The app never falls back to the browser demo: without a connection it says so.
+  if (NATIVE_SERVER && !(await backendReachable())) throw new Error("Ei yhteyttä Kenttään. Tarkista verkkoyhteys.");
   if (await backendReachable()) {
     const response = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",

@@ -1220,3 +1220,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .invite-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: center; margin: 6px 0; }
 .invite-row span { overflow-wrap: anywhere; font-size: 13px; }
 @media (max-width: 640px) { .invite-row { grid-template-columns: 1fr; } }
+
+/* Yhdistä puhelin */
+.qr-box { display: grid; place-items: center; margin: 14px auto 6px; width: 236px; padding: 8px; background: #ffffff; border: 1px solid var(--line); border-radius: var(--radius); }
+.qr-box svg { display: block; width: 220px; height: 220px; }
+.qr-link { text-align: center; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }

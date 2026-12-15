@@ -60,6 +60,10 @@ import com.erp.backend.services.ProjectNumbers;
 @Service
 public class JobHub {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.push.PushService push;
+
+
     /** Field-injected so the constructor stays as it was. */
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.workforce.Workforce workforce;
@@ -440,6 +444,9 @@ public class JobHub {
             storeFile(project.getTenant().getId(), project.getId(), complaint.getId(), "Reklamaatiot", photo, null, complaint.getReporterName());
         }
         audit.recordSystem(project.getTenant().getId(), "job.complaint_customer", "Project", project.getId(), complaint.getTitle());
+        Long tenantId = project.getTenant().getId();
+        push.notify(tenantId, push.office(tenantId), "Uusi reklamaatio", project.getName() + ": " + complaint.getTitle(),
+            java.util.Map.of("type", "complaint", "jobId", String.valueOf(project.getId())));
         return complaint;
     }
 

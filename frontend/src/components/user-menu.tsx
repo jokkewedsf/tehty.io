@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronUp, LogOut, Moon, Sun } from "lucide-react";
+import { ChevronUp, LogOut, Moon, Smartphone, Sun } from "lucide-react";
 import { LanguagePicker, useI18n } from "@/lib/i18n";
 
 /** The signed-in user at the foot of the menu; opens theme, language and log out. */
-export function UserMenu({ name, role, dark, onToggleDark, onLogout }: {
-  name: string; role: string; dark: boolean; onToggleDark: () => void; onLogout: () => void;
+export function UserMenu({ name, role, dark, onToggleDark, onLogout, onConnectPhone }: {
+  name: string; role: string; dark: boolean; onToggleDark: () => void; onLogout: () => void; onConnectPhone?: () => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -31,6 +31,9 @@ export function UserMenu({ name, role, dark, onToggleDark, onLogout }: {
             {dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
             {dark ? t("shell.themeLight") : t("shell.themeDark")}
           </button>
+          {onConnectPhone && (
+            <button type="button" className="user-menu-item" onClick={() => { setOpen(false); onConnectPhone(); }}><Smartphone size={16} aria-hidden="true" />Yhdistä puhelin</button>
+          )}
           <LanguagePicker className="user-menu-language" />
           <button type="button" className="user-menu-item danger" onClick={onLogout}><LogOut size={16} aria-hidden="true" />{t("shell.logout")}</button>
         </div>

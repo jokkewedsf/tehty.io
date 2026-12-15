@@ -273,3 +273,15 @@ Kenttä does not file the report. The official file format and the Tax Administr
 2. "Jatka käyttöönottoon" (or the customer's panel > Käyttöönotto): paste what you have about the client — website text, emails, price lists, customer and staff lists. "Lue tiedot tekoälyllä" turns it into a draft (Claude; needs `ANTHROPIC_API_KEY`); "Hae kaupparekisteristä" fills the official name and address from the Y-tunnus. Or "Täytä itse".
 3. Check and edit the draft: company details, industry (optional starter set of typical work types and materials), work types and prices, materials, customers, users.
 4. "Vie asiakkaan Kenttään" writes it all in one go and shows invite links for the users. Running it again updates prices and skips customers that already exist. Values that don't pass the checks (IBAN, postcode, email, Y-tunnus) are listed and left out.
+
+## Native apps (iPhone, Android)
+
+`mobile/` wraps the web app with Capacitor; see `mobile/README.md` for building and publishing. Server settings, all optional until the apps exist (without them push notifications are only logged):
+
+| Setting | For |
+|---|---|
+| `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON` | Android push (Firebase Cloud Messaging) |
+| `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_TOPIC`, `APNS_SANDBOX` | iPhone push (Apple) |
+| `APP_IOS_APP_ID`, `APP_ANDROID_PACKAGE`, `APP_ANDROID_SHA256` | App links: the "Yhdistä puhelin" QR opens the app |
+
+The API accepts calls from the apps' own origins (`capacitor://localhost`, `https://localhost`). Notifications: a technician's new or changed visit; new customer complaints and customers' answers to extra work go to the office.

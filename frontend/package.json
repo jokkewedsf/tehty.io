@@ -10,16 +10,21 @@
     "test": "tsx --test src/lib/payments.test.ts src/lib/schedule.test.ts src/lib/budget.test.ts src/lib/roles.test.ts src/lib/offline-queue.test.ts src/lib/navigation.test.ts src/lib/builtin-forms.test.ts"
   },
   "dependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/push-notifications": "^7.0.7",
     "jspdf": "^2.5.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.468.0",
     "next": "15.5.29",
+    "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",
     "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "autoprefixer": "^10.4.20",
