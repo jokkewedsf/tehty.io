@@ -42,7 +42,13 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
   const kinds = useData<Kinds>("/workforce/kinds");
   const absences = useData<Absence[]>(`/workforce/absences?from=${from}&to=${to}${who}`);
   const expenses = useData<Expense[]>(`/workforce/expenses?from=${from}&to=${to}${who}`);
-  const balance = useData<Balance>(`/workforce/balance?from=${monthFrom}&to=${monthTo}${who}`);
+  // In the current month the target runs to today, not to the end of the month.
+  const today = new Date().toISOString().slice(0, 10);
+  const balanceTo = monthFrom <= today && monthTo > today ? today : monthTo;
+  const soFar = balanceTo !== monthTo;
+  // The office looks at people one at a time; "all" would show only their own (often empty) balance.
+  const showBalance = !(person === "all" && isAdmin);
+  const balance = useData<Balance>(showBalance ? `/workforce/balance?from=${monthFrom}&to=${balanceTo}${who}` : null);
   const people = useData<Pay[]>(isOffice ? "/workforce/pay" : null);
   const jobs = useData<Job[]>("/projects");
   const companySettings = useData<{ time: { kmExtras: string[] } }>("/company/settings");
@@ -92,7 +98,7 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
       <section className="panel workforce-panel" aria-labelledby="balance-title">
         <div className="panel-heading">
           <div><h2 id="balance-title"><Scale size={18} aria-hidden="true" /> Tuntisaldo {monthFrom.slice(5, 7)}/{monthFrom.slice(0, 4)}</h2>
-            {person === "all" && isAdmin && <p className="hint">Saldo näytetään omista tunneistasi. Valitse henkilö nähdäksesi hänen saldonsa.</p>}</div>
+            {!showBalance && <p className="hint">Valitse yläpuolelta henkilö nähdäksesi hänen tuntisaldonsa.</p>}</div>
           {canWrite && (
             <div className="hub-actions">
               <button type="button" className="ghost-button" onClick={() => { setError(""); setForm("absence"); }}><CalendarX size={16} aria-hidden="true" /> Lisää poissaolo</button>
@@ -100,11 +106,11 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
             </div>
           )}
         </div>
-        <StateMessage loading={balance.loading && !b} error={balance.error} onRetry={() => void balance.reload()} />
-        {b && (
+        {showBalance && <StateMessage loading={balance.loading && !b} error={balance.error} onRetry={() => void balance.reload()} />}
+        {showBalance && b && (
           <div className="summary-grid">
             <div className="summary-card"><span>Tehty</span><strong>{hours(b.worked)}</strong></div>
-            <div className="summary-card"><span>Tavoite</span><strong>{hours(b.target)}</strong><small>{b.workdays - b.absenceDays} työpäivää × {hours(b.dailyHours)}{b.absenceDays ? `, ${b.absenceDays} pv poissa` : ""}</small></div>
+            <div className="summary-card"><span>{soFar ? "Tavoite tähän mennessä" : "Tavoite"}</span><strong>{hours(b.target)}</strong><small>{b.workdays - b.absenceDays} työpäivää × {hours(b.dailyHours)}{b.absenceDays ? `, ${b.absenceDays} pv poissa` : ""}</small></div>
             <div className="summary-card"><span>Saldo</span><strong className={b.balance < 0 ? "negative" : "positive"}>{b.balance > 0 ? "+" : ""}{hours(b.balance)}</strong></div>
             <div className="summary-card"><span>Kulukorvaukset</span><strong>{euro(b.expenses)}</strong></div>
           </div>

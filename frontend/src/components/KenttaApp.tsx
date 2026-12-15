@@ -2,7 +2,7 @@
 
 import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "@/lib/roles";
 import { FormEvent, useEffect, useState } from "react";
-import { ClipboardList, FileText, FolderKanban, LayoutDashboard, Menu, Search, Settings, Shield, Users, X } from "lucide-react";
+import { CalendarCheck2, ClipboardList, FileText, FolderKanban, LayoutDashboard, Menu, Receipt, Search, Settings, Shield, Smartphone, Sparkles, Users, X } from "lucide-react";
 import { UserMenu } from "./user-menu";
 import { ConnectPhone, NativeServerLine } from "./connect-phone";
 import { followCompanyAddress, isNativeApp, listenForCompanyLinks, pushToken, registerPush } from "@/lib/native";
@@ -292,8 +292,11 @@ function Logo() {
   return (
     <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="#127a52" />
-      <path d="M8.5 24V8h8a5.2 5.2 0 0 1 0 10.4H8.5" fill="none" stroke="#ffffff" strokeWidth="2.2" />
-      <path d="M15.5 16.2 23.5 24" stroke="#ffffff" strokeWidth="2.2" />
+      {/* K: an upright and two strokes meeting it, like a path branching on a site plan. */}
+      <path d="M10.5 8v16" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M22 8.5 12.6 16.6" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M15.6 14.4 22.4 23.5" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="22.4" cy="23.5" r="1.9" fill="#9be3bf" />
     </svg>
   );
 }
@@ -344,6 +347,19 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
   return (
     <main className="app-shell login-shell">
       <div className="login-screen">
+        <aside className="login-brand" aria-hidden="true">
+          <div className="login-brand-top"><Logo /><b>Kenttä</b></div>
+          <div className="login-brand-body">
+            <h2>Työt, tunnit ja laskut yhdessä paikassa.</h2>
+            <ul>
+              <li><CalendarCheck2 size={18} /> Työt, aikataulu ja kartta toimistolle</li>
+              <li><Smartphone size={18} /> Asentajalle oma päivä, tunnit ja kuvat puhelimella</li>
+              <li><Receipt size={18} /> Laskut, verkkolaskut ja maksujen seuranta</li>
+              <li><Sparkles size={18} /> Tekoäly kirjoittaa raportit ja laskurivit valmiiksi</li>
+            </ul>
+          </div>
+          <p className="login-brand-foot">Suomalainen kenttäpalvelu · Tiedot EU:ssa</p>
+        </aside>
         <div className="login-card">
           <Logo />
           <h1>{owner.kind === "TENANT" ? owner.name : "Kenttä"}</h1>
