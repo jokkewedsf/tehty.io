@@ -4,7 +4,7 @@ import { fiDate, fiNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { Camera, ChevronLeft, MapPin, Phone, Square, Timer } from "lucide-react";
+import { Camera, ChevronLeft, MapPin, MessageSquare, Phone, Square, Timer } from "lucide-react";
 import { request } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
 import { defaultChecklist, elapsedHours, type JobPhoto, type Technician } from "@/lib/schedule";
@@ -84,6 +84,7 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
               <div className="visit-actions">
                 {address && <a className="tap" href={mapsHref(address)} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" /> {t("day.navigate")}</a>}
                 {phone && <a className="tap" href={`tel:${phone.replace(/\s/g, "")}`}><Phone size={18} aria-hidden="true" /> {t("day.call")}</a>}
+                {phone && <OnTheWay projectId={project.id} />}
               </div>
             </article>
           );
@@ -453,4 +454,35 @@ function fileToDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+}
+
+/** "Tulossa": a text message to the customer with the estimated arrival time. */
+function OnTheWay({ projectId }: { projectId: number }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  async function send(minutes: number) {
+    setBusy(true);
+    setNote("");
+    try {
+      await request("POST", `/projects/${projectId}/sms/arrival`, { minutes });
+      setNote(`Viesti lähetetty: saavut noin ${minutes} minuutissa.`);
+      setOpen(false);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Viestiä ei voitu lähettää");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="on-the-way">
+      {!open && <button className="tap" type="button" onClick={() => setOpen(true)}><MessageSquare size={18} aria-hidden="true" /> Ilmoita tulosta</button>}
+      {open && (
+        <div className="eta-choices" role="group" aria-label="Arvioitu saapumisaika">
+          {[10, 20, 30, 45].map((m) => <button key={m} className="tap" type="button" disabled={busy} onClick={() => void send(m)}>{m} min</button>)}
+        </div>
+      )}
+      {note && <p className="hint" role="status">{note}</p>}
+    </div>
+  );
 }

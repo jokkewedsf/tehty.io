@@ -6,6 +6,7 @@ export type CompanySettings = {
     requireDescription: boolean; kmExtras: string[] };
   calendar: { dayStart: string; dayEnd: string; categories: { name: string; color: string }[] };
   jobs: { statusLabels: Record<string, string>; hiddenFromTechnicians: string[]; divisions: string[] };
+  sms: { dayBeforeReminder: boolean; sender: string | null };
 };
 
 export const DEFAULT_REMINDER = "Hei! Laskunne on erääntynyt. Pyydämme maksamaan laskun pikaisesti laskun viitenumeroa käyttäen. Jos olette jo maksaneet laskun, tämä muistutus on aiheeton.";
@@ -18,5 +19,6 @@ export function defaultSettings(): CompanySettings {
     calendar: { dayStart: "07:00", dayEnd: "17:00", categories: [{ name: "Suunnittelu", color: "#14b8a6" }, { name: "Asennustyö", color: "#3b82f6" },
       { name: "Purkutyö", color: "#f59e0b" }, { name: "Rakentaminen", color: "#22c55e" }] },
     jobs: { statusLabels: {}, hiddenFromTechnicians: [], divisions: [] },
+    sms: { dayBeforeReminder: false, sender: null },
   };
 }

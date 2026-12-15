@@ -1187,3 +1187,5 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .bank-table td span { display: block; color: var(--muted); font-size: 12px; }
 .bank-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .create-modal:has(.bank-table) { width: min(100%, 860px); }
+.on-the-way { display: grid; gap: 6px; grid-column: 1 / -1; }
+.eta-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }

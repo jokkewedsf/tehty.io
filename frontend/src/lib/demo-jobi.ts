@@ -25,7 +25,8 @@ export type DemoJobi = { absences: Absence[]; expenses: Expense[]; pay: Pay[]; r
 
 /** The demo company's settings (Asetukset). */
 export function demoSettings(db: DemoDb): CompanySettings {
-  return state(db).settings ?? defaultSettings();
+  // Settings saved before a part existed (e.g. sms) get that part's defaults.
+  return { ...defaultSettings(), ...(state(db).settings ?? {}) };
 }
 
 const ABSENCE_KINDS: Record<string, string> = { SICK: "Sairauspoissaolo", CHILD_SICK: "Lapsen sairaus", HOLIDAY: "Vuosiloma", TIME_OFF: "Vapaa (pekkas/liukuma)", UNPAID: "Palkaton vapaa", OTHER: "Muu poissaolo" };
@@ -95,6 +96,15 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
     s.settings = next;
     return { handled: true, result: next };
   }
+
+  const arrival = /^\/projects\/(\d+)\/sms\/arrival$/.exec(path);
+  if (arrival && method === "POST") {
+    const minutes = Number(record.minutes ?? 15);
+    if (!(minutes >= 1 && minutes <= 240)) fail("Arvioitu aika 1–240 minuuttia.");
+    // The browser demo sends nothing; it shows the message the customer would get.
+    return { handled: true, result: { queued: true, message: `Hei! ${db.company?.name ?? "Yritys"}: asentaja saapuu kohteeseen noin ${minutes} minuutin kuluttua. (Demo: viestiä ei lähetetty.)` } };
+  }
+  if (/^\/projects\/\d+\/sms$/.test(path)) return { handled: true, result: [] };
 
   if (path === "/customers/lookup") {
     const id = (query.get("businessId") ?? "").trim();
