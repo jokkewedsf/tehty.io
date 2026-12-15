@@ -1225,3 +1225,46 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .qr-box { display: grid; place-items: center; margin: 14px auto 6px; width: 236px; padding: 8px; background: #ffffff; border: 1px solid var(--line); border-radius: var(--radius); }
 .qr-box svg { display: block; width: 220px; height: 220px; }
 .qr-link { text-align: center; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+
+/* Login: brand panel and form */
+.login-screen { grid-template-columns: minmax(0, 1fr) minmax(360px, 520px); place-items: stretch; padding: 0; gap: 0; background: var(--bg); }
+.login-brand { display: flex; flex-direction: column; justify-content: space-between; padding: 40px 56px; color: #eaf7f0;
+  background: radial-gradient(900px 500px at 0% 0%, #1d9a69 0%, transparent 60%), radial-gradient(700px 500px at 100% 100%, #0b4a33 0%, transparent 60%), #0f5c3f; }
+.login-brand-top { display: flex; align-items: center; gap: 10px; font-size: 18px; letter-spacing: -0.02em; }
+.login-brand-top .logo rect { fill: #ffffff; }
+.login-brand-top .logo path { stroke: #0f5c3f; }
+.login-brand-body { max-width: 520px; }
+.login-brand h2 { font-size: 34px; line-height: 1.15; letter-spacing: -0.03em; font-weight: 700; margin: 0 0 24px; color: #ffffff; }
+.login-brand ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.login-brand li { display: flex; gap: 12px; align-items: center; font-size: 15px; color: #d6f1e3; }
+.login-brand li svg { flex-shrink: 0; padding: 7px; width: 34px; height: 34px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+.login-brand-foot { margin: 0; font-size: 13px; color: #a9d9c1; }
+.login-screen > .login-card { align-self: center; justify-self: center; width: min(100% - 48px, 420px); margin: 24px; box-shadow: none; border: 0; background: transparent; padding: 32px 8px; }
+.login-card h1 { font-size: 26px; }
+@media (max-width: 900px) {
+  .login-screen { grid-template-columns: 1fr; align-content: start; }
+  .login-brand { padding: 18px 20px; }
+  .login-brand-body, .login-brand-foot { display: none; }
+  .login-screen > .login-card { margin: 0 auto; width: min(100% - 32px, 440px); padding: 20px 4px 32px; }
+}
+
+/* One active style for counted tabs: soft green with an outline, like the job page chips */
+.stage-tab { min-height: 46px; font-weight: 550; }
+.stage-tab.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.stage-tab.active > span:first-child { color: var(--accent); }
+.stage-tab.active b { background: var(--surface); color: var(--accent); }
+.job-tabs button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.job-tabs button.active .count { background: var(--surface); color: var(--accent); }
+@media (max-width: 640px) {
+  .workforce-panel .panel-heading { flex-direction: column; align-items: stretch; }
+  .workforce-panel .hub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .workforce-panel .hub-actions .ghost-button { justify-content: center; }
+}
+.job-tabs button { min-height: 40px; padding: 6px 14px; font-weight: 550; border-radius: var(--radius-sm); }
+.login-screen { grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr); }
+.login-screen > .login-card > .logo { display: none; }
+.login-screen > .login-card h1 { margin-top: 0; }
+@media (max-width: 900px) { .login-screen { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .workforce-panel .hub-actions .ghost-button { font-size: 13px; padding: 0 8px; gap: 6px; white-space: nowrap; }
+}
