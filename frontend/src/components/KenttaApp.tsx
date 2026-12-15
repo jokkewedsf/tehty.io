@@ -2,7 +2,8 @@
 
 import { ROLE_LABEL, isOwner, isReadOnly, normalizeRole, seesOfficeData } from "@/lib/roles";
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, ClipboardList, FileText, FolderKanban, LayoutDashboard, Menu, Moon, Search, Settings, Shield, Sun, Users, X } from "lucide-react";
+import { ClipboardList, FileText, FolderKanban, LayoutDashboard, Menu, Search, Settings, Shield, Users, X } from "lucide-react";
+import { UserMenu } from "./user-menu";
 import { type AddressOwner, currentSession, fetchAddressOwner, resetDemoCompany, startSupportLoginFromUrl, isDemoMode, login, logout, resetDemoData, signUp, updateSessionCompany } from "@/lib/api";
 import type { Session } from "@/lib/types";
 import { MyDay } from "./field-sheet";
@@ -173,7 +174,7 @@ function App() {
           <div className="brand-row">
             {/* eslint-disable-next-line @next/next/no-img-element -- the logo is a data URL; nothing to optimise */}
             {company_.data?.logoDataUrl ? <img className="logo company-logo" src={company_.data.logoDataUrl} alt="" /> : <Logo />}
-            <div><strong>Kenttä</strong><span>{company}</span></div>
+            <div><strong>Kenttä</strong></div>
             <button className="icon-button mobile-close" type="button" onClick={() => setOpen(false)} aria-label={t("shell.closeMenu")}><X size={18} /></button>
           </div>
           <div className="workspace-switcher"><div className="workspace-avatar">{company.charAt(0).toUpperCase()}</div><div><small>{t("shell.company")}</small><b>{company}</b></div></div>
@@ -189,20 +190,17 @@ function App() {
             })}
           </nav>
           <div className="sidebar-footer">
-            <LanguagePicker />
-            <div className="user-row"><div className="user-avatar">{initials(session.name)}</div><div><b>{session.name}</b><span>{ROLE_LABEL[normalizeRole(session.role)]}</span></div></div>
+            <UserMenu name={session.name} role={ROLE_LABEL[normalizeRole(session.role)]} dark={dark} onToggleDark={() => setDark((value) => !value)}
+              onLogout={() => { logout(); setSession(null); }} />
           </div>
         </aside>
         {open && <button className="sidebar-scrim" type="button" onClick={() => setOpen(false)} aria-label="Sulje valikko" />}
         <section className="content-shell">
           <header className="topbar">
             <button className="icon-button mobile-menu" type="button" onClick={() => setOpen(true)} aria-label={t("shell.openMenu")}><Menu size={20} /></button>
-            <div className="breadcrumbs"><span>{company}</span><b>/</b><strong>{t(`section.${section}` as never)}</strong></div>
+            <div className="topbar-title">{currentGroup && currentGroup.sections.length > 1 ? t(currentGroup.label) : t(`section.${section}` as never)}</div>
             <div className="topbar-actions">
               <label className="search-box"><Search size={16} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("shell.search")} aria-label={t("shell.search")} /></label>
-              <button className="icon-button" type="button" aria-label={t("shell.notifications")}><Bell size={18} /></button>
-              <button className="theme-button" type="button" onClick={() => setDark((value) => !value)} aria-label={t("shell.theme")}>{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-              <button className="ghost-button" type="button" onClick={() => { logout(); setSession(null); }}>{t("shell.logout")}</button>
             </div>
           </header>
           {currentGroup && currentGroup.sections.length > 1 && (
@@ -363,6 +361,3 @@ function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
   );
 }
 
-function initials(name: string) {
-  return name.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase();
-}

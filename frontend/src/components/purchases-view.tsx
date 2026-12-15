@@ -1,5 +1,6 @@
 "use client";
 
+import { fiDate } from "@/lib/format";
 import { FormEvent, useState } from "react";
 import { Plus } from "lucide-react";
 import { request } from "@/lib/api";
@@ -96,7 +97,7 @@ export function PurchasesView({ search }: { search: string }) {
             <button className={selected?.id === invoice.id ? "invoice-row active" : "invoice-row"} type="button" key={invoice.id} onClick={() => setSelectedId(invoice.id)}>
               <div><b>{invoice.supplierName}</b><span>{invoice.invoiceNumber}{invoice.description ? ` · ${invoice.description}` : ""}</span></div>
               <div><span className={`purchase-status ${invoice.status.toLowerCase()}`}>{STATUS_LABEL[invoice.status]}</span></div>
-              <span>{invoice.invoiceDate}</span>
+              <span>{fiDate(invoice.invoiceDate)}</span>
               <strong>{formatEuro(invoice.netAmount)}</strong>
             </button>
           ))}
@@ -182,8 +183,8 @@ function PurchaseDetail({ invoice, projects, saving, error, onRun, onEdit }: {
       <h2>{invoice.supplierName}</h2>
       <span className={`purchase-status ${invoice.status.toLowerCase()}`}>{STATUS_LABEL[invoice.status]}</span>
       {invoice.supplierBusinessId && <div className="kv"><span>Y-tunnus</span><b>{invoice.supplierBusinessId}</b></div>}
-      <div className="kv"><span>Laskun päivä</span><b>{invoice.invoiceDate}</b></div>
-      {invoice.dueDate && <div className="kv"><span>Eräpäivä</span><b>{invoice.dueDate}</b></div>}
+      <div className="kv"><span>Laskun päivä</span><b>{fiDate(invoice.invoiceDate)}</b></div>
+      {invoice.dueDate && <div className="kv"><span>Eräpäivä</span><b>{fiDate(invoice.dueDate)}</b></div>}
       <div className="kv"><span>Veroton</span><b>{formatEuro(invoice.netAmount)}</b></div>
       <div className="kv"><span>ALV</span><b>{invoice.reverseCharge ? "Käännetty verovelvollisuus" : formatEuro(invoice.vatAmount)}</b></div>
       <div className="kv"><span>Yhteensä</span><b>{formatEuro(invoice.total)}</b></div>

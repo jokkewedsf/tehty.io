@@ -1,5 +1,6 @@
 "use client";
 
+import { fiDate } from "@/lib/format";
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { request } from "@/lib/api";
@@ -360,7 +361,7 @@ export function SupplierInvoiceDialog({ onUse, onClose }: {
           <>
             <ul className="ai-findings">
               <li className="info"><b>{d.supplierName} · {d.invoiceNumber}</b>
-                <small>{d.invoiceDate} · eräpäivä {d.dueDate || "–"} · {formatEuro(d.netAmount)} + alv {formatEuro(d.vatAmount)}{d.reverseCharge ? " (käännetty alv)" : ""}</small></li>
+                <small>{fiDate(d.invoiceDate)} · eräpäivä {fiDate(d.dueDate) || "–"} · {formatEuro(d.netAmount)} + alv {formatEuro(d.vatAmount)}{d.reverseCharge ? " (käännetty alv)" : ""}</small></li>
               {d.purchaseOrderNumber && <li className={result.links.purchaseOrderId ? "ok" : "warning"}><b>Tilaus {d.purchaseOrderNumber}</b>
                 <small>{result.links.purchaseOrderId ? "Löytyi Kentästä" : "Tilausta ei löytynyt"}</small></li>}
             </ul>

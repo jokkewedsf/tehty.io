@@ -26,14 +26,19 @@ function runsInstalled(): boolean {
 }
 
 /** Install button where the browser offers one, instructions where it does not (iPhone). */
+const DISMISSED_KEY = "kentta-install-dismissed";
+
 export function InstallCard({ comingSoon }: { comingSoon: boolean }) {
   const { t } = useI18n();
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(false);
   const [ios, setIos] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [showHow, setShowHow] = useState(false);
 
   useEffect(() => {
     setInstalled(runsInstalled());
+    setDismissed(localStorage.getItem(DISMISSED_KEY) === "1");
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
     const offer = (event: Event) => { event.preventDefault(); setPrompt(event as InstallPrompt); };
     const done = () => { localStorage.setItem(INSTALLED_KEY, "1"); setInstalled(true); setPrompt(null); };
@@ -50,21 +55,19 @@ export function InstallCard({ comingSoon }: { comingSoon: boolean }) {
     setPrompt(null);
   }
 
+  if (installed || dismissed) return null;
   return (
-    <section className="panel install-card" aria-labelledby="install-title">
-      <Smartphone className="install-icon" size={28} aria-hidden="true" />
-      <div>
+    <section className="install-strip" aria-labelledby="install-title">
+      <Smartphone className="install-icon" size={20} aria-hidden="true" />
+      <div className="install-text">
         <h2 id="install-title">{t("install.title")}</h2>
-        {installed ? <p>{t("install.done")}</p> : (
-          <>
-            <p>{t("install.intro")}</p>
-            {prompt ? <button className="primary-button" type="button" onClick={() => void install()}>{t("install.button")}</button>
-              : <p className="hint">{t(ios ? "install.ios" : "install.other")}</p>}
-          </>
-        )}
-        {comingSoon && (
-          <p className="coming-soon"><span className="badge">{t("install.comingSoon")}</span> {t("install.comingSoonText")}</p>
-        )}
+        <p>{showHow ? t(ios ? "install.ios" : "install.other") : t("install.intro")}</p>
+        {comingSoon && <span className="badge">{t("install.comingSoon")}</span>}
+      </div>
+      <div className="install-actions">
+        {prompt ? <button className="primary-button" type="button" onClick={() => void install()}>{t("install.button")}</button>
+          : !showHow && <button className="ghost-button" type="button" onClick={() => setShowHow(true)}>{t("install.how")}</button>}
+        <button className="icon-button" type="button" aria-label={t("install.dismiss")} onClick={() => { localStorage.setItem(DISMISSED_KEY, "1"); setDismissed(true); }}><X size={16} /></button>
       </div>
     </section>
   );
