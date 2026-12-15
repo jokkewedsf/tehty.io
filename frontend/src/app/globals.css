@@ -1206,3 +1206,17 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .construction-row > .icon-button { flex: 0 0 36px; margin-bottom: 2px; }
 .construction-row > label { min-width: 0; }
 .construction-row input { width: 100%; min-width: 0; }
+
+/* Ylläpito > Käyttöönotto */
+.create-modal.setup-wizard { width: min(100%, 1040px); }
+.setup-steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 6px 0 14px; flex-wrap: wrap; }
+.setup-steps li { padding: 6px 12px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 550; border: 1px solid var(--line); }
+.setup-steps li.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.setup-wizard textarea { width: 100%; font: inherit; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface); color: var(--ink); resize: vertical; }
+.setup-lookup { display: flex; align-items: flex-end; }
+.setup-notes { padding: 10px 12px; background: var(--info-soft); color: var(--info); border-radius: var(--radius-sm); }
+.setup-table td { padding: 4px; }
+.setup-table input, .setup-table select { width: 100%; min-width: 90px; height: 34px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; }
+.invite-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: center; margin: 6px 0; }
+.invite-row span { overflow-wrap: anywhere; font-size: 13px; }
+@media (max-width: 640px) { .invite-row { grid-template-columns: 1fr; } }
