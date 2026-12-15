@@ -117,7 +117,7 @@ public class AiFeatures {
             case JOB_INSIGHT -> jobInsight(user, need(projectId));
             case COMPLAINT_TRIAGE -> complaint(user, need(projectId), p);
             case SUPPLIER_INVOICE -> supplierInvoice(user);
-            case DEMO_COMPANY -> throw bad("Demo tehdään ylläpidon kautta.");
+            case DEMO_COMPANY, CUSTOMER_SETUP -> throw bad("Tämä tehdään ylläpidon kautta.");
             case IMPORT_MAPPING -> importMapping(user, p);
         });
     }

@@ -16,7 +16,8 @@ public enum AiFeature {
     COMPLAINT_TRIAGE("Reklamaation käsittely", true, "medium", 2, false),
     SUPPLIER_INVOICE("Ostolaskun luku", true, "medium", 3, false),
     DEMO_COMPANY("Demo yrityksen tiedoista", true, "low", 0, false),
-    IMPORT_MAPPING("Tuonnin sarakkeiden tunnistus", true, "low", 1, false);
+    IMPORT_MAPPING("Tuonnin sarakkeiden tunnistus", true, "low", 1, false),
+    CUSTOMER_SETUP("Asiakkaan käyttöönotto tiedoista", true, "medium", 0, false);
 
     private final String label;
     private final boolean officeOnly;

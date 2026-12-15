@@ -266,3 +266,10 @@ Kenttä does not file the report. The official file format and the Tax Administr
 ## Zapier
 
 `integrations/zapier` is a Zapier app: instant triggers (new invoice, invoice paid, job completed, quote accepted, survey answered), "Luo asiakas", "Luo työ" and "Etsi asiakas". Customers connect it with their Kenttä address and a write-access API key (Yritys plan). Triggers subscribe through `POST /api/v1/hooks` and unsubscribe with `DELETE /api/v1/hooks/{id}`; the subscriptions appear among the company's webhooks. Publishing needs a Zapier developer account: see `integrations/zapier/README.md`.
+
+## Setting up a sold customer (Ylläpito > Käyttöönotto)
+
+1. Ylläpito > Uusi asiakas: company name, Y-tunnus, owner. Kenttä creates the company, its address (`<nimi>.tehty.io`) and the owner's invite.
+2. "Jatka käyttöönottoon" (or the customer's panel > Käyttöönotto): paste what you have about the client — website text, emails, price lists, customer and staff lists. "Lue tiedot tekoälyllä" turns it into a draft (Claude; needs `ANTHROPIC_API_KEY`); "Hae kaupparekisteristä" fills the official name and address from the Y-tunnus. Or "Täytä itse".
+3. Check and edit the draft: company details, industry (optional starter set of typical work types and materials), work types and prices, materials, customers, users.
+4. "Vie asiakkaan Kenttään" writes it all in one go and shows invite links for the users. Running it again updates prices and skips customers that already exist. Values that don't pass the checks (IBAN, postcode, email, Y-tunnus) are listed and left out.

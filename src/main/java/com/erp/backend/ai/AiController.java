@@ -67,7 +67,7 @@ public class AiController {
         User user = currentTenant.requireUser();
         AiService.Status status = ai.status(user);
         List<FeatureInfo> list = Arrays.stream(AiFeature.values())
-            .filter((f) -> f != AiFeature.DEMO_COMPANY)
+            .filter((f) -> f != AiFeature.DEMO_COMPANY && f != AiFeature.CUSTOMER_SETUP)
             .filter((f) -> !f.officeOnly() || user.getRole().seesOfficeData())
             .map((f) -> new FeatureInfo(f.name(), f.label(), settings.get(f).enabled())).toList();
         return new StatusView(status.available() && user.getRole() != com.erp.backend.enums.Role.READ_ONLY,
@@ -85,7 +85,7 @@ public class AiController {
                                @RequestPart(name = "files", required = false) List<MultipartFile> files) {
         User user = currentTenant.requireUser();
         AiFeature f = parse(feature);
-        if (f == AiFeature.DEMO_COMPANY) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Toimintoa ei löydy.");
+        if (f == AiFeature.DEMO_COMPANY || f == AiFeature.CUSTOMER_SETUP) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Toimintoa ei löydy.");
         if (notes != null && notes.length() > 20000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Teksti on liian pitkä (enintään 20 000 merkkiä).");
         List<AiProvider.Attachment> uploads = new ArrayList<>();
         if (files != null) {

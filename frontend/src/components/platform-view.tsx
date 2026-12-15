@@ -9,6 +9,7 @@ import { useData } from "@/lib/use-data";
 import { Editor, Field, Modal, StateMessage } from "./ui";
 import { DraftNotice } from "./ai";
 import { PlatformMonitoring } from "./monitoring-view";
+import { CustomerSetupWizard } from "./customer-setup";
 
 type Usage = { users: number; activeUsers30d: number; jobs: number; invoicesThisMonth: number; invoicedThisMonth: number; photoBytes: number; lastActivity: string | null };
 type TenantSummary = {
@@ -63,6 +64,7 @@ const megabytes = (bytes: number) => bytes < 100_000 ? "< 0,1 Mt" : `${(bytes / 
 
 /** Platform administration: every customer company. Platform admins only. */
 export function PlatformView() {
+  const [setupFor, setSetupFor] = useState<number | null>(null);
   const tenants = useData<TenantSummary[]>("/platform/tenants");
   const [tab, setTab] = useState<"tenants" | "features" | "ai" | "billing" | "monitoring" | "log">("tenants");
   const [filter, setFilter] = useState<"ALL" | "DEMO" | TenantSummary["status"]>("ALL");
@@ -136,19 +138,22 @@ export function PlatformView() {
                 </table>
               </section>
             )}
-            {selectedId && <TenantPanel key={selectedId} id={selectedId} onChanged={() => void tenants.reload()} onClose={() => setSelectedId(null)} />}
+            {selectedId && <TenantPanel key={`${selectedId}-${setupFor === selectedId}`} id={selectedId} openSetup={setupFor === selectedId}
+              onChanged={() => void tenants.reload()} onClose={() => { setSelectedId(null); setSetupFor(null); }} />}
           </div>
         </>
       )}
       {creatingDemo && <NewDemo onClose={() => setCreatingDemo(false)} onCreated={(id) => { void tenants.reload(); setSelectedId(id); setTab("tenants"); }} />}
-      {creating && <NewCustomer onClose={() => setCreating(false)} onCreated={(id) => { void tenants.reload(); setSelectedId(id); setTab("tenants"); }} />}
+      {creating && <NewCustomer onClose={() => setCreating(false)} onCreated={(id) => { void tenants.reload(); setSelectedId(id); setTab("tenants"); }}
+        onStartSetup={(id) => { setCreating(false); setSelectedId(id); setSetupFor(id); setTab("tenants"); }} />}
     </div>
   );
 }
 
-function TenantPanel({ id, onChanged, onClose }: { id: number; onChanged: () => void; onClose: () => void }) {
+function TenantPanel({ id, onChanged, onClose, openSetup = false }: { id: number; onChanged: () => void; onClose: () => void; openSetup?: boolean }) {
   const detail = useData<TenantDetail>(`/platform/tenants/${id}`);
   const [action, setAction] = useState<"suspend" | "delete" | "purge" | { userId: number; name: string } | null>(null);
+  const [settingUp, setSettingUp] = useState(openSetup);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const run = async (work: () => Promise<void>) => {
@@ -195,6 +200,7 @@ function TenantPanel({ id, onChanged, onClose }: { id: number; onChanged: () => 
 
           {tenant.demo && <DemoActions tenant={tenant} onChanged={() => { void detail.reload(); onChanged(); }} onDeleted={() => { onChanged(); onClose(); }} />}
           <div className="tenant-actions" hidden={tenant.demo}>
+            {tenant.status === "ACTIVE" && <button className="primary-button" type="button" onClick={() => setSettingUp(true)}>Käyttöönotto</button>}
             {tenant.status === "ACTIVE" && <button className="ghost-button" type="button" onClick={() => { setError(""); setAction("suspend"); }}>Jäädytä</button>}
             {tenant.status === "SUSPENDED" && <button className="primary-button" type="button" disabled={saving} onClick={() => void run(async () => { await request("POST", `${path}/resume`); })}>Palauta käyttöön</button>}
             {tenant.status !== "DELETED" && <button className="ghost-button danger" type="button" onClick={() => { setError(""); setAction("delete"); }}>Poista</button>}
@@ -202,6 +208,7 @@ function TenantPanel({ id, onChanged, onClose }: { id: number; onChanged: () => 
             {tenant.status === "DELETED" && <button className="ghost-button danger" type="button" onClick={() => { setError(""); setAction("purge"); }}>Poista pysyvästi nyt</button>}
           </div>
           {error && !action && <p className="form-error">{error}</p>}
+          {settingUp && <CustomerSetupWizard tenantId={tenant.id} tenantName={tenant.name} url={tenant.url ?? null} onClose={() => { setSettingUp(false); void detail.reload(); onChanged(); }} />}
 
           <h3 className="purchase-subhead">Käyttäjät</h3>
           {detail.data.users.map((user) => (
@@ -278,7 +285,7 @@ function PlatformLog() {
   );
 }
 
-function NewCustomer({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+function NewCustomer({ onClose, onCreated, onStartSetup }: { onClose: () => void; onCreated: (id: number) => void; onStartSetup: (id: number) => void }) {
   const [key] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -305,7 +312,8 @@ function NewCustomer({ onClose, onCreated }: { onClose: () => void; onCreated: (
         {created.inviteLink && <input className="invite-link" readOnly value={created.inviteLink} onFocus={(event) => event.currentTarget.select()} />}
         <div className="modal-actions">
           {created.inviteLink && <button className="ghost-button" type="button" onClick={() => void navigator.clipboard?.writeText(created.inviteLink ?? "")}>Kopioi linkki</button>}
-          <button className="primary-button" type="button" onClick={onClose}>Valmis</button>
+          <button className="ghost-button" type="button" onClick={onClose}>Valmis</button>
+          <button className="primary-button" type="button" onClick={() => onStartSetup(created.tenantId)}>Jatka käyttöönottoon</button>
         </div>
       </Modal>
     );

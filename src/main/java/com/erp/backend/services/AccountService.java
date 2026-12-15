@@ -58,6 +58,12 @@ public class AccountService {
         return createInvite(admin.getTenant(), admin, request);
     }
 
+    /** An invite made by a platform admin while setting up a company (Ylläpito > Käyttöönotto). */
+    @Transactional
+    public CreatedInvite inviteForSetup(Tenant tenant, NewInvite request) {
+        return createInvite(tenant, null, request);
+    }
+
     /** An invite for a new company's owner, created by provisioning: the owner chooses a password. */
     @Transactional
     public CreatedInvite inviteOwner(Tenant tenant, String firstName, String lastName, String email) {

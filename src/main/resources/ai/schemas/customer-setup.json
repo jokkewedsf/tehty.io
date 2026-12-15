@@ -1,0 +1,210 @@
+{
+  "type": "object",
+  "properties": {
+    "company": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "businessId": {
+          "type": "string"
+        },
+        "streetAddress": {
+          "type": "string"
+        },
+        "postalCode": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "iban": {
+          "type": "string"
+        },
+        "bic": {
+          "type": "string"
+        },
+        "website": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "businessId",
+        "streetAddress",
+        "postalCode",
+        "city",
+        "email",
+        "phone",
+        "iban",
+        "bic",
+        "website"
+      ],
+      "additionalProperties": false
+    },
+    "industry": {
+      "type": "string",
+      "enum": [
+        "LVI",
+        "SAHKO",
+        "RAKENNUS",
+        "KIINTEISTO",
+        "MUU"
+      ]
+    },
+    "workTypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "hourlyRate": {
+            "type": "number"
+          },
+          "costRate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "hourlyRate",
+          "costRate"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "materials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "salePrice": {
+            "type": "number"
+          },
+          "purchasePrice": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "sku",
+          "unit",
+          "salePrice",
+          "purchasePrice"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "customers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "businessId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "PRIVATE",
+              "GOVERNMENT"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "businessId",
+          "type",
+          "email",
+          "phone",
+          "address",
+          "postalCode",
+          "city"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "users": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "OFFICE",
+              "TECHNICIAN"
+            ]
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "email",
+          "role"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company",
+    "industry",
+    "workTypes",
+    "materials",
+    "customers",
+    "users",
+    "notes"
+  ],
+  "additionalProperties": false
+}
