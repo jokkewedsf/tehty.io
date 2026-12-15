@@ -1,9 +1,10 @@
 "use client";
 
+import { ConstructionPanel } from "./construction-panel";
 import { BankImport } from "./bank-import";
 import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { currentSession, request } from "@/lib/api";
 import { downloadInvoicePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
@@ -292,7 +293,7 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
   );
 }
 
-type HubSection = "info" | "work" | "tasks" | "forms" | "orders" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget" | "report";
+type HubSection = "info" | "work" | "tasks" | "forms" | "orders" | "files" | "diary" | "signoffs" | "complaints" | "subjobs" | "billing" | "economy" | "budget" | "report" | "construction";
 const HUB_COLLAPSED_KEY = "kentta-hub-collapsed";
 
 function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
@@ -344,6 +345,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
       tone: summary?.marginPercent === null || summary?.marginPercent === undefined ? null : summary.marginPercent < 0 ? "bad" : summary.marginPercent < 15 ? "warn" : "good", show: isAdmin },
     { id: "budget", label: "Budjetti", icon: <Calculator size={20} />, show: isAdmin },
     { id: "report", label: "Raportti", icon: <FileText size={20} />, show: isAdmin },
+    { id: "construction", label: "Rakentamisilmoitus", icon: <HardHat size={20} />, show: isAdmin && currentSession()?.mode === "api" },
   ];
   const visibleTiles = tiles.filter((tile) => tile.show);
   const current = visibleTiles.find((tile) => tile.id === section) ?? visibleTiles[0];
@@ -434,6 +436,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
       )}
       {current.id === "economy" && <EconomyPanel projectId={project.id} version={costVersion} onChanged={refresh} />}
       {current.id === "report" && <JobReportPanel project={project} />}
+      {current.id === "construction" && <ConstructionPanel project={project} />}
       {current.id === "budget" && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
       {current.id === "work" && <div className="split">
         <section className="panel">

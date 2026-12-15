@@ -256,3 +256,9 @@ Set `SMS_PROVIDER` on the server:
 | `twilio` | `SMS_ACCOUNT_SID`, `SMS_API_TOKEN` | Twilio. |
 
 Messages are queued and sent in the background with retries; each job's messages are listed at `GET /api/v1/projects/{id}/sms`. Both providers' requests follow their public REST APIs as I know them and have only been tested against a local stand-in, so send a test message before going live. SMS costs per message: decide whether plans include a quota.
+
+## Construction site reporting (rakentamisilmoitus)
+
+Job page > Rakentamisilmoitus (office): the shared construction site's details (site identifier, address, builder, main contractor, project value), subcontracts with the amount invoiced per month, and workers from other companies. For a chosen month Kenttä builds the report: own staff from the hours logged on the job (first and last day on the site, hours this month, tax number from Asetukset > Palkat), the outside workers and the subcontracts active that month, and the due date (the 5th of the second month after). It lists what is missing (tax numbers, business IDs, the site identifier) and exports a CSV.
+
+Kenttä does not file the report. The official file format and the Tax Administration's interface were not available while building this; once the specification is at hand, the same report can be written in the official format or sent through the interface. Check the reporting rules (threshold, deadlines, fields) with the Tax Administration before relying on this.

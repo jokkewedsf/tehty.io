@@ -67,10 +67,10 @@ public class Workforce {
     }
 
     public record PayView(Long userId, String name, String email, String role, String employeeNumber, BigDecimal hourlyWage, BigDecimal hourlyCost,
-                          BigDecimal dailyHours, String wageGroup) {
+                          BigDecimal dailyHours, String wageGroup, String taxNumber) {
     }
 
-    public record PayInput(String employeeNumber, BigDecimal hourlyWage, BigDecimal hourlyCost, BigDecimal dailyHours, String wageGroup) {
+    public record PayInput(String employeeNumber, BigDecimal hourlyWage, BigDecimal hourlyCost, BigDecimal dailyHours, String wageGroup, String taxNumber) {
     }
 
     public record RatesView(BigDecimal kmRate, BigDecimal dailyFull, BigDecimal dailyPartial, BigDecimal meal) {
@@ -286,7 +286,7 @@ public class Workforce {
         for (User u : users.findByTenant(tenantId)) {
             WorkforceRows.Pay p = rows.get(u.getId());
             out.add(new PayView(u.getId(), name(u), u.getEmail(), u.getRole().name(), p == null ? null : p.getEmployeeNumber(), p == null ? null : p.getHourlyWage(),
-                p == null ? null : p.getHourlyCost(), p == null ? new BigDecimal("7.50") : p.getDailyHours(), p == null ? null : p.getWageGroup()));
+                p == null ? null : p.getHourlyCost(), p == null ? new BigDecimal("7.50") : p.getDailyHours(), p == null ? null : p.getWageGroup(), p == null ? null : p.getTaxNumber()));
         }
         out.sort(Comparator.comparing(PayView::name, String.CASE_INSENSITIVE_ORDER));
         return out;
@@ -313,10 +313,13 @@ public class Workforce {
         row.setHourlyCost(input.hourlyCost());
         row.setDailyHours(daily);
         row.setWageGroup(clean(input.wageGroup(), 60));
+        String tax = input.taxNumber() == null ? null : input.taxNumber().replaceAll("\\s", "");
+        if (tax != null && !tax.isEmpty() && !tax.matches("\\d{12}")) throw bad("Veronumerossa on 12 numeroa.");
+        row.setTaxNumber(tax == null || tax.isEmpty() ? null : tax);
         row.setUpdatedAt(Instant.now());
         pay.save(row);
         audit.record("pay.update", "User", userId, name(person));
-        return new PayView(userId, name(person), person.getEmail(), person.getRole().name(), row.getEmployeeNumber(), row.getHourlyWage(), row.getHourlyCost(), row.getDailyHours(), row.getWageGroup());
+        return new PayView(userId, name(person), person.getEmail(), person.getRole().name(), row.getEmployeeNumber(), row.getHourlyWage(), row.getHourlyCost(), row.getDailyHours(), row.getWageGroup(), row.getTaxNumber());
     }
 
     @Transactional(readOnly = true)
