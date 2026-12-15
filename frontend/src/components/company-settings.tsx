@@ -105,6 +105,7 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
       jobs: { statusLabels: labels, hiddenFromTechnicians: STATUS_KEYS.map(([k]) => k).filter((k) => data.get(`hide-${k}`) === "on"),
         divisions: lines(String(data.get("divisions") ?? "")) },
       sms: { dayBeforeReminder: data.get("dayBeforeReminder") === "on", sender: text("smsSender") || null },
+      reviews: { reviewUrl: text("reviewUrl") || null },
     };
     setBusy(true);
     setError("");
@@ -174,10 +175,12 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
             <p className="hint">Työlle voi valita toimialan, ja työlistaa voi suodattaa sillä.</p>
           </fieldset>
           <fieldset disabled={!canEdit} className="form-section">
-            <legend>Tekstiviestit asiakkaille</legend>
+            <legend>Asiakasviestintä</legend>
             <label className="check"><input type="checkbox" name="dayBeforeReminder" defaultChecked={s.sms?.dayBeforeReminder ?? false} /> Muistuta asiakasta tekstiviestillä edellisenä iltana klo 17 (aika ja osoite)</label>
             <Field label="Lähettäjän nimi (enintään 11 merkkiä, ei ääkkösiä)"><input name="smsSender" maxLength={11} pattern="[A-Za-z0-9 ]{1,11}" defaultValue={s.sms?.sender ?? ""} placeholder="esim. Kattomestari" /></Field>
             <p className="hint">Asentaja voi lisäksi lähettää työkortilta viestin &quot;saapuu noin 20 minuutin kuluttua&quot;. Viestit menevät asiakaskortin matkapuhelinnumeroon.</p>
+            <Field label="Arvostelulinkki (esim. Google-arvostelu)"><input name="reviewUrl" type="url" defaultValue={s.reviews?.reviewUrl ?? ""} placeholder="https://g.page/r/…/review" /></Field>
+            <p className="hint">Kun asiakas antaa palautekyselyssä 4–5 tähteä, häntä pyydetään jättämään arvio tähän osoitteeseen.</p>
           </fieldset>
           {canEdit ? <button type="submit" className="primary-button" disabled={busy}>Tallenna työaika- ja työasetukset</button> : <p className="hint">Asetuksia muuttaa yrityksen omistaja.</p>}
           {notice && <p className="hint" role="status">{notice}</p>}

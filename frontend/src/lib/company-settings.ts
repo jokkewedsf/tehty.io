@@ -7,6 +7,7 @@ export type CompanySettings = {
   calendar: { dayStart: string; dayEnd: string; categories: { name: string; color: string }[] };
   jobs: { statusLabels: Record<string, string>; hiddenFromTechnicians: string[]; divisions: string[] };
   sms: { dayBeforeReminder: boolean; sender: string | null };
+  reviews: { reviewUrl: string | null };
 };
 
 export const DEFAULT_REMINDER = "Hei! Laskunne on erääntynyt. Pyydämme maksamaan laskun pikaisesti laskun viitenumeroa käyttäen. Jos olette jo maksaneet laskun, tämä muistutus on aiheeton.";
@@ -20,5 +21,6 @@ export function defaultSettings(): CompanySettings {
       { name: "Purkutyö", color: "#f59e0b" }, { name: "Rakentaminen", color: "#22c55e" }] },
     jobs: { statusLabels: {}, hiddenFromTechnicians: [], divisions: [] },
     sms: { dayBeforeReminder: false, sender: null },
+    reviews: { reviewUrl: null },
   };
 }

@@ -15,6 +15,7 @@ function SurveyForm() {
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
+  const [reviewUrl, setReviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -35,15 +36,20 @@ function SurveyForm() {
         <p className="eyebrow">Palaute · {page.jobName}</p>
         <h1>Miten onnistuimme?</h1>
         {page.answered || sent ? (
-          <p className="portal-result" role="status">{sent || "Kiitos, vastauksesi on jo tallennettu."}</p>
+          <>
+            <p className="portal-result" role="status">{sent || "Kiitos, vastauksesi on jo tallennettu."}</p>
+            {reviewUrl && /^https:\/\//.test(reviewUrl) && (
+              <a className="primary-button review-link" href={reviewUrl} target="_blank" rel="noopener noreferrer"><Star size={18} aria-hidden="true" /> Jätä arvio</a>
+            )}
+          </>
         ) : (
           <form className="portal-form" onSubmit={(event) => {
             event.preventDefault();
             if (!score) { setError("Valitse tähdet."); return; }
             setSaving(true);
             setError("");
-            publicRequest<{ message: string }>("POST", `/portal/surveys/${encodeURIComponent(token)}`, { score, recommend, comment })
-              .then((result) => setSent(result.message))
+            publicRequest<{ message: string; reviewUrl?: string }>("POST", `/portal/surveys/${encodeURIComponent(token)}`, { score, recommend, comment })
+              .then((result) => { setSent(result.message); setReviewUrl(result.reviewUrl ?? null); })
               .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Lähetys epäonnistui"))
               .finally(() => setSaving(false));
           }}>

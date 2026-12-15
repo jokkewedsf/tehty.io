@@ -58,6 +58,33 @@ class SurveyTest {
         call(HttpMethod.GET, "/api/v1/surveys/summary", null, technician).andExpect(status().isForbidden());
     }
 
+    @Test
+    void happyCustomersAreOfferedTheReviewPage() throws Exception {
+        String owner = TestAuth.login(mockMvc, "admin@demo.local", "admin123");
+        com.fasterxml.jackson.databind.node.ObjectNode settings = (com.fasterxml.jackson.databind.node.ObjectNode) json(call(HttpMethod.GET, "/api/v1/company/settings", null, owner));
+        settings.set("reviews", JSON.valueToTree(Map.of("reviewUrl", "http://example.com")));
+        call(HttpMethod.PUT, "/api/v1/admin/company/settings", settings, owner).andExpect(status().isBadRequest());
+        settings.set("reviews", JSON.valueToTree(Map.of("reviewUrl", "https://g.page/r/kentta-demo/review")));
+        call(HttpMethod.PUT, "/api/v1/admin/company/settings", settings, owner).andExpect(status().isOk());
+        try {
+            String happy = token(owner);
+            JsonNode good = json(answer(happy, Map.of("score", 5, "recommend", 10)).andExpect(status().isOk()));
+            assertThat(good.get("reviewUrl").asText()).isEqualTo("https://g.page/r/kentta-demo/review");
+            String unhappy = token(owner);
+            JsonNode poor = json(answer(unhappy, Map.of("score", 3)).andExpect(status().isOk()));
+            assertThat(poor.has("reviewUrl")).isFalse();
+        } finally {
+            settings.set("reviews", JSON.valueToTree(java.util.Collections.singletonMap("reviewUrl", null)));
+            call(HttpMethod.PUT, "/api/v1/admin/company/settings", settings, owner).andExpect(status().isOk());
+        }
+    }
+
+    private String token(String owner) throws Exception {
+        long job = json(call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Arvio " + UUID.randomUUID().toString().substring(0, 6), "clientName", "Asiakas Oy"), owner)).get("id").asLong();
+        String url = json(call(HttpMethod.POST, "/api/v1/projects/" + job + "/surveys", Map.of("send", false), owner).andExpect(status().isCreated())).get("url").asText();
+        return url.substring(url.indexOf("t=") + 2);
+    }
+
     private ResultActions answer(String token, Object body) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/portal/surveys/" + token).contentType(MediaType.APPLICATION_JSON)
             .content(JSON.writeValueAsString(body)));

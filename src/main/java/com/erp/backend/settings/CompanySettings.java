@@ -8,7 +8,7 @@ import java.util.Map;
  * A company's settings (Asetukset), as in Jobi's admin screens. Every part has a default, so a company
  * that never opens the settings works as before. Stored as JSON (company_settings).
  */
-public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs, Sms sms) {
+public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs, Sms sms, Reviews reviews) {
 
     /** Invoices: a second bank account, website, default late-payment interest and purchase margin, trade names. */
     public record Invoicing(String secondIban, String secondBic, String website, BigDecimal lateInterest, BigDecimal purchaseMarginPercent,
@@ -35,6 +35,10 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
     public record Sms(boolean dayBeforeReminder, String sender) {
     }
 
+    /** After a 4–5 star survey answer, the customer is offered this review page (e.g. the company's Google review link). */
+    public record Reviews(String reviewUrl) {
+    }
+
     public static final String DEFAULT_REMINDER = "Hei! Laskunne on erääntynyt. Pyydämme maksamaan laskun pikaisesti laskun viitenumeroa käyttäen. "
         + "Jos olette jo maksaneet laskun, tämä muistutus on aiheeton.";
 
@@ -45,6 +49,7 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
             new Calendar("07:00", "17:00", List.of(new Category("Suunnittelu", "#14b8a6"), new Category("Asennustyö", "#3b82f6"),
                 new Category("Purkutyö", "#f59e0b"), new Category("Rakentaminen", "#22c55e"))),
             new Jobs(Map.of(), List.of(), List.of()),
-            new Sms(false, null));
+            new Sms(false, null),
+            new Reviews(null));
     }
 }
