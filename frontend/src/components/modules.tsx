@@ -8,11 +8,11 @@ import { MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import { JobViewEditor, arrangeTiles, infoCardsOf, useJobView } from "./job-view";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
-import { downloadInvoicePdf } from "@/lib/pdf";
-import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, sellerFromInvoice } from "@/lib/payments";
+import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
+import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Task, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
 import type { Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
@@ -221,6 +221,8 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
   const divisions = jobSettings.data?.jobs.divisions ?? [];
   const categories = jobSettings.data?.calendar.categories ?? [];
   const colorOf = (name: string | null | undefined) => categories.find((c) => c.name === name)?.color;
+  // Käyttöoikeudet: the company may leave new jobs to the office.
+  const canCreate = role !== "READ_ONLY" && (role !== "TECHNICIAN" || (jobSettings.data?.permissions?.techCreateJobs ?? true));
   const [division, setDivision] = useState("");
   const [tab, setTab] = useState<JobTab>("active");
   const matching = (query.data ?? []).filter((item) => (!division || item.division === division)
@@ -236,7 +238,7 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
   const save = useSave(query.reload);
   const selected = rows.find((item) => item.id === selectedId) ?? query.data?.find((item) => item.id === selectedId) ?? null;
   return (
-    <ModuleFrame title="Työt" kicker="Työmääräys" text="Tunnit ja materiaalit kirjataan työlle, ja niistä syntyy lasku." action="Uusi työ" onAction={() => setCreating(true)} compact={Boolean(selected)}>
+    <ModuleFrame title="Työt" kicker="Työmääräys" text="Tunnit ja materiaalit kirjataan työlle, ja niistä syntyy lasku." action={canCreate ? "Uusi työ" : ""} onAction={() => setCreating(true)} compact={Boolean(selected)}>
       {selected ? (
         <>
           <button className="back-link" type="button" onClick={() => setSelectedId(null)}><ArrowLeft size={16} /> Kaikki työt</button>
@@ -357,6 +359,12 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
   const current = visibleTiles.find((tile) => tile.id === section) ?? shown[0] ?? visibleTiles[0];
   const moreOpen = showMore || more.some((tile) => tile.id === current.id);
   const cards = infoCardsOf(jobView.view);
+  // The company's default working day (Asetukset > Työaika) fills the hours form.
+  const timeRules = useData<CompanySettings>("/company/settings").data?.time;
+  // The quote this job was made from, for "Näytä tarjous" (office only, as quotes are).
+  const quotes = useData<Quote[]>(isAdmin ? "/quotes" : null);
+  const sellerCompany = useData<Company>(isAdmin ? "/company" : null);
+  const jobQuote = quotes.data?.find((quote) => quote.convertedProjectId === project.id) ?? null;
   const mapUrl = project.siteAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(project.siteAddress)}` : null;
   return (
     <div className="detail-stack">
@@ -384,6 +392,11 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           {mapUrl && <a className="ghost-button" href={mapUrl} target="_blank" rel="noopener noreferrer"><MapIcon size={16} aria-hidden="true" /> Kartta</a>}
           {phone && <a className="ghost-button" href={`tel:${phone.replace(/\s/g, "")}`}><Phone size={16} aria-hidden="true" /> Soita</a>}
           {canWrite && <button className="ghost-button" type="button" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" /> Muokkaa</button>}
+          {jobQuote && sellerCompany.data && (
+            <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(jobQuote, sellerFromCompany(sellerCompany.data!)))}>
+              <FileText size={16} aria-hidden="true" /> Näytä tarjous {jobQuote.quoteNumber}
+            </button>
+          )}
           {isAdmin && canWrite && <button className="primary-button" type="button" onClick={() => setSection("billing")}><Receipt size={16} aria-hidden="true" /> Luo lasku</button>}
         </div>
         {(jobView.view?.stats ?? true) && <div className="job-stats">
@@ -427,6 +440,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
 
       {current.id === "info" && (
         <div className="split">
+          {cards.includes("customer") && project.customerId && <CustomerInfoCard customerId={project.customerId} />}
           {cards.includes("contacts") && <ContactsCard projectId={project.id} canEdit={canWrite} canDelete={office} onChanged={refresh} />}
           {cards.includes("details") && <section className="panel hub-card">
             <div className="hub-card-head"><h2>Työn tiedot</h2></div>
@@ -438,6 +452,9 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
               {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{project.scheduledStart.slice(0, 16).replace("T", " klo ")}</dd></div>}
               {project.billingMode && isAdmin && <div><dt>Laskutus</dt><dd>{project.billingMode === "FIXED_PRICE" ? "Urakka" : "Laskutustyö"}</dd></div>}
             </dl>
+            {project.updatedAt && (
+              <p className="hint job-modified">Muokattu {new Date(project.updatedAt).toLocaleDateString("fi-FI")} klo {new Date(project.updatedAt).toLocaleTimeString("fi-FI", { hour: "2-digit", minute: "2-digit" })}{project.updatedByName ? ` – ${project.updatedByName}` : ""}</p>
+            )}
           </section>}
           {isAdmin && cards.includes("billingStatus") && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
           {cards.includes("messages") && <MessagesCard projectId={project.id} canSend={canWrite} />}
@@ -458,7 +475,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           <BillingPanel projectId={project.id} version={costVersion} onChanged={() => { void save.run(async () => undefined); }} />
         </>
       )}
-      {current.id === "economy" && <EconomyPanel projectId={project.id} version={costVersion} onChanged={refresh} />}
+      {current.id === "economy" && <EconomyPanel projectId={project.id} title={`${project.code} · ${project.name}`} version={costVersion} onChanged={refresh} />}
       {current.id === "report" && <JobReportPanel project={project} />}
       {current.id === "construction" && <ConstructionPanel project={project} />}
       {current.id === "budget" && <CostPanel projectId={project.id} version={costVersion} onChanged={() => void budgetLines.reload()} />}
@@ -473,15 +490,15 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
               <b>{fiNumber(entry.totalHours)} h</b>
             </div>
           ))}
-          <form className="inline-form entry-form" onSubmit={(event) => {
+          <form className="inline-form entry-form" key={timeRules ? `${timeRules.defaultStart}-${timeRules.defaultEnd}` : "defaults"} onSubmit={(event) => {
             const form = readForm(event);
             void save.run(async () => { await request("POST", "/timesheets", { projectId: project.id, workTypeId: Number(form.get("workTypeId")), workDate: form.get("workDate"), startTime: form.get("startTime"), endTime: form.get("endTime"), breakMinutes: Number(form.get("breakMinutes") || 0), description: form.get("description"), budgetLineId: readBudgetLine(form) }); });
           }}>
             <Field label="Työlaji"><select name="workTypeId">{(workTypes.data ?? []).map((type) => <option key={type.id} value={type.id}>{type.name} · {formatEuro(type.hourlyRate)}/h</option>)}</select></Field>
             <Field label="Päivä"><input name="workDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></Field>
-            <Field label="Alku"><input name="startTime" type="time" required defaultValue="08:00" /></Field>
-            <Field label="Loppu"><input name="endTime" type="time" required defaultValue="16:00" /></Field>
-            <Field label="Tauko min"><input name="breakMinutes" type="number" min="0" defaultValue="30" /></Field>
+            <Field label="Alku"><input name="startTime" type="time" required defaultValue={timeRules?.defaultStart || "08:00"} /></Field>
+            <Field label="Loppu"><input name="endTime" type="time" required defaultValue={timeRules?.defaultEnd || "16:00"} /></Field>
+            <Field label="Tauko min"><input name="breakMinutes" type="number" min="0" defaultValue={timeRules?.lunchMinutes ?? 30} /></Field>
             <div className="wide"><Field label="Kuvaus"><input name="description" placeholder="Mitä työmaalla tehtiin?" /></Field></div>
             {labourLines.length > 0 && <div className="wide"><Field label="Budjettirivi"><BudgetLineSelect key={labourLines[0].id} lines={labourLines} defaultValue={labourLines[0].id} /></Field></div>}
             <button className="primary-button wide" type="submit">Kirjaa tunnit</button>
@@ -583,8 +600,10 @@ export function Materials({ search, isOffice = true }: { search: string; isOffic
   const save = useSave(query.reload);
   const draft = editing === "new" ? null : editing;
   const locked = Boolean(draft && draft.approved !== false && !isOffice);
+  const materialRules = useData<CompanySettings>(isOffice ? null : "/company/settings").data;
+  const canAdd = isOffice || (materialRules?.permissions?.techAddMaterials ?? true);
   return (
-    <ModuleFrame title="Materiaalit" kicker="Varasto" text="Hinnat ovat verottomia. Laskulle lisätään ALV 25,5 %." action="Uusi materiaali" onAction={() => setEditing("new")}>
+    <ModuleFrame title="Materiaalit" kicker="Varasto" text="Hinnat ovat verottomia. Laskulle lisätään ALV 25,5 %." action={canAdd ? "Uusi materiaali" : ""} onAction={() => setEditing("new")}>
       {waiting.length > 0 && (
         <div className="job-tabs" role="group" aria-label="Materiaalien suodatus">
           <button type="button" aria-pressed={!onlyWaiting} className={!onlyWaiting ? "active" : ""} onClick={() => setOnlyWaiting(false)}>Kaikki <span className="count">{(query.data ?? []).length}</span></button>
@@ -834,4 +853,31 @@ function ModuleFrame({ title, kicker, text, action, onAction, children, compact 
 function readForm(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
   return new FormData(event.currentTarget);
+}
+
+/** Asiakastiedot on the job page: who the customer is and how to reach them, one tap away. */
+function CustomerInfoCard({ customerId }: { customerId: number }) {
+  const customer = useData<Customer>(`/customers/${customerId}`);
+  const c = customer.data;
+  if (!c) return null;
+  return (
+    <section className="panel hub-card" aria-labelledby={`customer-${customerId}`}>
+      <div className="hub-card-head"><h2 id={`customer-${customerId}`}>Asiakastiedot</h2></div>
+      <dl className="info-list">
+        <div><dt>Asiakas</dt><dd>{c.name}</dd></div>
+        {c.businessId && <div><dt>Y-tunnus</dt><dd>{c.businessId}</dd></div>}
+        {c.phone && <div><dt>Puhelin</dt><dd><a href={`tel:${c.phone.replace(/\s/g, "")}`}>{c.phone}</a></dd></div>}
+        {c.email && <div><dt>Sähköposti</dt><dd><a href={`mailto:${c.email}`}>{c.email}</a></dd></div>}
+        {(c.address || c.city) && <div><dt>Laskutusosoite</dt><dd>{billingAddress(c)}</dd></div>}
+      </dl>
+    </section>
+  );
+}
+
+/** Street, postcode and town once each: some addresses already include the town. */
+function billingAddress(c: Customer): string {
+  const town = [c.postalCode, c.city].filter(Boolean).join(" ");
+  const street = c.address ?? "";
+  if (!town || (c.city && street.includes(c.city))) return street || town;
+  return [street, town].filter(Boolean).join(", ");
 }

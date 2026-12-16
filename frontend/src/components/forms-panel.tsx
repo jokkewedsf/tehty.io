@@ -39,6 +39,7 @@ export function FormsPanel({ project, canEdit, office, onChanged }: { project: P
       </div>
       <p className="hint">Pöytäkirjat ja raportit täytetään työmaalla puhelimella. Jokainen kenttä tallentuu heti, ja valmiista lomakkeesta saa PDF-raportin asiakkaalle.</p>
       <StateMessage loading={forms.loading && !forms.data} error={forms.error || error} onRetry={() => void forms.reload()} />
+      {forms.data && forms.data.length > 0 && <FormsSummary forms={forms.data} />}
       <ul className="plain-list form-list">
         {(forms.data ?? []).map((form) => (
           <li key={form.id}>
@@ -395,4 +396,20 @@ async function asJpeg(url: string): Promise<string> {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+/** "1 / 2 lomaketta valmiina", and when and by whom a form was last filled. */
+function FormsSummary({ forms }: { forms: JobForm[] }) {
+  const done = forms.filter((form) => form.status === "DONE").length;
+  const latest = [...forms].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
+  const all = done === forms.length;
+  return (
+    <div className="forms-summary">
+      <div className={`forms-summary-count${all ? " is-done" : ""}`}><b>{done} / {forms.length}</b><span>lomaketta valmiina</span></div>
+      <dl>
+        <div><dt>Viimeisin täyttö</dt><dd>{latest?.updatedAt ? new Date(latest.updatedAt).toLocaleDateString("fi-FI") : "–"}</dd></div>
+        <div><dt>Viimeisin täyttäjä</dt><dd>{latest?.updatedByName ?? "–"}</dd></div>
+      </dl>
+    </div>
+  );
 }

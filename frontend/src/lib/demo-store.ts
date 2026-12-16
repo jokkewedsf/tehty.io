@@ -932,9 +932,13 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     if (method === "GET") {
       // Statuses the company hides from field workers (Asetukset > Työt).
       const hidden = demoActsForOthers() ? [] : demoSettings(db).jobs.hiddenFromTechnicians;
-      return db.projects.filter((p) => !hidden.includes(p.status));
+      // Käyttöoikeudet: a field worker may see only the jobs scheduled for them.
+      const me = TECHNICIANS.find((tech) => tech.name === demoSession().name)?.id ?? null;
+      const onlyMine = demoSession().role === "TECHNICIAN" && !(demoSettings(db).permissions?.techSeeAllJobs ?? true);
+      return db.projects.filter((p) => !hidden.includes(p.status) && (!onlyMine || p.technicianId === me));
     }
     if (method === "POST") {
+      if (demoSession().role === "TECHNICIAN" && !(demoSettings(db).permissions?.techCreateJobs ?? true)) throw new DemoError("Uudet työt luo toimisto.", 403);
       const customer = db.customers.find((item) => item.name === record.clientName);
       const project: Project = {
         ...blankVisit(),
@@ -1355,6 +1359,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       if (typeof record.description === "string") project.description = record.description;
       if (record.budget !== undefined) project.budget = number(record.budget);
       if (record.progressPercent !== undefined) project.progressPercent = number(record.progressPercent);
+      project.updatedAt = new Date().toISOString();
+      project.updatedByName = demoSession().name || null;
       return project;
     }
   }
@@ -1396,6 +1402,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (path === "/materials") {
     if (method === "GET") return db.materials;
     if (method === "POST") {
+      if (demoSession().role === "TECHNICIAN" && !(demoSettings(db).permissions?.techAddMaterials ?? true)) throw new DemoError("Uudet materiaalit lisää toimisto.", 403);
       const material: Material = {
         id: nextId(db),
         name: text(record.name, "Nimeämätön materiaali"),

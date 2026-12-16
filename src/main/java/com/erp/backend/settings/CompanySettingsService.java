@@ -86,7 +86,10 @@ public class CompanySettingsService {
             j.divisions() == null ? List.of() : j.divisions());
         var sms = s.sms() == null ? d.sms() : s.sms();
         var reviews = s.reviews() == null ? d.reviews() : s.reviews();
-        return new CompanySettings(i, t, c, j, sms, reviews);
+        var permissions = s.permissions() == null ? d.permissions() : s.permissions();
+        var p = s.payroll() == null ? d.payroll() : s.payroll();
+        p = new CompanySettings.Payroll(p.payPeriod() == null ? "MONTH" : p.payPeriod(), blank(p.payPeriodStart()), p.flexPeriod() == null ? "MONTH" : p.flexPeriod());
+        return new CompanySettings(i, t, c, j, sms, reviews, permissions, p);
     }
 
     private static CompanySettings validate(CompanySettings s) {
@@ -138,7 +141,22 @@ public class CompanySettingsService {
         var sms = new CompanySettings.Sms(s.sms().dayBeforeReminder(), sender);
         String reviewUrl = blank(s.reviews().reviewUrl());
         if (reviewUrl != null && (reviewUrl.length() > 300 || !reviewUrl.matches("https://[^\\s]+"))) throw bad("Arvostelulinkin pitää alkaa https://.");
-        return new CompanySettings(invoicing, timeRules, calendar, jobs, sms, new CompanySettings.Reviews(reviewUrl));
+        var payroll = s.payroll();
+        if (!Set.of("MONTH", "TWO_WEEKS", "WEEK").contains(payroll.payPeriod())) throw bad("Palkanmaksukausi on kuukausi, kaksi viikkoa tai viikko.");
+        if (!Set.of("WEEK", "MONTH", "QUARTER", "YEAR").contains(payroll.flexPeriod())) throw bad("Liukuman seurantajakso on viikko, kuukausi, neljännes tai vuosi.");
+        String anchor = payroll.payPeriodStart();
+        if (!"MONTH".equals(payroll.payPeriod())) {
+            if (anchor == null) throw bad("Anna päivä, josta palkanmaksukaudet lasketaan.");
+            try {
+                java.time.LocalDate.parse(anchor);
+            } catch (java.time.format.DateTimeParseException e) {
+                throw bad("Palkanmaksukauden alkupäivä on muotoa VVVV-KK-PP.");
+            }
+        } else {
+            anchor = null;
+        }
+        return new CompanySettings(invoicing, timeRules, calendar, jobs, sms, new CompanySettings.Reviews(reviewUrl), s.permissions(),
+            new CompanySettings.Payroll(payroll.payPeriod(), anchor, payroll.flexPeriod()));
     }
 
     private static List<String> clean(List<String> values, int max, int length, String tooMany) {

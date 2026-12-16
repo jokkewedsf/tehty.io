@@ -8,6 +8,10 @@ export type CompanySettings = {
   jobs: { statusLabels: Record<string, string>; hiddenFromTechnicians: string[]; divisions: string[] };
   sms: { dayBeforeReminder: boolean; sender: string | null };
   reviews: { reviewUrl: string | null };
+  /** Käyttöoikeudet: what field workers may do beyond their own work; the server enforces each. */
+  permissions: { techCreateJobs: boolean; techSeeAllJobs: boolean; techAddMaterials: boolean };
+  /** Palkanmaksukausi and liukuman seurantajakso. */
+  payroll: { payPeriod: "MONTH" | "TWO_WEEKS" | "WEEK"; payPeriodStart: string | null; flexPeriod: "WEEK" | "MONTH" | "QUARTER" | "YEAR" };
 };
 
 export const DEFAULT_REMINDER = "Hei! Laskunne on erääntynyt. Pyydämme maksamaan laskun pikaisesti laskun viitenumeroa käyttäen. Jos olette jo maksaneet laskun, tämä muistutus on aiheeton.";
@@ -22,5 +26,7 @@ export function defaultSettings(): CompanySettings {
     jobs: { statusLabels: {}, hiddenFromTechnicians: [], divisions: [] },
     sms: { dayBeforeReminder: false, sender: null },
     reviews: { reviewUrl: null },
+    permissions: { techCreateJobs: true, techSeeAllJobs: true, techAddMaterials: true },
+    payroll: { payPeriod: "MONTH", payPeriodStart: null, flexPeriod: "MONTH" },
   };
 }

@@ -131,6 +131,7 @@ public class Project {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
+        updatedByName = currentUserName();
         if (status == null) {
             status = com.erp.backend.enums.ProjectStatus.LEAD;
         }
@@ -139,6 +140,23 @@ public class Project {
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
+        String by = currentUserName();
+        if (by != null) updatedByName = by;
+    }
+
+    /** The signed-in person making the change; background work leaves the last name as it was. */
+    private static String currentUserName() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof User user)) return null;
+        String name = ((user.getFirstName() == null ? "" : user.getFirstName()) + " " + (user.getLastName() == null ? "" : user.getLastName())).trim();
+        return name.isEmpty() ? null : (name.length() > 120 ? name.substring(0, 120) : name);
+    }
+
+    @Column(name = "updated_by_name", length = 120)
+    private String updatedByName;
+
+    public String getUpdatedByName() {
+        return updatedByName;
     }
 
     @Enumerated(EnumType.STRING)

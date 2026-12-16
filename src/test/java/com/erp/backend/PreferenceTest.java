@@ -56,6 +56,17 @@ class PreferenceTest {
         assertThat(json(call(HttpMethod.GET, "/api/v1/me/preferences/job-view", null, a)).get("value").isNull()).isTrue();
     }
 
+    @Test
+    void jobRemembersWhoChangedItLast() throws Exception {
+        String a = signUp();
+        JsonNode job = json(call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Työ", "clientName", "Asiakas Oy"), a).andExpect(status().isOk()));
+        assertThat(job.get("updatedByName").asText()).isEqualTo("Aa Bb");
+        assertThat(job.get("updatedAt").isNull()).isFalse();
+        JsonNode changed = json(call(HttpMethod.PUT, "/api/v1/projects/" + job.get("id").asLong(), Map.of("status", "ON_HOLD"), a).andExpect(status().isOk()));
+        assertThat(changed.get("updatedByName").asText()).isEqualTo("Aa Bb");
+        assertThat(changed.get("status").asText()).isEqualTo("ON_HOLD");
+    }
+
     private String signUp() throws Exception {
         String u = UUID.randomUUID().toString().substring(0, 8);
         return json(mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON)

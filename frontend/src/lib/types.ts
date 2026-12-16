@@ -95,6 +95,9 @@ export type Project = {
   clientName: string;
   customerId: number | null;
   status: string;
+  /** When the job was last changed, and by whom (the server records it). */
+  updatedAt?: string | null;
+  updatedByName?: string | null;
   budget: number;
   progressPercent: number;
   siteAddress: string | null;

@@ -21,6 +21,9 @@ public class MaterialController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.services.MaterialApprovals approvals;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
+
     public record MergeRequest(Long intoId) {
     }
 
@@ -72,6 +75,9 @@ public class MaterialController {
     public ResponseEntity<MaterialSummary> createMaterial(@CompanyId Long tenantId,
                                                  @org.springframework.security.core.annotation.AuthenticationPrincipal com.erp.backend.entities.User user,
                                                  @RequestBody CreateMaterialRequest request) {
+        if (user != null && user.getRole() == com.erp.backend.enums.Role.TECHNICIAN && !companySettings.get(tenantId).permissions().techAddMaterials()) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Uudet materiaalit lisää toimisto.");
+        }
         Material material = materialService.createMaterial(
             tenantId,
             request.name(),

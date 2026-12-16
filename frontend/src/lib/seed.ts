@@ -27,7 +27,7 @@ function quoteRow(id: number, quoteNumber: string, title: string, status: string
   };
 }
 
-const DEMO_VERSION = 11;
+const DEMO_VERSION = 12;
 
 const line = (kind: InvoiceLine["kind"], description: string, amount: number, workShare: number, quantity = 1, unit: string | null = "erä"): InvoiceLine =>
   ({ kind, description, quantity, unit, unitPrice: money(amount / quantity), amount: money(amount), workShare: money(workShare) });
@@ -106,10 +106,10 @@ export function buildSeed(): DemoDb {
       { id: 4, name: "Helsingin Kiinteistöt Oy", type: "COMPANY", status: "ACTIVE", email: "projects@helsinginkiinteistot.example", phone: "09 681 220", city: "Helsinki", address: "Punavuorenkatu 2, 00120 Helsinki", businessId: "0832145-8" },
     ],
     projects: [
-      { ...project(1, "TY-2408", "Ilmalämpöpumpun asennus", "Kallio & Co.", 1, "ACTIVE", heat.totalAmount, 72, "Agricolankatu 12, 00530 Helsinki", "Ilma-vesilämpöpumpun asennus ja käyttöönotto.", addDays(today, -20), addDays(today, 14), 2, formatStamp(today, 8 * 60), formatStamp(today, 11 * 60 + 30), "SCHEDULED"), billingMode: "FIXED_PRICE" as const, workSharePercent: null },
-      project(2, "TY-2411", "Sähkötöiden vikakorjaus", "Pohjoinen Kulma Oy", 2, "PLANNING", electric.totalAmount, 34, "Pasilanraitio 5, 00240 Helsinki", "Vikavirtasuojien ja pistorasioiden korjaus.", addDays(today, -4), addDays(today, 21), null, null, null, null),
-      project(3, "TY-2397", "Terassin vesieristys", "Mira Salonen", 3, "ACTIVE", terrace.totalAmount, 58, "Suvelantie 8, 02760 Espoo", "Terassin vedeneristys ja kaadot.", addDays(today, -12), addDays(today, 10), 3, formatStamp(today, 13 * 60), formatStamp(today, 16 * 60), "SCHEDULED"),
-      project(4, "TY-2389", "Toimistokiinteistön huolto", "Helsingin Kiinteistöt Oy", 4, "COMPLETED", office.totalAmount, 100, "Punavuorenkatu 2, 00120 Helsinki", "Ilmanvaihdon kausihuolto.", addDays(today, -40), addDays(today, -2), 4, formatStamp(addDaysIso(today, -1), 8 * 60), formatStamp(addDaysIso(today, -1), 11 * 60), "DONE"),
+      { ...project(1, "TY-2408", "Ilmalämpöpumpun asennus", "Kallio & Co.", 1, "ACTIVE", heat.totalAmount, 72, "Agricolankatu 12, 00530 Helsinki", "Ilma-vesilämpöpumpun asennus ja käyttöönotto.", addDays(today, -20), addDays(today, 14), 2, formatStamp(today, 8 * 60), formatStamp(today, 11 * 60 + 30), "SCHEDULED"), billingMode: "FIXED_PRICE" as const, workSharePercent: null, category: "Asennustyö" },
+      { ...project(2, "TY-2411", "Sähkötöiden vikakorjaus", "Pohjoinen Kulma Oy", 2, "PLANNING", electric.totalAmount, 34, "Pasilanraitio 5, 00240 Helsinki", "Vikavirtasuojien ja pistorasioiden korjaus.", addDays(today, -4), addDays(today, 21), null, null, null, null), category: "Suunnittelu" },
+      { ...project(3, "TY-2397", "Terassin vesieristys", "Mira Salonen", 3, "ACTIVE", terrace.totalAmount, 58, "Suvelantie 8, 02760 Espoo", "Terassin vedeneristys ja kaadot.", addDays(today, -12), addDays(today, 10), 3, formatStamp(today, 13 * 60), formatStamp(today, 16 * 60), "SCHEDULED"), category: "Rakentaminen" },
+      { ...project(4, "TY-2389", "Toimistokiinteistön huolto", "Helsingin Kiinteistöt Oy", 4, "COMPLETED", office.totalAmount, 100, "Punavuorenkatu 2, 00120 Helsinki", "Ilmanvaihdon kausihuolto.", addDays(today, -40), addDays(today, -2), 4, formatStamp(addDaysIso(today, -1), 8 * 60), formatStamp(addDaysIso(today, -1), 11 * 60), "DONE"), category: "Asennustyö" },
     ],
     quotes: [
       quoteRow(1, "TAR-2408", "Ilmalämpöpumpun asennus", "SENT", 1, "Kallio & Co.", "COMPANY", heat, addDays(today, 21), null, "demo-kallio"),
