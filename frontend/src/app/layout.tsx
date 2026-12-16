@@ -2,11 +2,24 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
-// Inter 4.1 (latin + latin-ext, weights 400–700) is bundled so the build does not fetch Google Fonts.
-const inter = localFont({
-  src: "./fonts/InterVariable-latin-latin-ext.woff2",
-  weight: "400 700",
-  style: "normal",
+// Barlow (text, a free DIN-style grotesk) and IBM Plex Mono (small labels) are bundled
+// so the build does not fetch web fonts. See fonts/README.md.
+const barlow = localFont({
+  src: [
+    { path: "./fonts/barlow-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/barlow-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/barlow-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/barlow-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-text",
+  display: "swap",
+});
+const plexMono = localFont({
+  src: [
+    { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
+  ],
+  variable: "--font-label",
   display: "swap",
 });
 
@@ -23,11 +36,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#127a52",
+  themeColor: "#000053",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fi"><body className={inter.className}>{children}</body></html>;
+  return <html lang="fi" className={`${barlow.variable} ${plexMono.variable}`}><body>{children}</body></html>;
 }

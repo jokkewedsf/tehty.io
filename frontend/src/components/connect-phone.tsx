@@ -12,7 +12,7 @@ export function ConnectPhone({ onClose }: { onClose: () => void }) {
   const [svg, setSvg] = useState("");
   const [note, setNote] = useState("");
   useEffect(() => {
-    void QRCode.toString(link, { type: "svg", margin: 1, width: 220, color: { dark: "#15202b", light: "#ffffff" } }).then(setSvg);
+    void QRCode.toString(link, { type: "svg", margin: 1, width: 220, color: { dark: "#000053", light: "#ffffff" } }).then(setSvg);
   }, [link]);
   return (
     <Modal title="Yhdistä puhelin" kicker="Kenttä-sovellus" onClose={onClose}>

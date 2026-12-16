@@ -1,17 +1,15 @@
-# Inter
+# Fonts
 
-`InterVariable-latin-latin-ext.woff2` is Inter 4.1 from the official release
-(https://github.com/rsms/inter/releases/tag/v4.1, `InterVariable.ttf`), licensed under the
-SIL Open Font License 1.1 (see `LICENSE.txt`). It is bundled so the build does not depend on
-Google Fonts.
+Both fonts are bundled so the build does not depend on Google Fonts or Adobe Fonts.
 
-It was reduced to what the app uses, matching what Google Fonts served before:
-the optical size pinned at 14 (Google's default), weights 400–700 kept variable, and the
-latin and latin-ext Unicode ranges:
+| File | Font | Licence |
+|---|---|---|
+| `barlow-latin-{400,500,600,700}-normal.woff2` | Barlow 5.3.1 (`@fontsource/barlow`), the main text and heading font | SIL Open Font License 1.1, `LICENSE-Barlow.txt` |
+| `ibm-plex-mono-latin-{400,500}-normal.woff2` | IBM Plex Mono 5.3.2 (`@fontsource/ibm-plex-mono`), small labels and codes | SIL Open Font License 1.1, `LICENSE-IBM-Plex-Mono.txt` |
 
-```bash
-fonttools varLib.instancer InterVariable.ttf opsz=14 wght=400:700 -o inst.ttf
-pyftsubset inst.ttf --flavor=woff2 --layout-features='*' --name-IDs='*' \
-  --output-file=InterVariable-latin-latin-ext.woff2 \
-  --unicodes="U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD,U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
-```
+Barlow is a free grotesk in the DIN tradition. It stands in for DIN 2014, which is licensed
+through Adobe Fonts and cannot be bundled. The latin subset covers Finnish and Swedish
+(ä, ö, å) and the euro sign.
+
+To update: `npm pack @fontsource/barlow @fontsource/ibm-plex-mono`, then copy the same files
+from `package/files/`.
