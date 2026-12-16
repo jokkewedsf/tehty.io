@@ -448,6 +448,9 @@ export type DemoDb = {
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
   budgetLines?: BudgetLine[];
+  /** Kalusto in the browser demo. */
+  resources?: Resource[];
+  resourceBookings?: ResourceBooking[];
   /** Kohderekisteri and huoltosopimukset in the browser demo. */
   sites?: Site[];
   contracts?: ServiceContract[];
@@ -599,3 +602,8 @@ export type ServiceContract = { id: number; customerId: number; customerName: st
   description: string | null; visitIntervalMonths: number | null; nextVisitDate: string | null; visitBudget: number | null;
   feeAmount: number | null; feeIntervalMonths: number | null; nextFeeDate: string | null; feeText: string | null;
   leadDays: number; active: boolean; lastVisitProjectId: number | null; lastFeeInvoiceId: number | null };
+
+/** Kalusto: the company's equipment and vehicles, and their bookings on jobs (whole days). */
+export type Resource = { id: number; name: string; kind: "EQUIPMENT" | "VEHICLE" | "OTHER"; identifier: string | null; notes: string | null; active: boolean };
+export type ResourceBooking = { id: number; resourceId: number; resourceName: string; resourceKind: string; projectId: number; projectCode: string; projectName: string;
+  startDate: string; endDate: string; note: string | null; createdByName: string | null };

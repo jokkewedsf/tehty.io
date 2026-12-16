@@ -10,7 +10,7 @@ import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
 import { demoSettings, jobiRequest } from "./demo-jobi";
-import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, ServiceContract, Site, Task, Timesheet } from "./types";
+import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Resource, ResourceBooking, ServiceContract, Site, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -634,6 +634,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
   if (path === "/exports/accounting.csv" && method === "GET") return accountingCsv(db, query);
+  const kalusto = resourceRequest(db, method, path, record, query);
+  if (kalusto !== NOT_HANDLED) return kalusto;
   const contract = contractRequest(db, method, path, record, query);
   if (contract !== NOT_HANDLED) return contract;
   const preference = path.match(/^\/me\/preferences\/([a-z-]+)$/);
@@ -1826,4 +1828,93 @@ function accountingCsv(db: DemoDb, query: URLSearchParams): { fileName: string; 
   const csv = "\uFEFFLaji;Päivä;Numero;Asiakas tai toimittaja;Y-tunnus;Eräpäivä;Veroton;ALV;Yhteensä;Tila;Maksettu;Viite\r\n"
     + rows.map((r) => r.cells.join(";")).join("\r\n") + (rows.length ? "\r\n" : "");
   return { fileName: `kirjanpitoaineisto-${from}-${to}.csv`, csv, rows: rows.length };
+}
+
+
+// ---- Kalusto (equipment and vehicles) -------------------------------------------------------------
+
+function demoResources(db: DemoDb): Resource[] {
+  if (!db.resources) {
+    db.resources = [
+      { id: nextId(db), name: "Henkilönostin 12 m", kind: "EQUIPMENT", identifier: "HN-12", notes: "Säilytys Tuupakan varastolla", active: true },
+      { id: nextId(db), name: "Pakettiauto", kind: "VEHICLE", identifier: "KTA-412", notes: null, active: true },
+      { id: nextId(db), name: "Peräkärry", kind: "VEHICLE", identifier: "XO-881", notes: null, active: true },
+    ];
+    const lift = db.resources[0];
+    const van = db.resources[1];
+    const job = db.projects.find((p) => p.id === 1) ?? db.projects[0];
+    db.resourceBookings = job ? [
+      { id: nextId(db), resourceId: lift.id, resourceName: lift.name, resourceKind: lift.kind, projectId: job.id, projectCode: job.code, projectName: job.name,
+        startDate: todayIso(), endDate: addDays(todayIso(), 2), note: "Nouto aamulla", createdByName: "Emilia Laine" },
+      { id: nextId(db), resourceId: van.id, resourceName: van.name, resourceKind: van.kind, projectId: job.id, projectCode: job.code, projectName: job.name,
+        startDate: addDays(todayIso(), 1), endDate: addDays(todayIso(), 1), note: null, createdByName: "Mika Korhonen" },
+    ] : [];
+  }
+  db.resourceBookings ??= [];
+  return db.resources;
+}
+
+function resourceRequest(db: DemoDb, method: string, path: string, record: Record<string, unknown>, query: URLSearchParams): unknown {
+  const office = () => { if (!["OWNER", "OFFICE"].includes(demoSession().role)) throw new DemoError("Kalustoa ylläpitää toimisto.", 403); };
+  const resourceInput = () => {
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    if (!name) throw new DemoError("Anna nimi, esim. Henkilönostin tai Pakettiauto ABC-123.");
+    const kind = typeof record.kind === "string" ? record.kind : "EQUIPMENT";
+    if (!["EQUIPMENT", "VEHICLE", "OTHER"].includes(kind)) throw new DemoError("Laji on laite, ajoneuvo tai muu.");
+    const opt = (k: string) => (typeof record[k] === "string" && (record[k] as string).trim() ? (record[k] as string).trim() : null);
+    return { name, kind: kind as Resource["kind"], identifier: opt("identifier"), notes: opt("notes"), active: record.active !== false };
+  };
+  if (path === "/resources" && method === "GET") return demoResources(db);
+  if (path === "/resources" && method === "POST") {
+    office();
+    const resource: Resource = { id: nextId(db), ...resourceInput() };
+    demoResources(db).push(resource);
+    return resource;
+  }
+  if (path === "/resources/bookings" && method === "GET") {
+    demoResources(db);
+    const projectId = query.get("projectId");
+    const from = query.get("from");
+    const to = query.get("to");
+    return (db.resourceBookings ?? []).filter((b) => (!projectId || b.projectId === Number(projectId)) && (!from || b.endDate >= from) && (!to || b.startDate <= to))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  }
+  const bookingMatch = path.match(/^\/resources\/bookings\/(\d+)$/);
+  if (bookingMatch && method === "DELETE") {
+    if (demoSession().role === "READ_ONLY") throw new DemoError("Vain luku -käyttäjä ei voi perua varauksia.", 403);
+    demoResources(db);
+    db.resourceBookings = (db.resourceBookings ?? []).filter((b) => b.id !== Number(bookingMatch[1]));
+    return null;
+  }
+  const resourceMatch = path.match(/^\/resources\/(\d+)$/);
+  if (resourceMatch) {
+    office();
+    const resource = must(demoResources(db).find((r) => r.id === Number(resourceMatch[1])), "Kalustoa ei löydy.");
+    if (method === "PUT") { Object.assign(resource, resourceInput()); return resource; }
+    if (method === "DELETE") {
+      db.resources = demoResources(db).filter((r) => r.id !== resource.id);
+      db.resourceBookings = (db.resourceBookings ?? []).filter((b) => b.resourceId !== resource.id);
+      return null;
+    }
+  }
+  const book = path.match(/^\/projects\/(\d+)\/resource-bookings$/);
+  if (book && method === "POST") {
+    if (demoSession().role === "READ_ONLY") throw new DemoError("Vain luku -käyttäjä ei voi varata.", 403);
+    const project = must(db.projects.find((p) => p.id === Number(book[1])), "Työtä ei löydy.");
+    const resource = must(demoResources(db).find((r) => r.id === Number(record.resourceId)), "Valitse varattava kalusto.");
+    const startDate = String(record.startDate ?? "");
+    const endDate = String(record.endDate ?? "");
+    if (!startDate || !endDate || endDate < startDate) throw new DemoError("Tarkista varauksen päivät.");
+    const clash = (db.resourceBookings ?? []).find((b) => b.resourceId === resource.id && b.startDate <= endDate && b.endDate >= startDate);
+    if (clash) {
+      const fi = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
+      throw new DemoError(`${resource.name} on jo varattu työlle ${clash.projectCode} ${clash.projectName} ${fi(clash.startDate)}–${fi(clash.endDate)}`, 409);
+    }
+    const booking: ResourceBooking = { id: nextId(db), resourceId: resource.id, resourceName: resource.name, resourceKind: resource.kind, projectId: project.id,
+      projectCode: project.code, projectName: project.name, startDate, endDate, note: typeof record.note === "string" && record.note.trim() ? record.note.trim() : null,
+      createdByName: demoSession().name || null };
+    db.resourceBookings = [...(db.resourceBookings ?? []), booking];
+    return booking;
+  }
+  return NOT_HANDLED;
 }
