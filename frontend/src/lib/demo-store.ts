@@ -10,7 +10,7 @@ import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
 import { demoSettings, jobiRequest } from "./demo-jobi";
-import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Resource, ResourceBooking, ServiceContract, Site, Task, Timesheet } from "./types";
+import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Resource, ResourceBooking, ServiceContract, StockItem, StockLocation, StockMovement, Site, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -634,6 +634,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
   if (path === "/exports/accounting.csv" && method === "GET") return accountingCsv(db, query);
+  const varasto = stockRequest(db, method, path, record, query);
+  if (varasto !== NOT_HANDLED) return varasto;
   const kalusto = resourceRequest(db, method, path, record, query);
   if (kalusto !== NOT_HANDLED) return kalusto;
   const contract = contractRequest(db, method, path, record, query);
@@ -1170,6 +1172,10 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       };
       db.jobMaterials.unshift(line);
       material.stockQuantity = money(material.stockQuantity - line.quantity);
+      demoStock(db);
+      const locationId = record.locationId ? Number(record.locationId) : null;
+      if (locationId) addAt(db, material.id, locationId, -line.quantity);
+      stockLog(db, material.id, locationId, -line.quantity, "OUT", projectId, null);
       return line;
     }
   }
@@ -1915,6 +1921,125 @@ function resourceRequest(db: DemoDb, method: string, path: string, record: Recor
       createdByName: demoSession().name || null };
     db.resourceBookings = [...(db.resourceBookings ?? []), booking];
     return booking;
+  }
+  return NOT_HANDLED;
+}
+
+
+// ---- Varasto (stock by location) -------------------------------------------------------------------
+
+function demoStock(db: DemoDb): StockLocation[] {
+  if (!db.stockLocations) {
+    db.stockLocations = [{ id: nextId(db), name: "Päävarasto", active: true }, { id: nextId(db), name: "Pakettiauto KTA-412", active: true }];
+    db.materialStock = [];
+    db.stockMovements = [];
+    const [store, van] = db.stockLocations;
+    for (const m of db.materials) {
+      const inVan = Math.min(Math.max(0, Math.floor(m.stockQuantity / 4)), m.stockQuantity);
+      if (m.stockQuantity - inVan > 0) db.materialStock.push({ materialId: m.id, locationId: store.id, quantity: m.stockQuantity - inVan });
+      if (inVan > 0) db.materialStock.push({ materialId: m.id, locationId: van.id, quantity: inVan });
+    }
+  }
+  db.materialStock ??= [];
+  db.stockMovements ??= [];
+  return db.stockLocations;
+}
+
+function addAt(db: DemoDb, materialId: number, locationId: number, delta: number) {
+  const row = (db.materialStock ??= []).find((r) => r.materialId === materialId && r.locationId === locationId);
+  if (row) row.quantity = money(row.quantity + delta); else db.materialStock.push({ materialId, locationId, quantity: money(delta) });
+}
+
+function stockLog(db: DemoDb, materialId: number, locationId: number | null, quantity: number, kind: StockMovement["kind"], projectId: number | null, note: string | null) {
+  const material = db.materials.find((m) => m.id === materialId);
+  const location = (db.stockLocations ?? []).find((l) => l.id === locationId);
+  const project = db.projects.find((p) => p.id === projectId);
+  (db.stockMovements ??= []).unshift({ id: nextId(db), materialId, materialName: material?.name ?? "", locationId, locationName: location?.name ?? null, quantity: money(quantity),
+    kind, projectId, projectCode: project?.code ?? null, note, createdByName: demoSession().name || null, createdAt: new Date().toISOString() });
+}
+
+function stockItems(db: DemoDb): StockItem[] {
+  const locations = demoStock(db);
+  return db.materials.map((m) => {
+    const places = (db.materialStock ?? []).filter((r) => r.materialId === m.id && r.quantity !== 0)
+      .map((r) => ({ locationId: r.locationId, locationName: locations.find((l) => l.id === r.locationId)?.name ?? "", quantity: r.quantity }));
+    const located = places.reduce((sum, p) => sum + p.quantity, 0);
+    const low = (m.reorderPoint ?? 0) > 0 && m.stockQuantity <= (m.reorderPoint ?? 0);
+    return { materialId: m.id, name: m.name, sku: m.sku, category: m.category ?? null, total: m.stockQuantity, reorderPoint: m.reorderPoint ?? null,
+      unlocated: money(m.stockQuantity - located), places, low };
+  }).sort((a, b) => a.name.localeCompare(b.name, "fi"));
+}
+
+function stockRequest(db: DemoDb, method: string, path: string, record: Record<string, unknown>, query: URLSearchParams): unknown {
+  const office = () => { if (!["OWNER", "OFFICE"].includes(demoSession().role)) throw new DemoError("Tätä hoitaa toimisto.", 403); };
+  const positive = (value: unknown) => { const n = Number(value); if (!(n > 0)) throw new DemoError("Määrän on oltava yli 0."); return money(n); };
+  const material = (id: unknown) => must(db.materials.find((m) => m.id === Number(id)), "Materiaalia ei löydy.");
+  const location = (id: unknown) => must(demoStock(db).find((l) => l.id === Number(id)), "Varastopaikkaa ei löydy.");
+  const at = (materialId: number, locationId: number) => (db.materialStock ?? []).find((r) => r.materialId === materialId && r.locationId === locationId)?.quantity ?? 0;
+  if (path === "/stock/locations" && method === "GET") return demoStock(db);
+  if (path === "/stock/locations" && method === "POST") {
+    office();
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    if (!name) throw new DemoError("Anna varastopaikalle nimi, esim. Päävarasto tai Pakettiauto KTA-412.");
+    const loc: StockLocation = { id: nextId(db), name, active: true };
+    demoStock(db).push(loc);
+    return loc;
+  }
+  const locMatch = path.match(/^\/stock\/locations\/(\d+)$/);
+  if (locMatch && method === "DELETE") {
+    office();
+    const loc = location(locMatch[1]);
+    if ((db.materialStock ?? []).some((r) => r.locationId === loc.id && r.quantity !== 0)) throw new DemoError("Varastopaikassa on vielä tavaraa. Siirrä tai inventoi se ensin.", 409);
+    db.stockLocations = demoStock(db).filter((l) => l.id !== loc.id);
+    return null;
+  }
+  if (path === "/stock" && method === "GET") return stockItems(db);
+  if (path === "/stock/movements" && method === "GET") {
+    demoStock(db);
+    const id = query.get("materialId");
+    return (db.stockMovements ?? []).filter((m) => !id || m.materialId === Number(id)).slice(0, 200);
+  }
+  if (path === "/stock/receive" && method === "POST") {
+    office();
+    const m = material(record.materialId);
+    const qty = positive(record.quantity);
+    const locationId = record.locationId ? location(record.locationId).id : null;
+    if (locationId) addAt(db, m.id, locationId, qty);
+    m.stockQuantity = money(m.stockQuantity + qty);
+    stockLog(db, m.id, locationId, qty, "IN", null, typeof record.note === "string" && record.note.trim() ? record.note.trim() : null);
+    return stockItems(db).find((i) => i.materialId === m.id);
+  }
+  if (path === "/stock/move" && method === "POST") {
+    const m = material(record.materialId);
+    const qty = positive(record.quantity);
+    if (!record.toLocationId) throw new DemoError("Valitse, mihin siirretään.");
+    const to = location(record.toLocationId).id;
+    const from = record.fromLocationId ? location(record.fromLocationId).id : null;
+    if (from === to) throw new DemoError("Valitse eri varastopaikka.");
+    const available = from ? at(m.id, from) : stockItems(db).find((i) => i.materialId === m.id)!.unlocated;
+    if (available < qty) throw new DemoError(`${from ? "Lähtöpaikassa" : "Sijoittamatonta saldoa"} on vain ${available.toLocaleString("fi-FI")}.`, 409);
+    if (from) addAt(db, m.id, from, -qty);
+    addAt(db, m.id, to, qty);
+    stockLog(db, m.id, from, -qty, "MOVE", null, null);
+    stockLog(db, m.id, to, qty, "MOVE", null, null);
+    return stockItems(db).find((i) => i.materialId === m.id);
+  }
+  if (path === "/stock/count" && method === "POST") {
+    office();
+    const locationId = record.locationId ? location(record.locationId).id : null;
+    const lines = Array.isArray(record.lines) ? (record.lines as { materialId: number; quantity: number }[]) : [];
+    if (lines.length === 0) throw new DemoError("Anna laskettu määrä ainakin yhdelle materiaalille.");
+    for (const line of lines) {
+      if (!(Number(line.quantity) >= 0)) throw new DemoError("Laskettu määrä ei voi olla negatiivinen.");
+      const m = material(line.materialId);
+      const before = locationId ? at(m.id, locationId) : stockItems(db).find((i) => i.materialId === m.id)!.unlocated;
+      const delta = money(Number(line.quantity) - before);
+      if (delta === 0) continue;
+      if (locationId) addAt(db, m.id, locationId, delta);
+      m.stockQuantity = money(m.stockQuantity + delta);
+      stockLog(db, m.id, locationId, delta, "COUNT", null, typeof record.note === "string" && record.note.trim() ? record.note.trim() : null);
+    }
+    return stockItems(db);
   }
   return NOT_HANDLED;
 }

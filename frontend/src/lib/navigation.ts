@@ -2,7 +2,7 @@ import type { MessageKey } from "./messages";
 
 /** A page of the app. The ids are internal (Finnish); labels come from the messages. */
 export type Section = "Koti" | "Oma päivä" | "Työt" | "Taulut" | "Aikataulu" | "Kartta" | "Tehtävät" | "Asiakkaat" | "Tarjoukset"
-  | "Laskut" | "Ostolaskut" | "Tunnit" | "Raportit" | "Asetukset" | "Sopimukset" | "Kalusto" | "Materiaalit" | "Lomakepohjat" | "Käyttäjät" | "Kalenteri" | "Tekoäly" | "Tuonti" | "Integraatiot" | "Rajapinta" | "Palkat" | "Paketti" | "Ylläpito";
+  | "Laskut" | "Ostolaskut" | "Tunnit" | "Raportit" | "Asetukset" | "Sopimukset" | "Kalusto" | "Varasto" | "Materiaalit" | "Lomakepohjat" | "Käyttäjät" | "Kalenteri" | "Tekoäly" | "Tuonti" | "Integraatiot" | "Rajapinta" | "Palkat" | "Paketti" | "Ylläpito";
 
 export type GroupId = "home" | "day" | "work" | "customers" | "money" | "settings" | "platform";
 
@@ -13,7 +13,7 @@ export type GroupId = "home" | "day" | "work" | "customers" | "money" | "setting
 export const GROUPS: { id: GroupId; label: MessageKey; sections: Section[] }[] = [
   { id: "home", label: "nav.home", sections: ["Koti"] },
   { id: "day", label: "nav.day", sections: ["Oma päivä"] },
-  { id: "work", label: "nav.work", sections: ["Työt", "Taulut", "Aikataulu", "Kartta", "Kalusto", "Tehtävät"] },
+  { id: "work", label: "nav.work", sections: ["Työt", "Taulut", "Aikataulu", "Kartta", "Kalusto", "Varasto", "Tehtävät"] },
   { id: "customers", label: "nav.customers", sections: ["Asiakkaat", "Tarjoukset", "Sopimukset"] },
   { id: "money", label: "nav.money", sections: ["Laskut", "Ostolaskut", "Tunnit", "Raportit"] },
   { id: "settings", label: "nav.settings", sections: ["Asetukset", "Materiaalit", "Lomakepohjat", "Käyttäjät", "Palkat", "Kalenteri", "Tekoäly", "Tuonti", "Integraatiot", "Rajapinta", "Paketti"] },

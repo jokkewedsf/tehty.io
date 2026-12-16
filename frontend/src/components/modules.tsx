@@ -7,6 +7,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import { JobSiteLine, SitesCard } from "./contracts-view";
 import { JobResourcesCard } from "./resources-view";
+import { StockLocationSelect } from "./stock-view";
 import { DELIVERY_NAMES, LANGUAGE_NAMES } from "@/lib/invoice-language";
 import { JobViewEditor, arrangeTiles, infoCardsOf, useJobView } from "./job-view";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
@@ -531,10 +532,11 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           ))}
           <form className="inline-form" onSubmit={(event) => {
             const form = readForm(event);
-            void save.run(async () => { await request("POST", `/projects/${project.id}/materials`, { materialId: Number(form.get("materialId")), quantity: Number(form.get("quantity") || 1), budgetLineId: readBudgetLine(form) }); });
+            void save.run(async () => { await request("POST", `/projects/${project.id}/materials`, { materialId: Number(form.get("materialId")), quantity: Number(form.get("quantity") || 1), budgetLineId: readBudgetLine(form), locationId: form.get("locationId") ? Number(form.get("locationId")) : null }); });
           }}>
             <Field label="Tuote"><select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
             <Field label="Määrä"><input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></Field>
+            <StockLocationSelect />
             {otherLines.length > 0 && <Field label="Budjettirivi"><BudgetLineSelect key={otherLines[0].id} lines={otherLines} defaultValue={otherLines[0].id} /></Field>}
             <button className="primary-button" type="submit">Lisää työlle</button>
           </form>

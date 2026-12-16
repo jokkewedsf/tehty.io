@@ -85,7 +85,7 @@ Ecom is Kenttä's closest rival among the established products: invoicing, proje
 3. **Done (V43): paying purchase invoices:** after approval, a SEPA payment file (pain.001) for the bank. Today Kenttä only books purchase invoices to jobs.
 4. **Done: bookkeeper access (kirjanpitäjä):** a user who sees invoices, purchases and exports but no prices on site. Free to invite.
 5. **Done (V45): resources (kalusto):** equipment and vehicles booked on a job's work phases next to people, and shown in the schedule.
-6. **Stock:**
+6. **Done (V46): stock (varasto):**
    - warehouse locations, stock counts and reservations;
    - purchase invoice rows to stock.
 7. **Pricing rules:** customer and product-group discounts and price lists, and default prices applied automatically.

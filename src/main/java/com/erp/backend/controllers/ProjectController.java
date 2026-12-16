@@ -204,7 +204,11 @@ public class ProjectController {
         line.setBudgetLine(budgetService.lineOrNull(tenantId, projectId, request.budgetLineId()));
         material.setStockQuantity(material.getStockQuantity().subtract(line.getQuantity()));
         materialRepository.save(material);
-        return ResponseEntity.ok(JobMaterialLine.from(jobMaterialRepository.save(line)));
+        JobMaterial saved = jobMaterialRepository.save(line);
+        // Varasto: take it from the chosen place (the van) and log it against the job.
+        var principal = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        stock.usedOnJob(principal instanceof com.erp.backend.entities.User u ? u : null, tenantId, material.getId(), request.locationId(), line.getQuantity(), projectId);
+        return ResponseEntity.ok(JobMaterialLine.from(saved));
     }
 
     @PostMapping("/{projectId}/invoices")
@@ -229,7 +233,7 @@ public class ProjectController {
                                        Long siteId) {
     }
 
-    public record AddMaterialRequest(Long materialId, BigDecimal quantity, Long budgetLineId) {
+    public record AddMaterialRequest(Long materialId, BigDecimal quantity, Long budgetLineId, Long locationId) {
     }
 
     public record JobMaterialLine(Long id, Long projectId, Long materialId, String name, String sku,
@@ -263,6 +267,9 @@ public class ProjectController {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.contracts.ServiceContracts serviceContracts;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.stock.Stock stock;
 
     /** Kohde: the job's site must be one of the company's; its address fills an empty site address. */
     private void applySite(Long tenantId, Project project, Long siteId) {
