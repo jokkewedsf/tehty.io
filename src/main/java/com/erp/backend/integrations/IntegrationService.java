@@ -281,6 +281,7 @@ public class IntegrationService {
         }
         for (com.erp.backend.entities.User u : users.findByTenant(tenantId)) people.putIfAbsent(u.getId(), u);
         int extra = 0;
+        var kinds = workforce.kindsOf(tenantId);
         for (var a : workforce.approvedAbsences(tenantId, from, to)) {
             var u = people.get(a.getUserId());
             var p = payRows.get(a.getUserId());
@@ -288,7 +289,8 @@ public class IntegrationService {
             for (java.time.LocalDate d = a.getStartDate().isBefore(from) ? from : a.getStartDate(); !d.isAfter(a.getEndDate()) && !d.isAfter(to); d = d.plusDays(1)) {
                 if (d.getDayOfWeek() == java.time.DayOfWeek.SATURDAY || d.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) continue;
                 csv.append(String.join(";", number.apply(a.getUserId()), cell(u == null ? "" : (u.getFirstName() + " " + u.getLastName()).strip()), cell(u == null ? "" : u.getEmail()),
-                    d.format(fi), decimal(perDay), a.getKind(), cell(com.erp.backend.workforce.Workforce.ABSENCE_KINDS.get(a.getKind())), "", cell(a.getNote()), "", "",
+                    d.format(fi), decimal(perDay), cell(com.erp.backend.workforce.Workforce.payrollCodeOf(kinds.absences(), a.getKind())),
+                    cell(com.erp.backend.workforce.Workforce.labelOf(kinds.absences(), a.getKind(), com.erp.backend.workforce.Workforce.ABSENCE_KINDS)), "", cell(a.getNote()), "", "",
                     cell(p == null ? null : p.getWageGroup()))).append("\r\n");
                 extra++;
             }
@@ -297,7 +299,8 @@ public class IntegrationService {
             var u = people.get(x.getUserId());
             var p = payRows.get(x.getUserId());
             csv.append(String.join(";", number.apply(x.getUserId()), cell(u == null ? "" : (u.getFirstName() + " " + u.getLastName()).strip()), cell(u == null ? "" : u.getEmail()),
-                x.getClaimDate().format(fi), "", x.getKind(), cell(com.erp.backend.workforce.Workforce.EXPENSE_KINDS.get(x.getKind())), "",
+                x.getClaimDate().format(fi), "", cell(com.erp.backend.workforce.Workforce.payrollCodeOf(kinds.expenses(), x.getKind())),
+                cell(com.erp.backend.workforce.Workforce.labelOf(kinds.expenses(), x.getKind(), com.erp.backend.workforce.Workforce.EXPENSE_KINDS)), "",
                 cell(x.getRoute() != null ? x.getRoute() : x.getDescription()), decimal(x.getQuantity()), decimal(x.getAmount()),
                 cell(p == null ? null : p.getWageGroup()))).append("\r\n");
             extra++;

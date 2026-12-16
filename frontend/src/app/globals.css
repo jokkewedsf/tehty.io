@@ -1439,3 +1439,11 @@ th { font-size: 11px; color: var(--muted); }
 .forms-summary dt { color: var(--muted); }
 .forms-summary dd { margin: 0; font-weight: 600; }
 .cal-chip { padding-left: 10px; }
+.kind-table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
+.kind-table th { text-align: left; padding: 6px 8px; }
+.kind-table td { padding: 4px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+.kind-table td input:not([type=checkbox]) { width: 100%; min-width: 0; height: 38px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 10px; font: inherit; background: var(--surface); color: var(--ink); }
+.kind-table td:first-child { width: 80px; text-align: center; }
+.kind-table td:nth-child(3) { width: 150px; }
+.kind-table td:last-child { width: 120px; color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) { .kind-table td:last-child, .kind-table th:last-child { display: none; } .kind-table td:nth-child(3) { width: 96px; } }

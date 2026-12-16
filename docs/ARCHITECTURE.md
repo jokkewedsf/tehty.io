@@ -59,6 +59,46 @@ Compared against Jobi's screens (customer card, quotes, jobs, report builder, or
   - Käyttöoikeudet for field workers, all enforced by the server: may create jobs, see all jobs or only their own, add new materials.
   - Palkanmaksukausi (month, two weeks or week) sets the payroll export's default period. The liukuman seurantajakso (week, month, quarter or year) sets the period of the hour balance.
 
+## Compared with Finago Ecom (rakennusalan ohjelmisto)
+
+Ecom is Kenttä's closest rival among the established products: invoicing, projects and stock in one product, owned by Finago, the company behind Procountor. Read from ecom.fi on 16.12.2026.
+
+**Ecom has these and Kenttä already matches them:**
+- sales and purchase invoices, with payments followed;
+- work orders, and projects with fixed instalments plus separately billed work;
+- Talo 80 budgets;
+- built-in inspection forms, site files and photos;
+- calendar; timer to hours; payroll transfer;
+- accounting transfer (Procountor, Netvisor);
+- the Tax Administration's construction reporting; quotes; roles.
+
+**Missing from Kenttä, in order of value:**
+
+1. **Recurring jobs and contract billing (toistuvat työt):**
+   - seasonal servicing and service contracts that create the next visit by themselves;
+   - recurring invoices such as annual fees and rents.
+
+   This is central for HVAC and property maintenance.
+2. **Site register (kohderekisteri):**
+   - a customer's sites (properties, flats, machine rooms) kept apart from the jobs on them;
+   - each site's history.
+3. **Paying purchase invoices:** after approval, a SEPA payment file (pain.001) for the bank. Today Kenttä only books purchase invoices to jobs.
+4. **Bookkeeper access (kirjanpitäjä):** a user who sees invoices, purchases and exports but no prices on site. Free to invite.
+5. **Resources:** equipment and vehicles booked on a job's work phases next to people, and shown in the schedule.
+6. **Stock:**
+   - warehouse locations, stock counts and reservations;
+   - purchase invoice rows to stock.
+7. **Pricing rules:** customer and product-group discounts and price lists, and default prices applied automatically.
+8. **Wholesaler price lists** (Ahlsell, Rexel, Onninen, Dahl, Sonepar): ready-made product registers. These need agreements with the wholesalers; until then the CSV import brings them in.
+9. **Calendar timeline view** next to week, day and board.
+10. **Invoice financing and collection with partners** (Ropo-type): selling or moving an overdue invoice to collection from the invoice.
+
+**Principles worth copying:**
+- **Start free, pay as you grow:** a free tier (10 invoices a year), then pay per document or per user. Kenttä's 30-day trial could become a permanent small free tier.
+- **The first screen shows all running work.** The menu is short: sales invoices, purchase invoices, projects, inspection forms, customers, settings.
+- **Help for the bookkeeper**, so accounting firms recommend the product.
+- **Guides and recorded webinars** (project management, profitability, hours) as marketing, plus a page in Swedish.
+
 ## AI (Phase 8)
 
 - **Drafts only.** Every feature returns a draft that the app shows with a "Tekoälyn luonnos" label. Nothing is saved until the person opens the normal form from the draft and saves it; using or discarding the draft is logged.

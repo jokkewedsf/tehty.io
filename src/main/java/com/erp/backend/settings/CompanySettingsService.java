@@ -89,7 +89,16 @@ public class CompanySettingsService {
         var permissions = s.permissions() == null ? d.permissions() : s.permissions();
         var p = s.payroll() == null ? d.payroll() : s.payroll();
         p = new CompanySettings.Payroll(p.payPeriod() == null ? "MONTH" : p.payPeriod(), blank(p.payPeriodStart()), p.flexPeriod() == null ? "MONTH" : p.flexPeriod());
-        return new CompanySettings(i, t, c, j, sms, reviews, permissions, p);
+        var k = s.kinds() == null ? d.kinds() : s.kinds();
+        k = new CompanySettings.Kinds(withBuiltIns(k.absences(), CompanySettings.DEFAULT_ABSENCES), withBuiltIns(k.expenses(), CompanySettings.DEFAULT_EXPENSES));
+        return new CompanySettings(i, t, c, j, sms, reviews, permissions, p, k);
+    }
+
+    /** A stored list keeps its order and choices; built-in kinds it lacks are added, switched on. */
+    private static List<CompanySettings.Kind> withBuiltIns(List<CompanySettings.Kind> list, List<CompanySettings.Kind> builtIns) {
+        List<CompanySettings.Kind> out = new ArrayList<>(list == null ? List.of() : list.stream().filter((k) -> k != null && k.code() != null).toList());
+        for (var b : builtIns) if (out.stream().noneMatch((k) -> b.code().equals(k.code()))) out.add(b);
+        return out;
     }
 
     private static CompanySettings validate(CompanySettings s) {
@@ -155,8 +164,27 @@ public class CompanySettingsService {
         } else {
             anchor = null;
         }
+        var kinds = new CompanySettings.Kinds(kinds(s.kinds().absences(), CompanySettings.DEFAULT_ABSENCES, "poissaolo"),
+            kinds(s.kinds().expenses(), CompanySettings.DEFAULT_EXPENSES, "kulukorvaus"));
         return new CompanySettings(invoicing, timeRules, calendar, jobs, sms, new CompanySettings.Reviews(reviewUrl), s.permissions(),
-            new CompanySettings.Payroll(payroll.payPeriod(), anchor, payroll.flexPeriod()));
+            new CompanySettings.Payroll(payroll.payPeriod(), anchor, payroll.flexPeriod()), kinds);
+    }
+
+    private static List<CompanySettings.Kind> kinds(List<CompanySettings.Kind> list, List<CompanySettings.Kind> builtIns, String what) {
+        if (list.size() > 30) throw bad("Lajeja voi olla enintään 30.");
+        List<CompanySettings.Kind> out = new ArrayList<>();
+        for (var k : list) {
+            boolean builtIn = builtIns.stream().anyMatch((b) -> b.code().equals(k.code()));
+            if (!builtIn && !k.code().matches("C\\d{1,2}")) throw bad("Tuntematon laji: " + k.code());
+            if (out.stream().anyMatch((o) -> o.code().equals(k.code()))) throw bad("Laji " + k.code() + " on kahdesti.");
+            String label = blank(k.label());
+            if (label == null) throw bad("Anna jokaiselle lajille nimi.");
+            String payrollCode = blank(k.payrollCode());
+            if (payrollCode != null && !payrollCode.matches("[A-Za-z0-9_.-]{1,20}")) throw bad("Palkkalajin koodi: enintään 20 kirjainta tai numeroa.");
+            out.add(new CompanySettings.Kind(k.code(), label.length() > 40 ? label.substring(0, 40) : label, payrollCode, k.enabled()));
+        }
+        if (out.stream().noneMatch(CompanySettings.Kind::enabled)) throw bad("Ota käyttöön ainakin yksi " + what + "laji.");
+        return out;
     }
 
     private static List<String> clean(List<String> values, int max, int length, String tooMany) {

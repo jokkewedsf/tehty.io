@@ -12,7 +12,29 @@ export type CompanySettings = {
   permissions: { techCreateJobs: boolean; techSeeAllJobs: boolean; techAddMaterials: boolean };
   /** Palkanmaksukausi and liukuman seurantajakso. */
   payroll: { payPeriod: "MONTH" | "TWO_WEEKS" | "WEEK"; payPeriodStart: string | null; flexPeriod: "WEEK" | "MONTH" | "QUARTER" | "YEAR" };
+  /** Poissaolo- ja kulukorvauslajit: names, payroll codes and which are in use; own kinds are C1, C2 … */
+  kinds: { absences: Kind[]; expenses: Kind[] };
 };
+
+export type Kind = { code: string; label: string; payrollCode: string | null; enabled: boolean };
+
+export const DEFAULT_ABSENCE_KINDS: Kind[] = [
+  { code: "SICK", label: "Sairauspoissaolo", payrollCode: null, enabled: true }, { code: "CHILD_SICK", label: "Lapsen sairaus", payrollCode: null, enabled: true },
+  { code: "HOLIDAY", label: "Vuosiloma", payrollCode: null, enabled: true }, { code: "TIME_OFF", label: "Vapaa (pekkas/liukuma)", payrollCode: null, enabled: true },
+  { code: "UNPAID", label: "Palkaton vapaa", payrollCode: null, enabled: true }, { code: "OTHER", label: "Muu poissaolo", payrollCode: null, enabled: true },
+];
+export const DEFAULT_EXPENSE_KINDS: Kind[] = [
+  { code: "KM", label: "Kilometrikorvaus", payrollCode: null, enabled: true }, { code: "DAILY_FULL", label: "Kokopäiväraha", payrollCode: null, enabled: true },
+  { code: "DAILY_PARTIAL", label: "Osapäiväraha", payrollCode: null, enabled: true }, { code: "MEAL", label: "Ateriakorvaus", payrollCode: null, enabled: true },
+  { code: "RECEIPT", label: "Kuitti (oma osto)", payrollCode: null, enabled: true },
+];
+
+/** The next free own code (C1, C2 …) across both lists. */
+export function nextOwnCode(lists: Kind[][]): string {
+  const used = new Set(lists.flat().map((kind) => kind.code));
+  for (let n = 1; n < 100; n++) if (!used.has(`C${n}`)) return `C${n}`;
+  return "C99";
+}
 
 export const DEFAULT_REMINDER = "Hei! Laskunne on erääntynyt. Pyydämme maksamaan laskun pikaisesti laskun viitenumeroa käyttäen. Jos olette jo maksaneet laskun, tämä muistutus on aiheeton.";
 
@@ -28,5 +50,6 @@ export function defaultSettings(): CompanySettings {
     reviews: { reviewUrl: null },
     permissions: { techCreateJobs: true, techSeeAllJobs: true, techAddMaterials: true },
     payroll: { payPeriod: "MONTH", payPeriodStart: null, flexPeriod: "MONTH" },
+    kinds: { absences: DEFAULT_ABSENCE_KINDS, expenses: DEFAULT_EXPENSE_KINDS },
   };
 }
