@@ -68,6 +68,29 @@ public class PurchaseInvoice {
     @OrderBy("id")
     private List<PurchaseAllocation> allocations = new ArrayList<>();
 
+    /** Payment (Ostolaskujen maksu): where the money goes, approval, and when it went to the bank. */
+    @Column(name = "supplier_iban", length = 34)
+    private String supplierIban;
+
+    @Column(name = "supplier_bic", length = 11)
+    private String supplierBic;
+
+    @Column(name = "payment_reference", length = 35)
+    private String paymentReference;
+
+    /** OPEN, APPROVED (waiting for the payment file) or PAID. */
+    @Column(name = "payment_status", nullable = false, length = 12)
+    private String paymentStatus = "OPEN";
+
+    @Column(name = "approved_by_name", length = 120)
+    private String approvedByName;
+
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+
+    @Column(name = "paid_on")
+    private LocalDate paidOn;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

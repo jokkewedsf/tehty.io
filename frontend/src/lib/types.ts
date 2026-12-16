@@ -239,6 +239,13 @@ export type PurchaseAllocation = {
 
 /** A supplier's invoice (ostolasku). Amounts are euros; netAmount and allocations are without VAT. */
 export type PurchaseInvoice = {
+  /** Paying it: the supplier's account and reference, OPEN / APPROVED (for the payment file) / PAID. */
+  supplierIban?: string | null;
+  supplierBic?: string | null;
+  paymentReference?: string | null;
+  paymentStatus?: "OPEN" | "APPROVED" | "PAID";
+  approvedByName?: string | null;
+  paidOn?: string | null;
   id: number;
   supplierName: string;
   supplierBusinessId: string | null;

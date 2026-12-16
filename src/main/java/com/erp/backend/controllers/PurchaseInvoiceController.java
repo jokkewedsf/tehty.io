@@ -93,7 +93,8 @@ public class PurchaseInvoiceController {
                                          LocalDate invoiceDate, LocalDate dueDate, BigDecimal netAmount, BigDecimal vatAmount,
                                          BigDecimal total, boolean reverseCharge, String description,
                                          BigDecimal allocatedAmount, BigDecimal unallocatedAmount, String status,
-                                         List<AllocationSummary> allocations) {
+                                         List<AllocationSummary> allocations, String supplierIban, String supplierBic, String paymentReference,
+                                         String paymentStatus, String approvedByName, LocalDate paidOn) {
         static PurchaseInvoiceSummary from(PurchaseInvoice invoice) {
             BigDecimal allocated = invoice.allocatedAmount();
             BigDecimal unallocated = invoice.getNetAmount().subtract(allocated);
@@ -101,7 +102,9 @@ public class PurchaseInvoiceController {
             return new PurchaseInvoiceSummary(invoice.getId(), invoice.getSupplierName(), invoice.getSupplierBusinessId(),
                 invoice.getInvoiceNumber(), invoice.getInvoiceDate(), invoice.getDueDate(), invoice.getNetAmount(),
                 invoice.getVatAmount(), invoice.total(), invoice.isReverseCharge(), invoice.getDescription(),
-                allocated, unallocated, status, invoice.getAllocations().stream().map(AllocationSummary::from).toList());
+                allocated, unallocated, status, invoice.getAllocations().stream().map(AllocationSummary::from).toList(),
+                invoice.getSupplierIban(), invoice.getSupplierBic(), invoice.getPaymentReference(), invoice.getPaymentStatus(),
+                invoice.getApprovedByName(), invoice.getPaidOn());
         }
     }
 }
