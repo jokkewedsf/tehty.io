@@ -129,7 +129,7 @@ export function MapView({ onOpenJob }: { onOpenJob: (id: number) => void }) {
       bounds.push([pin.latitude, pin.longitude]);
     }
     const stops = (route.data?.stops ?? []).filter((s) => s.latitude != null && s.longitude != null);
-    if (stops.length > 1) L.polyline(stops.map((s) => [s.latitude!, s.longitude!] as [number, number]), { color: "#127a52", weight: 4, opacity: 0.8 }).addTo(group);
+    if (stops.length > 1) L.polyline(stops.map((s) => [s.latitude!, s.longitude!] as [number, number]), { color: "#000053", weight: 4, opacity: 0.8 }).addTo(group);
     for (const stop of stops) {
       L.marker([stop.latitude!, stop.longitude!], { icon: L.divIcon({ className: "route-number", html: `<span>${stop.order}</span>`, iconSize: [26, 26] }), keyboard: false })
         .addTo(group);

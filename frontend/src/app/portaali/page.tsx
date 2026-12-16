@@ -65,7 +65,7 @@ function Portal() {
   return (
     <main className="portal">
       <header className="portal-brand">
-        <svg className="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#127a52" /><path d="M8.5 24V8h8a5.2 5.2 0 0 1 0 10.4H8.5" fill="none" stroke="#ffffff" strokeWidth="2.2" /><path d="M15.5 16.2 23.5 24" stroke="#ffffff" strokeWidth="2.2" /></svg>
+        <svg className="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#000053" /><path d="M10.5 8v16" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" /><path d="M22 8.5 12.6 16.6" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" /><path d="M15.6 14.4 22.4 23.5" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" /><circle cx="22.4" cy="23.5" r="1.9" fill="#e6ff00" /></svg>
         <div><strong>{data.seller.name}</strong><span>{[data.seller.phone, data.seller.email].filter(Boolean).join(" · ")}</span></div>
       </header>
       <section className="portal-card">
