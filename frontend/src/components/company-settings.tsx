@@ -37,8 +37,7 @@ export function InvoicingSettings({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="invoicing-settings">
-      <h2 id="invoicing-settings">Laskutusasetukset</h2>
+    <section className="panel" aria-label="Laskutus">
       <StateMessage loading={settings.loading && !s} error={settings.error} onRetry={() => void settings.reload()} />
       {s && (
         <form className="settings-form" key={JSON.stringify(s.invoicing)} onSubmit={save}>
@@ -81,7 +80,12 @@ export function InvoicingSettings({ canEdit }: { canEdit: boolean }) {
 const STATUS_KEYS: [string, string][] = [["LEAD", "Liidi"], ["PLANNING", "Suunnittelu"], ["ACTIVE", "Aktiivinen"], ["ON_HOLD", "Pidossa"], ["COMPLETED", "Valmis"], ["CANCELLED", "Peruttu"]];
 
 /** Asetukset: time-entry rules, the work calendar and its colour categories, job statuses and divisions (owner edits). */
-export function WorkSettings({ canEdit }: { canEdit: boolean }) {
+const WORK_TITLES: Record<WorkPart, string> = { time: "Työaika", calendar: "Työkalenteri", jobs: "Töiden tilat ja toimialat", messages: "Asiakasviestit" };
+
+export type WorkPart = "time" | "calendar" | "jobs" | "messages";
+
+/** One topic of the company's work settings per page; each saves only its own fields. */
+export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPart }) {
   const settings = useData<CompanySettings>("/company/settings");
   const [categories, setCategories] = useState<{ name: string; color: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,14 +102,14 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
     const labels: Record<string, string> = {};
     STATUS_KEYS.forEach(([key]) => { const v = text(`label-${key}`); if (v) labels[key] = v; });
     const next: CompanySettings = { ...s,
-      time: { roundingMinutes: Number(text("roundingMinutes") || 0), defaultStart: text("defaultStart"), defaultEnd: text("defaultEnd"),
+      time: only !== "time" ? s.time : { roundingMinutes: Number(text("roundingMinutes") || 0), defaultStart: text("defaultStart"), defaultEnd: text("defaultEnd"),
         lunchMinutes: Number(text("lunchMinutes") || 0), autoLunch: data.get("autoLunch") === "on", preventOverlap: data.get("preventOverlap") === "on",
         requireDescription: data.get("requireDescription") === "on", kmExtras: lines(String(data.get("kmExtras") ?? "")) },
-      calendar: { dayStart: text("dayStart"), dayEnd: text("dayEnd"), categories: cats.filter((c) => c.name.trim()) },
-      jobs: { statusLabels: labels, hiddenFromTechnicians: STATUS_KEYS.map(([k]) => k).filter((k) => data.get(`hide-${k}`) === "on"),
+      calendar: only !== "calendar" ? s.calendar : { dayStart: text("dayStart"), dayEnd: text("dayEnd"), categories: cats.filter((c) => c.name.trim()) },
+      jobs: only !== "jobs" ? s.jobs : { ...s.jobs, statusLabels: labels, hiddenFromTechnicians: STATUS_KEYS.map(([k]) => k).filter((k) => data.get(`hide-${k}`) === "on"),
         divisions: lines(String(data.get("divisions") ?? "")) },
-      sms: { dayBeforeReminder: data.get("dayBeforeReminder") === "on", sender: text("smsSender") || null },
-      reviews: { reviewUrl: text("reviewUrl") || null },
+      sms: only !== "messages" ? s.sms : { dayBeforeReminder: data.get("dayBeforeReminder") === "on", sender: text("smsSender") || null },
+      reviews: only !== "messages" ? s.reviews : { reviewUrl: text("reviewUrl") || null },
     };
     setBusy(true);
     setError("");
@@ -117,12 +121,11 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="work-settings">
-      <h2 id="work-settings">Työaika, kalenteri ja työt</h2>
+    <section className="panel" aria-label={WORK_TITLES[only]}>
       <StateMessage loading={settings.loading && !s} error={settings.error} onRetry={() => void settings.reload()} />
       {s && (
-        <form className="settings-form" key={JSON.stringify([s.time, s.calendar, s.jobs])} onSubmit={save}>
-          <fieldset disabled={!canEdit} className="form-section">
+        <form className="settings-form" key={JSON.stringify([s.time, s.calendar, s.jobs, s.sms, s.reviews])} onSubmit={save}>
+          {only === "time" && <fieldset disabled={!canEdit} className="form-section">
             <legend>Työajan kirjaus</legend>
             <div className="form-row">
               <Field label="Työajan pyöristys">
@@ -140,8 +143,8 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
             <label className="check"><input type="checkbox" name="preventOverlap" defaultChecked={s.time.preventOverlap} /> Estä päällekkäiset kirjaukset samalla henkilöllä</label>
             <label className="check"><input type="checkbox" name="requireDescription" defaultChecked={s.time.requireDescription} /> Kuvaus on pakollinen</label>
             <Field label="Kilometrikorvauksen lisätiedot (yksi riville)"><textarea name="kmExtras" rows={3} defaultValue={s.time.kmExtras.join("\n")} /></Field>
-          </fieldset>
-          <fieldset disabled={!canEdit} className="form-section">
+          </fieldset>}
+          {only === "calendar" && <fieldset disabled={!canEdit} className="form-section">
             <legend>Työkalenteri</legend>
             <div className="form-row">
               <Field label="Työpäivän aloitus"><input name="dayStart" type="time" defaultValue={s.calendar.dayStart} /></Field>
@@ -158,8 +161,8 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
               ))}
             </ul>
             <button type="button" className="ghost-button" onClick={() => setCategories([...cats, { name: "Uusi luokka", color: "#64748b" }])}>Lisää luokka</button>
-          </fieldset>
-          <fieldset disabled={!canEdit} className="form-section">
+          </fieldset>}
+          {only === "jobs" && <fieldset disabled={!canEdit} className="form-section">
             <legend>Töiden tilat</legend>
             <p className="hint">Oma nimi näkyy tilan tilalla. Piilotetut tilat eivät näy kenttätyöntekijöiden työlistalla.</p>
             {STATUS_KEYS.map(([key, label]) => (
@@ -168,21 +171,21 @@ export function WorkSettings({ canEdit }: { canEdit: boolean }) {
                 <label className="check"><input type="checkbox" name={`hide-${key}`} defaultChecked={s.jobs.hiddenFromTechnicians.includes(key)} /> Piilota kenttätyöntekijöiltä</label>
               </div>
             ))}
-          </fieldset>
-          <fieldset disabled={!canEdit} className="form-section">
+          </fieldset>}
+          {only === "jobs" && <fieldset disabled={!canEdit} className="form-section">
             <legend>Toimialat</legend>
             <Field label="Yksi toimiala riville (esim. Taloyhtiöt)"><textarea name="divisions" rows={3} defaultValue={s.jobs.divisions.join("\n")} /></Field>
             <p className="hint">Työlle voi valita toimialan, ja työlistaa voi suodattaa sillä.</p>
-          </fieldset>
-          <fieldset disabled={!canEdit} className="form-section">
-            <legend>Asiakasviestintä</legend>
+          </fieldset>}
+          {only === "messages" && <fieldset disabled={!canEdit} className="form-section">
+            <legend>Tekstiviestit ja arvostelut</legend>
             <label className="check"><input type="checkbox" name="dayBeforeReminder" defaultChecked={s.sms?.dayBeforeReminder ?? false} /> Muistuta asiakasta tekstiviestillä edellisenä iltana klo 17 (aika ja osoite)</label>
             <Field label="Lähettäjän nimi (enintään 11 merkkiä, ei ääkkösiä)"><input name="smsSender" maxLength={11} pattern="[A-Za-z0-9 ]{1,11}" defaultValue={s.sms?.sender ?? ""} placeholder="esim. Kattomestari" /></Field>
             <p className="hint">Asentaja voi lisäksi lähettää työkortilta viestin &quot;saapuu noin 20 minuutin kuluttua&quot;. Viestit menevät asiakaskortin matkapuhelinnumeroon.</p>
             <Field label="Arvostelulinkki (esim. Google-arvostelu)"><input name="reviewUrl" type="url" defaultValue={s.reviews?.reviewUrl ?? ""} placeholder="https://g.page/r/…/review" /></Field>
             <p className="hint">Kun asiakas antaa palautekyselyssä 4–5 tähteä, häntä pyydetään jättämään arvio tähän osoitteeseen.</p>
-          </fieldset>
-          {canEdit ? <button type="submit" className="primary-button" disabled={busy}>Tallenna työaika- ja työasetukset</button> : <p className="hint">Asetuksia muuttaa yrityksen omistaja.</p>}
+          </fieldset>}
+          {canEdit ? <button type="submit" className="primary-button" disabled={busy}>Tallenna</button> : <p className="hint">Asetuksia muuttaa yrityksen omistaja.</p>}
           {notice && <p className="hint" role="status">{notice}</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
         </form>

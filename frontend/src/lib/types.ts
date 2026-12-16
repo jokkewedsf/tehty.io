@@ -427,6 +427,8 @@ export type DemoDb = {
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
   budgetLines?: BudgetLine[];
+  /** A person's own view choices, by "name:key" (the browser demo has no user ids). */
+  preferences?: Record<string, unknown>;
   purchaseInvoices?: PurchaseInvoice[];
   instalments?: (Instalment & { projectId: number })[];
   extraWorks?: (ExtraWork & { projectId: number; approvalToken?: string | null })[];

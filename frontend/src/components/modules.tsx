@@ -4,6 +4,8 @@ import { ConstructionPanel } from "./construction-panel";
 import { BankImport } from "./bank-import";
 import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
+import { MoreHorizontal, SlidersHorizontal } from "lucide-react";
+import { JobViewEditor, arrangeTiles, infoCardsOf, useJobView } from "./job-view";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
 import { downloadInvoicePdf } from "@/lib/pdf";
@@ -348,7 +350,13 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
     { id: "construction", label: "Rakentamisilmoitus", icon: <HardHat size={20} />, show: isAdmin },
   ];
   const visibleTiles = tiles.filter((tile) => tile.show);
-  const current = visibleTiles.find((tile) => tile.id === section) ?? visibleTiles[0];
+  const jobView = useJobView();
+  const [editingView, setEditingView] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const { shown, more } = arrangeTiles(visibleTiles, jobView.view);
+  const current = visibleTiles.find((tile) => tile.id === section) ?? shown[0] ?? visibleTiles[0];
+  const moreOpen = showMore || more.some((tile) => tile.id === current.id);
+  const cards = infoCardsOf(jobView.view);
   const mapUrl = project.siteAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(project.siteAddress)}` : null;
   return (
     <div className="detail-stack">
@@ -378,33 +386,49 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           {canWrite && <button className="ghost-button" type="button" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" /> Muokkaa</button>}
           {isAdmin && canWrite && <button className="primary-button" type="button" onClick={() => setSection("billing")}><Receipt size={16} aria-hidden="true" /> Luo lasku</button>}
         </div>
-        <div className="job-stats">
+        {(jobView.view?.stats ?? true) && <div className="job-stats">
           <div><span>Eteneminen</span><b>{project.progressPercent} %</b><i className="progress-meter"><i style={{ width: `${Math.min(100, project.progressPercent)}%` }} /></i></div>
           <div><span>Tunnit</span><b>{fiNumber(hours, 1)} h</b></div>
           {isAdmin && <div><span>Budjetti</span><b>{formatEuro(project.budget)}</b></div>}
           {isAdmin && summary?.marginPercent !== null && summary?.marginPercent !== undefined && <div><span>Kate</span><b>{summary.marginPercent} %</b></div>}
-        </div>
+        </div>}
         {save.error && <p className="form-error">{save.error}</p>}
       </section>
 
       <nav className="hub-nav" aria-label="Työn osiot">
         {!collapsed && (
           <div className="hub-tiles">
-            {visibleTiles.map((tile) => (
+            {shown.map((tile) => (
+              <HubTile key={tile.id} icon={tile.icon} label={tile.label} badge={tile.badge} tone={tile.tone} active={current.id === tile.id}
+                onClick={() => setSection(tile.id)} />
+            ))}
+            {more.length > 0 && (
+              <HubTile icon={<MoreHorizontal size={20} />} label={moreOpen ? "Vähemmän" : "Lisää"} badge={moreOpen ? null : String(more.length)} active={false}
+                onClick={() => setShowMore(!moreOpen)} />
+            )}
+          </div>
+        )}
+        {!collapsed && moreOpen && more.length > 0 && (
+          <div className="hub-tiles hub-more" aria-label="Muut osiot">
+            {more.map((tile) => (
               <HubTile key={tile.id} icon={tile.icon} label={tile.label} badge={tile.badge} tone={tile.tone} active={current.id === tile.id}
                 onClick={() => setSection(tile.id)} />
             ))}
           </div>
         )}
-        <button className="hub-toggle" type="button" aria-expanded={!collapsed} onClick={toggleTiles}>
-          {collapsed ? <>Näytä valikko · <b>{current.label}</b> <ChevronDown size={16} aria-hidden="true" /></> : <>Piilota valikko <ChevronUp size={16} aria-hidden="true" /></>}
-        </button>
+        <div className="hub-actions">
+          <button className="hub-toggle" type="button" aria-expanded={!collapsed} onClick={toggleTiles}>
+            {collapsed ? <>Näytä valikko · <b>{current.label}</b> <ChevronDown size={16} aria-hidden="true" /></> : <>Piilota valikko <ChevronUp size={16} aria-hidden="true" /></>}
+          </button>
+          <button className="hub-toggle" type="button" onClick={() => setEditingView(true)}><SlidersHorizontal size={16} aria-hidden="true" /> Muokkaa näkymää</button>
+        </div>
+        {editingView && <JobViewEditor available={visibleTiles} view={jobView.view} office={isAdmin} onSave={jobView.save} onReset={jobView.reset} onClose={() => setEditingView(false)} />}
       </nav>
 
       {current.id === "info" && (
         <div className="split">
-          <ContactsCard projectId={project.id} canEdit={canWrite} canDelete={office} onChanged={refresh} />
-          <section className="panel hub-card">
+          {cards.includes("contacts") && <ContactsCard projectId={project.id} canEdit={canWrite} canDelete={office} onChanged={refresh} />}
+          {cards.includes("details") && <section className="panel hub-card">
             <div className="hub-card-head"><h2>Työn tiedot</h2></div>
             <dl className="info-list">
               <div><dt>Työnumero</dt><dd>{project.code}</dd></div>
@@ -414,10 +438,10 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
               {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{project.scheduledStart.slice(0, 16).replace("T", " klo ")}</dd></div>}
               {project.billingMode && isAdmin && <div><dt>Laskutus</dt><dd>{project.billingMode === "FIXED_PRICE" ? "Urakka" : "Laskutustyö"}</dd></div>}
             </dl>
-          </section>
-          {isAdmin && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
-          <MessagesCard projectId={project.id} canSend={canWrite} />
-          {isAdmin && <SurveyCard projectId={project.id} canSend={office && canWrite} />}
+          </section>}
+          {isAdmin && cards.includes("billingStatus") && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
+          {cards.includes("messages") && <MessagesCard projectId={project.id} canSend={canWrite} />}
+          {isAdmin && cards.includes("survey") && <SurveyCard projectId={project.id} canSend={office && canWrite} />}
         </div>
       )}
       {current.id === "orders" && <OrdersPanel project={project} onChanged={refresh} />}
@@ -712,12 +736,9 @@ export function Invoices({ search }: { search: string }) {
   );
 }
 
-export type SettingsPart = { id: string; label: string; node: React.ReactNode };
-
-/** Asetukset: one part at a time (company, pricing and the parts the app adds), not one long page. */
-export function Settings({ canEdit, showAddress = false, onSaved, parts = [] }: { canEdit: boolean; showAddress?: boolean; onSaved?: (company: Company) => void; parts?: SettingsPart[] }) {
+/** The company's own details (part "company") or its work types and prices (part "pricing"). */
+export function Settings({ canEdit, showAddress = false, onSaved, part }: { canEdit: boolean; showAddress?: boolean; onSaved?: (company: Company) => void; part: "company" | "pricing" }) {
   const company = useData<Company>("/company");
-  const [part, setPart] = useState("company");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -756,14 +777,8 @@ export function Settings({ canEdit, showAddress = false, onSaved, parts = [] }: 
   };
 
   return (
-    <ModuleFrame title="Asetukset" kicker={data?.name ?? "Yritys"} text="Yrityksen tiedot näkyvät tarjouksissa ja laskuissa. Lähetetyt laskut pitävät tiedot, joilla ne laadittiin." action="">
-      <div className="segmented settings-parts" role="tablist" aria-label="Asetusten osat">
-        {[{ id: "company", label: "Yrityksen tiedot" }, { id: "pricing", label: "Työlajit ja hinnat" }, ...parts].map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={part === item.id} className={part === item.id ? "active" : ""} onClick={() => setPart(item.id)}>{item.label}</button>
-        ))}
-      </div>
+    <>
       {part === "pricing" && data && <WorkTypesPanel canEdit={canEdit} />}
-      {parts.filter((item) => item.id === part).map((item) => <div key={item.id} className="settings-part">{item.node}</div>)}
       {part === "company" && <StateMessage loading={company.loading} error={company.error} onRetry={() => void company.reload()} />}
       {part === "company" && data && !canEdit && (
         <section className="panel">
@@ -799,7 +814,7 @@ export function Settings({ canEdit, showAddress = false, onSaved, parts = [] }: 
         </form>
       )}
       {part === "company" && data && showAddress && <AddressPanel />}
-    </ModuleFrame>
+    </>
   );
 }
 

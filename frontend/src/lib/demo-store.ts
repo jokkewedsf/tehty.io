@@ -612,6 +612,19 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  const preference = path.match(/^\/me\/preferences\/([a-z-]+)$/);
+  if (preference) {
+    if (preference[1] !== "job-view") throw new DemoError("Tuntematon valinta", 400);
+    const key = `${demoSession().name}:${preference[1]}`;
+    db.preferences ??= {};
+    if (method === "GET") return { value: db.preferences[key] ?? null };
+    if (method === "PUT") {
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new DemoError("Valinnat puuttuvat", 400);
+      db.preferences[key] = body;
+      return null;
+    }
+    if (method === "DELETE") { delete db.preferences[key]; return null; }
+  }
   const recent = recentRequest(db, method, path, query, body, demoSession().role, (message, status) => { throw new DemoError(message, status ?? 400); });
   if (recent.handled) return recent.result;
   const jobi = jobiRequest(db, method, path, query, body, () => nextId(db), (message, status) => { throw new DemoError(message, status ?? 400); });

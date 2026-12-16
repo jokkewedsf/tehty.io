@@ -54,7 +54,7 @@ export function PrivacyCard({ isOwner, companyName }: { isOwner: boolean; compan
   const today = new Date().toISOString().slice(0, 10);
   return (
     <section className="panel" aria-labelledby="privacy-settings">
-      <h2 id="privacy-settings"><ShieldCheck size={18} aria-hidden="true" /> Tietosuoja</h2>
+      <h2 id="privacy-settings"><ShieldCheck size={18} aria-hidden="true" /> Tietojen lataus ja poisto</h2>
       {demo ? (
         <p className="hint">Selaimen demossa tiedot ovat vain tässä selaimessa, joten vientiä ja poistoa ei voi kokeilla täällä.</p>
       ) : (
