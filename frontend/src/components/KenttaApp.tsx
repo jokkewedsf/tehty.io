@@ -19,6 +19,7 @@ import { useData } from "@/lib/use-data";
 import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
 import { ContractsView } from "./contracts-view";
+import { ResourcesView } from "./resources-view";
 import { BookkeepingCard } from "./bookkeeping-card";
 import { SettingsBack, SettingsHome, SettingsTopicPage, topicsFor } from "./settings-home";
 import { Customers, Invoices, Jobs, Materials, Overview, Schedule, Settings as SettingsView, Tasks } from "./modules";
@@ -245,6 +246,7 @@ function App() {
               </Overview>
             )}
             {section === "Asiakkaat" && <Customers search={search} isOffice={isAdmin} />}
+            {section === "Kalusto" && <ResourcesView canEdit={session.role === "OWNER" || session.role === "OFFICE"} onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Sopimukset" && isAdmin && <ContractsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Tarjoukset" && isAdmin && <QuotesPipeline search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} role={session.role} userName={session.name} />}

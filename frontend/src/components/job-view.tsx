@@ -19,6 +19,7 @@ export const DEFAULT_TILES = ["info", "work", "tasks", "forms", "files", "diary"
 export const INFO_CARDS: { id: string; label: string; office?: boolean }[] = [
   { id: "customer", label: "Asiakastiedot" },
   { id: "contacts", label: "Yhteyshenkilöt" },
+  { id: "resources", label: "Kalusto" },
   { id: "details", label: "Työn tiedot" },
   { id: "billingStatus", label: "Laskutuksen tila", office: true },
   { id: "messages", label: "Viestit asiakkaalle" },

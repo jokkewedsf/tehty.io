@@ -6,6 +6,7 @@ import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
 import { MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import { JobSiteLine, SitesCard } from "./contracts-view";
+import { JobResourcesCard } from "./resources-view";
 import { DELIVERY_NAMES, LANGUAGE_NAMES } from "@/lib/invoice-language";
 import { JobViewEditor, arrangeTiles, infoCardsOf, useJobView } from "./job-view";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
@@ -470,6 +471,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
             )}
           </section>}
           {isAdmin && cards.includes("billingStatus") && <BillingStatusCard projectId={project.id} canMark={office} version={costVersion} onChanged={refresh} onCreateInvoice={canWrite ? () => setSection("billing") : undefined} />}
+          {cards.includes("resources") && <JobResourcesCard project={project} canBook={canWrite} />}
           {cards.includes("messages") && <MessagesCard projectId={project.id} canSend={canWrite} />}
           {isAdmin && cards.includes("survey") && <SurveyCard projectId={project.id} canSend={office && canWrite} />}
         </div>
