@@ -1,3 +1,4 @@
+import { invoiceTexts } from "./invoice-language";
 import { jsPDF } from "jspdf";
 import { code128Modules } from "./code128";
 import { DEMO_IBAN_NOTE, isDemoIban, type InvoiceSheet, type QuoteSheet, type Seller } from "./payments";
@@ -74,7 +75,7 @@ function party(pdf: jsPDF, seller: Seller, y: number) {
   lines.forEach((line, index) => pdf.text(line, 16, y + 5 * (index + 1)));
 }
 
-function rows(pdf: jsPDF, y: number, lines: { label: string; amount: number; comment?: boolean }[], vat: number, total: number, vatLabel = "ALV 25,5 %") {
+function rows(pdf: jsPDF, y: number, lines: { label: string; amount: number; comment?: boolean }[], vat: number, total: number, vatLabel = "ALV 25,5 %", totalLabel = "Yhteensä") {
   pdf.setDrawColor(225, 231, 228);
   lines.forEach((line) => {
     pdf.setFont("Kentta", "normal");
@@ -91,7 +92,7 @@ function rows(pdf: jsPDF, y: number, lines: { label: string; amount: number; com
   y += 8;
   pdf.setFont("Kentta", "bold");
   pdf.setFontSize(12);
-  pdf.text("Yhteensä", 16, y);
+  pdf.text(totalLabel, 16, y);
   pdf.text(euro(total), 194, y, { align: "right" });
   return y + 8;
 }
@@ -135,7 +136,8 @@ export async function downloadQuotePdf(sheet: QuoteSheet) {
 
 export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   const pdf = await document();
-  header(pdf, sheet.seller, "Lasku", sheet.number);
+  const t = invoiceTexts(sheet.language);
+  header(pdf, sheet.seller, t.invoice, sheet.number);
   party(pdf, sheet.seller, 40);
   pdf.setFont("Kentta", "bold");
   pdf.setFontSize(12);
@@ -143,17 +145,17 @@ export async function downloadInvoicePdf(sheet: InvoiceSheet) {
   pdf.setFont("Kentta", "normal");
   pdf.setFontSize(9);
   pdf.text(sheet.projectName, 120, 46);
-  pdf.text(`Laskupäivä ${sheet.issueDate}`, 120, 52);
-  pdf.text(`Eräpäivä ${sheet.dueDate} · ${sheet.paymentTerms}`, 120, 57);
-  if (sheet.buyerReference) pdf.text(`Viitteenne ${sheet.buyerReference}`, 120, 62);
-  const y = rows(pdf, 78, sheet.rows, sheet.vat, sheet.total, sheet.vatLabel);
+  pdf.text(`${t.issueDate} ${sheet.issueDate}`, 120, 52);
+  pdf.text(`${t.dueDate} ${sheet.dueDate} · ${sheet.paymentTerms}`, 120, 57);
+  if (sheet.buyerReference) pdf.text(`${t.yourRef} ${sheet.buyerReference}`, 120, 62);
+  const y = rows(pdf, 78, sheet.rows, sheet.vat, sheet.total, sheet.vatLabel, t.total);
   pdf.setFontSize(9);
   pdf.setFont("Kentta", "normal");
-  pdf.text(sheet.reference ? `Viitenumero ${sheet.reference}` : "LUONNOS – laskunumero ja viitenumero annetaan, kun lasku on valmis.", 16, y + 2);
-  const account = [sheet.seller.iban ? `IBAN ${sheet.seller.iban}` : "Tilinumero puuttuu", sheet.seller.bic ? `BIC ${sheet.seller.bic}` : ""]
+  pdf.text(sheet.reference ? `${t.reference} ${sheet.reference}` : t.draft, 16, y + 2);
+  const account = [sheet.seller.iban ? `IBAN ${sheet.seller.iban}` : t.noAccount, sheet.seller.bic ? `BIC ${sheet.seller.bic}` : ""]
     .filter(Boolean).join(" · ");
   pdf.text(account, 16, y + 8);
-  const more = [sheet.secondAccount, sheet.lateInterest != null ? `Viivästyskorko ${String(sheet.lateInterest).replace(".", ",")} %` : null, sheet.website]
+  const more = [sheet.secondAccount, sheet.lateInterest != null ? `${t.lateInterest} ${String(sheet.lateInterest).replace(".", ",")} %` : null, sheet.website]
     .filter(Boolean).join(" · ");
   if (more) pdf.text(more, 120, y + 2);
   pdf.setFontSize(8);

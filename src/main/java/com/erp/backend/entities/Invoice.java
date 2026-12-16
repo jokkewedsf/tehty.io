@@ -117,6 +117,13 @@ public class Invoice {
     @Column(name = "paid_on")
     private LocalDate paidOn;
 
+    /** When and how the invoice went to the customer (Lähetystapa): EMAIL, EINVOICE or PAPER. */
+    @Column(name = "sent_at")
+    private java.time.Instant sentAt;
+
+    @Column(name = "sent_via", length = 10)
+    private String sentVia;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
