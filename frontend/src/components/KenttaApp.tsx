@@ -18,6 +18,7 @@ import { OfflineStatus, useServiceWorker } from "./offline-status";
 import { useData } from "@/lib/use-data";
 import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
+import { SettingsBack, SettingsHome, SettingsTopicPage, topicsFor } from "./settings-home";
 import { Customers, Invoices, Jobs, Materials, Overview, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
 import { HomeExtras } from "./getting-started";
@@ -55,6 +56,8 @@ function App() {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [section, setSection] = useState("Koti");
+  // Asetukset: null is the list of topics; otherwise the topic open on the Asetukset page.
+  const [settingsPart, setSettingsPart] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [dark, setDark] = useState(false);
   const [open, setOpen] = useState(false);
@@ -128,10 +131,13 @@ function App() {
     return true;
   };
   const groups = visibleGroups(allowed);
+  const settingsTopics = topicsFor(allowed, isAdmin, isOwner(session.role), (part) => ["company", "pricing", "privacy"].includes(part) || isAdmin);
+  const openTopic = settingsTopics.find((topic) => topic.section === "Asetukset" && topic.part === settingsPart) ?? null;
   const currentGroup = groupOf(groups, section as Section);
   const openGroup = (id: GroupId) => {
     const group = groups.find((candidate) => candidate.id === id);
     if (group) setSection(group.sections[0]);
+    setSettingsPart(null);
     setOpen(false);
   };
 
@@ -221,7 +227,7 @@ function App() {
               <label className="search-box"><Search size={16} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("shell.search")} aria-label={t("shell.search")} /></label>
             </div>
           </header>
-          {currentGroup && currentGroup.sections.length > 1 && (
+          {currentGroup && currentGroup.sections.length > 1 && currentGroup.id !== "settings" && (
             <nav className="subnav" aria-label={t("nav.sections")}>
               {currentGroup.sections.map((page) => (
                 <button key={page} type="button" className={section === page ? "active" : ""} aria-current={section === page ? "page" : undefined}
@@ -233,7 +239,7 @@ function App() {
             {section === "Koti" && (
               <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin}>
                 <HomeExtras userId={session.userId} role={session.role} demo={session.mode === "demo" || Boolean(session.demo)}
-                  onOpen={(page) => setSection(page as Section)} />
+                  onOpen={(page) => { setSettingsPart(page === "Asetukset" ? "company" : null); setSection(page as Section); }} />
               </Overview>
             )}
             {section === "Asiakkaat" && <Customers search={search} />}
@@ -257,15 +263,23 @@ function App() {
             {section === "Laskut" && isAdmin && <Invoices search={search} />}
             {section === "Ostolaskut" && isAdmin && <PurchasesView search={search} />}
             {section === "Raportit" && isAdmin && <ReportsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
-            {section === "Asetukset" && (
-              <SettingsView canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))}
-                parts={[
-                  ...(isAdmin ? [
-                    { id: "invoicing", label: "Laskutus", node: <InvoicingSettings canEdit={isOwner(session.role)} /> },
-                    { id: "work", label: "Työaika ja työt", node: <WorkSettings canEdit={isOwner(session.role)} /> },
-                  ] : []),
-                  { id: "privacy", label: "Tietosuoja", node: <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} /> },
-                ]} />
+            {settingsTopics.length > 0 && currentGroup?.id === "settings" && !(section === "Asetukset" && !settingsPart) && (
+              <SettingsBack onBack={() => { setSection("Asetukset"); setSettingsPart(null); }} />
+            )}
+            {section === "Asetukset" && !settingsPart && (
+              <SettingsHome topics={settingsTopics} company={company} onOpen={(topic) => { setSettingsPart(topic.part ?? null); setSection(topic.section); }} />
+            )}
+            {section === "Asetukset" && openTopic && (
+              <SettingsTopicPage topic={openTopic}>
+                {(openTopic.part === "company" || openTopic.part === "pricing") && (
+                  <SettingsView part={openTopic.part} canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />
+                )}
+                {openTopic.part === "invoicing" && <InvoicingSettings canEdit={isOwner(session.role)} />}
+                {(openTopic.part === "time" || openTopic.part === "calendar" || openTopic.part === "jobs" || openTopic.part === "messages") && (
+                  <WorkSettings only={openTopic.part} canEdit={isOwner(session.role)} />
+                )}
+                {openTopic.part === "privacy" && <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} />}
+              </SettingsTopicPage>
             )}
             {section === "Käyttäjät" && canManageUsers && <UsersView currentUserId={session.userId} />}
             {section === "Ylläpito" && session.platformAdmin && <PlatformView />}
