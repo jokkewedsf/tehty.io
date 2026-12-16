@@ -7,6 +7,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import { JobSiteLine, SitesCard } from "./contracts-view";
 import { JobResourcesCard } from "./resources-view";
+import { PriceRulesCard } from "./price-rules-card";
 import { StockLocationSelect } from "./stock-view";
 import { DELIVERY_NAMES, LANGUAGE_NAMES } from "@/lib/invoice-language";
 import { JobViewEditor, arrangeTiles, infoCardsOf, useJobView } from "./job-view";
@@ -175,7 +176,7 @@ export function Customers({ search, isOffice = true }: { search: string; isOffic
           </div>
         </section>
         <aside className="panel">
-          {selected ? <><CustomerDetail customer={selected} onEdit={() => setEditing(selected)} /><SitesCard key={selected.id} customerId={selected.id} canEdit={isOffice} /></> : <div className="empty-state">Valitse asiakas nähdäksesi tiedot.</div>}
+          {selected ? <><CustomerDetail customer={selected} onEdit={() => setEditing(selected)} /><SitesCard key={selected.id} customerId={selected.id} canEdit={isOffice} />{isOffice && <PriceRulesCard key={`p-${selected.id}`} customerId={selected.id} />}</> : <div className="empty-state">Valitse asiakas nähdäksesi tiedot.</div>}
         </aside>
       </div>
       {editing && (

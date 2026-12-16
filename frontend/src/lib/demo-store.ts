@@ -10,7 +10,7 @@ import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
 import { demoSettings, jobiRequest } from "./demo-jobi";
-import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Resource, ResourceBooking, ServiceContract, StockItem, StockLocation, StockMovement, Site, Task, Timesheet } from "./types";
+import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, PriceRule, Project, Quote, Resource, ResourceBooking, ServiceContract, StockItem, StockLocation, StockMovement, Site, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -634,6 +634,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
   if (path === "/exports/accounting.csv" && method === "GET") return accountingCsv(db, query);
+  const pricing = priceRequest(db, method, path, record);
+  if (pricing !== NOT_HANDLED) return pricing;
   const varasto = stockRequest(db, method, path, record, query);
   if (varasto !== NOT_HANDLED) return varasto;
   const kalusto = resourceRequest(db, method, path, record, query);
@@ -1165,7 +1167,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
         name: material.name,
         sku: material.sku,
         quantity: number(record.quantity) || 1,
-        unitPrice: material.salesPrice,
+        unitPrice: demoPrice(db, db.projects.find((p) => p.id === projectId)?.customerId ?? null, material).price,
         unitCost: material.purchasePrice,
         budgetLineId: budget?.id ?? null,
         budgetLineCode: budget?.code ?? null,
@@ -2040,6 +2042,53 @@ function stockRequest(db: DemoDb, method: string, path: string, record: Record<s
       stockLog(db, m.id, locationId, delta, "COUNT", null, typeof record.note === "string" && record.note.trim() ? record.note.trim() : null);
     }
     return stockItems(db);
+  }
+  return NOT_HANDLED;
+}
+
+
+// ---- Hinnoittelusäännöt (customer prices) ---------------------------------------------------------
+
+function demoPrice(db: DemoDb, customerId: number | null, m: Material): { price: number; rule: string | null } {
+  const rules = (db.priceRules ?? []).filter((r) => r.customerId === customerId);
+  const rule = rules.find((r) => r.materialId === m.id)
+    ?? rules.find((r) => !r.materialId && r.category && r.category.toLowerCase() === (m.category ?? "").toLowerCase())
+    ?? rules.find((r) => !r.materialId && !r.category);
+  if (!customerId || !rule) return { price: m.salesPrice, rule: null };
+  if (rule.fixedPrice != null) return { price: rule.fixedPrice, rule: "Sovittu hinta" };
+  const pct = rule.discountPercent ?? 0;
+  return { price: money(m.salesPrice * (1 - pct / 100)), rule: `-${String(pct).replace(".", ",")} %${rule.materialId ? "" : rule.category ? ` (${rule.category})` : " (kaikki)"}` };
+}
+
+function priceRequest(db: DemoDb, method: string, path: string, record: Record<string, unknown>): unknown {
+  const list = path.match(/^\/customers\/(\d+)\/price-rules$/);
+  const one = path.match(/^\/customers\/(\d+)\/price-rules\/(\d+)$/);
+  const prices = path.match(/^\/customers\/(\d+)\/prices$/);
+  if (!list && !one && !prices) return NOT_HANDLED;
+  const customerId = Number((list ?? one ?? prices)![1]);
+  must(db.customers.find((c) => c.id === customerId), "Asiakasta ei löydy.");
+  db.priceRules ??= [];
+  if (prices && method === "GET") {
+    return db.materials.map((m) => ({ materialId: m.id, name: m.name, listPrice: m.salesPrice, ...demoPrice(db, customerId, m) }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fi"));
+  }
+  if (!["OWNER", "OFFICE"].includes(demoSession().role)) throw new DemoError("Hinnoittelua hoitaa toimisto.", 403);
+  if (list && method === "GET") return db.priceRules.filter((r) => r.customerId === customerId);
+  if (one && method === "DELETE") { db.priceRules = db.priceRules.filter((r) => !(r.id === Number(one[2]) && r.customerId === customerId)); return null; }
+  if (list && method === "POST") {
+    const materialId = record.materialId ? Number(record.materialId) : null;
+    const material = materialId ? must(db.materials.find((m) => m.id === materialId), "Materiaalia ei löydy.") : null;
+    const category = material ? null : typeof record.category === "string" && record.category.trim() ? record.category.trim() : null;
+    const discount = record.discountPercent != null && record.discountPercent !== "" ? Number(record.discountPercent) : null;
+    const fixed = record.fixedPrice != null && record.fixedPrice !== "" ? Number(record.fixedPrice) : null;
+    if ((discount == null) === (fixed == null)) throw new DemoError("Anna joko alennusprosentti tai sovittu hinta.");
+    if (fixed != null && !material) throw new DemoError("Sovittu hinta annetaan yhdelle materiaalille.");
+    if (discount != null && !(discount >= 0 && discount <= 100)) throw new DemoError("Alennus 0–100 %.");
+    db.priceRules = db.priceRules.filter((r) => !(r.customerId === customerId && (r.category ?? "") === (category ?? "") && (r.materialId ?? 0) === (materialId ?? 0)));
+    const rule: PriceRule = { id: nextId(db), customerId, category, materialId, materialName: material?.name ?? null, discountPercent: discount, fixedPrice: fixed,
+      note: typeof record.note === "string" && record.note.trim() ? record.note.trim() : null };
+    db.priceRules.push(rule);
+    return rule;
   }
   return NOT_HANDLED;
 }

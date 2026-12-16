@@ -1515,3 +1515,4 @@ th { font-size: 11px; color: var(--muted); }
 .count-row small { color: var(--muted); font-size: 12px; }
 .count-row input { height: 38px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 10px; font: inherit; background: var(--surface); color: var(--ink); }
 @media (max-width: 900px) { .stock-split { grid-template-columns: 1fr; } }
+.price-rule { color: var(--good); font-size: 12px; font-weight: 600; }

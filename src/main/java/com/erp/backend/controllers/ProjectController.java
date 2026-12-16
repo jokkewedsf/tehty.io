@@ -199,7 +199,7 @@ public class ProjectController {
         line.setProject(project);
         line.setMaterial(material);
         line.setQuantity(request.quantity() == null ? BigDecimal.ONE : request.quantity());
-        line.setUnitPrice(material.getSalesPrice());
+        line.setUnitPrice(priceRules.priceFor(tenantId, project.getCustomer(), material));
         line.setUnitCost(material.getPurchasePrice());
         line.setBudgetLine(budgetService.lineOrNull(tenantId, projectId, request.budgetLineId()));
         material.setStockQuantity(material.getStockQuantity().subtract(line.getQuantity()));
@@ -270,6 +270,9 @@ public class ProjectController {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.stock.Stock stock;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.pricing.PriceRules priceRules;
 
     /** Kohde: the job's site must be one of the company's; its address fills an empty site address. */
     private void applySite(Long tenantId, Project project, Long siteId) {

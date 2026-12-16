@@ -26,6 +26,10 @@ import java.util.List;
 @Service
 public class QuoteCalculationService {
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.erp.backend.pricing.PriceRules priceRules;
+
+
     private final TenantRepository tenantRepository;
     private final MaterialRepository materialRepository;
     private final WorkTypeRepository workTypeRepository;
@@ -113,13 +117,15 @@ public class QuoteCalculationService {
         }
 
         BigDecimal materialTotal = BigDecimal.ZERO;
+        // Hinnoittelusäännöt: the customer's agreed material prices count in the quote.
+        Customer quoteCustomer = request.customerId() == null ? null : customerRepository.findByIdAndTenantId(request.customerId(), tenantId).orElse(null);
         for (MaterialLine line : request.lines() == null ? List.<MaterialLine>of() : request.lines()) {
             if (line.materialId() == null) continue;
             Material material = materialRepository.findByIdAndTenantId(line.materialId(), tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Materiaalia ei löydy"));
             BigDecimal quantity = line.quantity() == null ? BigDecimal.ONE : line.quantity();
             if (quantity.signum() <= 0) throw new IllegalArgumentException("Materiaalin määrän on oltava yli 0");
-            materialTotal = materialTotal.add(quantity.multiply(material.getSalesPrice()));
+            materialTotal = materialTotal.add(quantity.multiply(priceRules == null ? material.getSalesPrice() : priceRules.priceFor(tenantId, quoteCustomer, material)));
         }
         materialTotal = FinnishMoney.money(materialTotal);
         if (laborTotal.signum() == 0 && materialTotal.signum() == 0) {

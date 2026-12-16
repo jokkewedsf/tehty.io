@@ -38,6 +38,10 @@ import com.erp.backend.services.AuditService;
 @Service
 public class PurchaseOrders {
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.erp.backend.pricing.PriceRules priceRules;
+
+
     private static final Set<String> NEXT = Set.of("SENT", "CONFIRMED", "CANCELLED");
 
     public record LineInput(Long materialId, String description, BigDecimal quantity, String unit, BigDecimal unitPrice) {
@@ -170,7 +174,7 @@ public class PurchaseOrders {
                 booked.setProject(project);
                 booked.setMaterial(material);
                 booked.setQuantity(row.getQuantity());
-                booked.setUnitPrice(material.getSalesPrice());
+                booked.setUnitPrice(priceRules == null ? material.getSalesPrice() : priceRules.priceFor(project.getTenant().getId(), project.getCustomer(), material));
                 booked.setUnitCost(row.getUnitPrice() != null ? row.getUnitPrice() : material.getPurchasePrice());
                 jobMaterials.save(booked);
             } else {

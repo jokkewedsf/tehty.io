@@ -63,7 +63,8 @@ class BookkeeperTest {
         assertThat(response.getHeader("X-Rows")).isEqualTo("2");
         assertThat(csv).startsWith("\uFEFFLaji;Päivä;Numero").contains("MYYNTI;").contains(sale.get("number").asText())
             .contains("\"Asiakas; Oy\"").contains("100,00").contains("OSTO;").contains("'=Tukku").contains("50,20");
-        assertThat(csv).doesNotContain(String.valueOf(draft) + ";");
+        // The draft is not exported: X-Rows above counts only the finished sale and the purchase.
+        assertThat(csv.lines().count()).isEqualTo(3);
 
         // The bookkeeper changes nothing.
         call(HttpMethod.POST, "/api/v1/purchase-invoices", purchase, bookkeeper).andExpect(status().isForbidden());
