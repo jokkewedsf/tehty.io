@@ -448,6 +448,10 @@ export type DemoDb = {
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
   budgetLines?: BudgetLine[];
+  /** Varasto in the browser demo. */
+  stockLocations?: StockLocation[];
+  materialStock?: { materialId: number; locationId: number; quantity: number }[];
+  stockMovements?: StockMovement[];
   /** Kalusto in the browser demo. */
   resources?: Resource[];
   resourceBookings?: ResourceBooking[];
@@ -607,3 +611,10 @@ export type ServiceContract = { id: number; customerId: number; customerName: st
 export type Resource = { id: number; name: string; kind: "EQUIPMENT" | "VEHICLE" | "OTHER"; identifier: string | null; notes: string | null; active: boolean };
 export type ResourceBooking = { id: number; resourceId: number; resourceName: string; resourceKind: string; projectId: number; projectCode: string; projectName: string;
   startDate: string; endDate: string; note: string | null; createdByName: string | null };
+
+/** Varasto: stock locations, stock per location and the movement log. */
+export type StockLocation = { id: number; name: string; active: boolean };
+export type StockItem = { materialId: number; name: string; sku: string; category: string | null; total: number; reorderPoint: number | null; unlocated: number;
+  places: { locationId: number; locationName: string; quantity: number }[]; low: boolean };
+export type StockMovement = { id: number; materialId: number; materialName: string; locationId: number | null; locationName: string | null; quantity: number;
+  kind: "IN" | "OUT" | "MOVE" | "COUNT"; projectId: number | null; projectCode: string | null; note: string | null; createdByName: string | null; createdAt: string };

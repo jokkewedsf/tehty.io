@@ -31,6 +31,7 @@ export const MESSAGES = m({
   "section.Tarjoukset": { fi: "Tarjoukset", sv: "Offerter", en: "Quotes" },
   "section.Sopimukset": { fi: "Sopimukset", sv: "Avtal", en: "Contracts" },
   "section.Kalusto": { fi: "Kalusto", sv: "Utrustning", en: "Equipment" },
+  "section.Varasto": { fi: "Varasto", sv: "Lager", en: "Stock" },
   "section.Laskut": { fi: "Laskut", sv: "Fakturor", en: "Invoices" },
   "section.Ostolaskut": { fi: "Ostolaskut", sv: "Inköpsfakturor", en: "Purchase invoices" },
   "section.Tunnit": { fi: "Tunnit", sv: "Timmar", en: "Hours" },

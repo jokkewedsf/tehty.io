@@ -1,5 +1,6 @@
 "use client";
 
+import { StockLocationSelect } from "./stock-view";
 import { fiDate, fiNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages";
@@ -289,12 +290,13 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
               const form = event.currentTarget;
               const data = new FormData(form);
               void save.run(async () => {
-                await request("POST", `/projects/${projectId}/materials`, { materialId: Number(data.get("materialId")), quantity: Number(data.get("quantity") || 1), budgetLineId: readBudgetLine(data) }, {}, "Materiaali");
+                await request("POST", `/projects/${projectId}/materials`, { materialId: Number(data.get("materialId")), quantity: Number(data.get("quantity") || 1), budgetLineId: readBudgetLine(data), locationId: data.get("locationId") ? Number(data.get("locationId")) : null }, {}, "Materiaali");
                 form.reset();
               });
             }}>
               <label>{t("sheet.product")}<select name="materialId">{(catalog.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label>{t("sheet.quantity")}<input name="quantity" type="number" min="0.1" step="0.1" defaultValue="1" /></label>
+              <StockLocationSelect />
               {otherLines.length > 0 && <label>{t("sheet.budgetLine")}<BudgetLineSelect lines={otherLines} defaultValue={otherLines[0].id} /></label>}
               <button className="tap" type="submit">{t("sheet.addToJob")}</button>
             </form>
