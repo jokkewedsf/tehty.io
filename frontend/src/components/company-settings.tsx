@@ -5,7 +5,7 @@ import { todayIso } from "@/lib/money";
 
 import { FormEvent, useState } from "react";
 import { request } from "@/lib/api";
-import type { CompanySettings } from "@/lib/company-settings";
+import { nextOwnCode, type CompanySettings, type Kind } from "@/lib/company-settings";
 import { useData } from "@/lib/use-data";
 import { Field, StateMessage } from "./ui";
 
@@ -84,9 +84,9 @@ const STATUS_KEYS: [string, string][] = [["LEAD", "Liidi"], ["PLANNING", "Suunni
 
 /** Asetukset: time-entry rules, the work calendar and its colour categories, job statuses and divisions (owner edits). */
 const WORK_TITLES: Record<WorkPart, string> = { time: "Työaika", calendar: "Työkalenteri", jobs: "Töiden tilat ja toimialat", messages: "Asiakasviestit",
-  permissions: "Käyttöoikeudet", payroll: "Palkanmaksu ja liukuma" };
+  permissions: "Käyttöoikeudet", payroll: "Palkanmaksu ja liukuma", kinds: "Poissaolo- ja kulukorvauslajit" };
 
-export type WorkPart = "time" | "calendar" | "jobs" | "messages" | "permissions" | "payroll";
+export type WorkPart = "time" | "calendar" | "jobs" | "messages" | "permissions" | "payroll" | "kinds";
 
 /** One topic of the company's work settings per page; each saves only its own fields. */
 export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPart }) {
@@ -97,6 +97,10 @@ export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPa
   const [notice, setNotice] = useState("");
   const s = settings.data;
   const cats = categories ?? s?.calendar.categories ?? [];
+  const [kindLists, setKindLists] = useState<CompanySettings["kinds"] | null>(null);
+  const kinds = kindLists ?? s?.kinds ?? { absences: [], expenses: [] };
+  const editKind = (list: "absences" | "expenses", index: number, change: Partial<Kind>) =>
+    setKindLists({ ...kinds, [list]: kinds[list].map((kind, i) => (i === index ? { ...kind, ...change } : kind)) });
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -117,13 +121,14 @@ export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPa
         techAddMaterials: data.get("techAddMaterials") === "on" },
       payroll: only !== "payroll" ? s.payroll : { payPeriod: text("payPeriod") as CompanySettings["payroll"]["payPeriod"], payPeriodStart: text("payPeriodStart") || null,
         flexPeriod: text("flexPeriod") as CompanySettings["payroll"]["flexPeriod"] },
+      kinds: only !== "kinds" ? s.kinds : kinds,
       reviews: only !== "messages" ? s.reviews : { reviewUrl: text("reviewUrl") || null },
     };
     setBusy(true);
     setError("");
     setNotice("");
     request<CompanySettings>("PUT", "/admin/company/settings", next)
-      .then(() => { setNotice("Asetukset tallennettu."); setCategories(null); return settings.reload(); })
+      .then(() => { setNotice("Asetukset tallennettu."); setCategories(null); setKindLists(null); return settings.reload(); })
       .catch((failure) => setError(failure instanceof Error ? failure.message : "Tallennus epäonnistui"))
       .finally(() => setBusy(false));
   }
@@ -132,7 +137,32 @@ export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPa
     <section className="panel" aria-label={WORK_TITLES[only]}>
       <StateMessage loading={settings.loading && !s} error={settings.error} onRetry={() => void settings.reload()} />
       {s && (
-        <form className="settings-form" key={JSON.stringify([s.time, s.calendar, s.jobs, s.sms, s.reviews, s.permissions, s.payroll])} onSubmit={save}>
+        <form className="settings-form" key={JSON.stringify([s.time, s.calendar, s.jobs, s.sms, s.reviews, s.permissions, s.payroll, s.kinds])} onSubmit={save}>
+          {only === "kinds" && (["absences", "expenses"] as const).map((list) => (
+            <fieldset disabled={!canEdit} className="form-section" key={list}>
+              <legend>{list === "absences" ? "Poissaolot" : "Kulukorvaukset"}</legend>
+              <p className="hint">{list === "absences"
+                ? "Nimi näkyy poissaolon syynä. Palkkalaji on palkanlaskennan koodi palkka-aineistossa (tyhjä = Kentän tunnus)."
+                : "Kilometrikorvaus ja päivärahat lasketaan taksoista. Omat lajit kirjataan kuin kuitti: summa ja selite."}</p>
+              <table className="kind-table">
+                <thead><tr><th scope="col">Käytössä</th><th scope="col">Nimi</th><th scope="col">Palkkalaji</th><th scope="col">Tunnus</th></tr></thead>
+                <tbody>
+                  {kinds[list].map((kind, i) => (
+                    <tr key={kind.code}>
+                      <td><input type="checkbox" checked={kind.enabled} aria-label={`${kind.label} käytössä`} onChange={(e) => editKind(list, i, { enabled: e.target.checked })} /></td>
+                      <td><input value={kind.label} maxLength={40} aria-label={`Lajin ${kind.code} nimi`} onChange={(e) => editKind(list, i, { label: e.target.value })} /></td>
+                      <td><input value={kind.payrollCode ?? ""} maxLength={20} aria-label={`Lajin ${kind.code} palkkalaji`} placeholder="esim. 2010" onChange={(e) => editKind(list, i, { payrollCode: e.target.value || null })} /></td>
+                      <td><code>{kind.code}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <button type="button" className="ghost-button" onClick={() => setKindLists({ ...kinds, [list]: [...kinds[list],
+                { code: nextOwnCode([kinds.absences, kinds.expenses]), label: list === "absences" ? "Uusi poissaolo" : "Uusi korvaus", payrollCode: null, enabled: true }] })}>
+                {list === "absences" ? "Lisää oma poissaololaji" : "Lisää oma korvauslaji"}
+              </button>
+            </fieldset>
+          ))}
           {only === "permissions" && <fieldset disabled={!canEdit} className="form-section">
             <legend>Kenttätyöntekijät</legend>
             <p className="hint">Omistaja ja toimisto voivat aina kaiken. Nämä koskevat asentajia; palvelin valvoo jokaista valintaa.</p>

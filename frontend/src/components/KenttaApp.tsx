@@ -275,7 +275,7 @@ function App() {
                   <SettingsView part={openTopic.part} canEdit={isOwner(session.role)} showAddress={session.mode === "api" && isOwner(session.role)} onSaved={(saved) => setSession(updateSessionCompany(saved.name))} />
                 )}
                 {openTopic.part === "invoicing" && <InvoicingSettings canEdit={isOwner(session.role)} />}
-                {(openTopic.part === "time" || openTopic.part === "calendar" || openTopic.part === "jobs" || openTopic.part === "messages" || openTopic.part === "permissions" || openTopic.part === "payroll") && (
+                {(openTopic.part === "time" || openTopic.part === "calendar" || openTopic.part === "jobs" || openTopic.part === "messages" || openTopic.part === "permissions" || openTopic.part === "payroll" || openTopic.part === "kinds") && (
                   <WorkSettings only={openTopic.part} canEdit={isOwner(session.role)} />
                 )}
                 {openTopic.part === "privacy" && <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} />}

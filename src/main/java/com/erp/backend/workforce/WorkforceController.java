@@ -35,7 +35,8 @@ public class WorkforceController {
 
     @GetMapping("/kinds")
     public Map<String, Object> kinds(@AuthenticationPrincipal User user) {
-        return Map.of("absences", Workforce.ABSENCE_KINDS, "expenses", Workforce.EXPENSE_KINDS, "rates", workforce.rates(user));
+        var kinds = workforce.kindsOf(user.getTenant().getId());
+        return Map.of("absences", workforce.choosable(kinds.absences()), "expenses", workforce.choosable(kinds.expenses()), "rates", workforce.rates(user));
     }
 
     @GetMapping("/absences")

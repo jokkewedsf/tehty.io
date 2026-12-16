@@ -70,6 +70,47 @@ class PermissionSettingsTest {
         assertThat(json(call(HttpMethod.GET, "/api/v1/company/settings", null, owner)).get("payroll").get("flexPeriod").asText()).isEqualTo("QUARTER");
     }
 
+    @Test
+    void companyNamesItsOwnAbsenceAndExpenseKinds() throws Exception {
+        String owner = signUp();
+        ObjectNode settings = (ObjectNode) json(call(HttpMethod.GET, "/api/v1/company/settings", null, owner));
+        assertThat(settings.get("kinds").get("absences").size()).isEqualTo(6);
+        var absences = JSON.createArrayNode();
+        absences.add(JSON.valueToTree(Map.of("code", "SICK", "label", "Sairas", "payrollCode", "2010", "enabled", true)));
+        absences.add(JSON.valueToTree(Map.of("code", "UNPAID", "label", "Palkaton", "enabled", false)));
+        absences.add(JSON.valueToTree(Map.of("code", "C1", "label", "Koulutus", "payrollCode", "3100", "enabled", true)));
+        var expenses = JSON.createArrayNode();
+        expenses.add(JSON.valueToTree(Map.of("code", "KM", "label", "Kilometrit", "enabled", true)));
+        expenses.add(JSON.valueToTree(Map.of("code", "C2", "label", "Työkalut", "enabled", true)));
+        ObjectNode kinds = JSON.createObjectNode();
+        kinds.set("absences", absences);
+        kinds.set("expenses", expenses);
+        settings.set("kinds", kinds);
+        JsonNode saved = json(call(HttpMethod.PUT, "/api/v1/admin/company/settings", settings, owner).andExpect(status().isOk()));
+        // Built-in kinds the company left out come back, switched on; the company's order comes first.
+        assertThat(saved.get("kinds").get("absences").get(0).get("label").asText()).isEqualTo("Sairas");
+        assertThat(saved.get("kinds").get("absences").size()).isEqualTo(7);
+
+        JsonNode choosable = json(call(HttpMethod.GET, "/api/v1/workforce/kinds", null, owner).andExpect(status().isOk()));
+        assertThat(choosable.get("absences").has("UNPAID")).isFalse();
+        assertThat(choosable.get("absences").get("C1").asText()).isEqualTo("Koulutus");
+        assertThat(choosable.get("expenses").get("C2").asText()).isEqualTo("Työkalut");
+
+        JsonNode course = json(call(HttpMethod.POST, "/api/v1/workforce/absences", Map.of("kind", "C1", "startDate", "2028-06-05", "endDate", "2028-06-05"), owner)
+            .andExpect(status().isOk()));
+        assertThat(course.get("kindLabel").asText()).isEqualTo("Koulutus");
+        call(HttpMethod.POST, "/api/v1/workforce/absences", Map.of("kind", "UNPAID", "startDate", "2028-06-06", "endDate", "2028-06-06"), owner).andExpect(status().isBadRequest());
+        JsonNode tools = json(call(HttpMethod.POST, "/api/v1/workforce/expenses", Map.of("kind", "C2", "date", "2028-06-05", "amount", 49.9, "description", "Poranterät"), owner)
+            .andExpect(status().isOk()));
+        assertThat(tools.get("amount").decimalValue()).isEqualByComparingTo("49.90");
+
+        // Unknown codes and a list with nothing in use are refused.
+        var bad = JSON.createArrayNode();
+        bad.add(JSON.valueToTree(Map.of("code", "X1", "label", "Outo", "enabled", true)));
+        kinds.set("absences", bad);
+        call(HttpMethod.PUT, "/api/v1/admin/company/settings", settings, owner).andExpect(status().isBadRequest());
+    }
+
     private String signUp() throws Exception {
         String u = UUID.randomUUID().toString().substring(0, 8);
         return json(mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON)

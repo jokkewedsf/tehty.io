@@ -59,7 +59,10 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
   const jobs = useData<Job[]>("/projects");
   const companySettings = useData<{ time: { kmExtras: string[] } }>("/company/settings");
   const [form, setForm] = useState<"absence" | "expense" | null>(null);
-  const [kind, setKind] = useState("KM");
+  const [chosenKind, setKind] = useState<string | null>(null);
+  // The company's own kinds (Asetukset > Poissaolo- ja kulukorvauslajit); KM first when it is in use.
+  const expenseCodes = Object.keys(kinds.data?.expenses ?? {});
+  const kind = chosenKind && expenseCodes.includes(chosenKind) ? chosenKind : expenseCodes.includes("KM") ? "KM" : expenseCodes[0] ?? "KM";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -154,7 +157,7 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
                 {expenses.data!.map((x) => (
                   <tr key={x.id}>
                     <td><b>{x.kindLabel}</b>{(x.route || x.description) && <span>{x.route ?? x.description}</span>}{x.projectName && <span>{x.projectName}</span>}</td>
-                    <td>{x.userName}</td><td>{day(x.date)}</td><td>{x.kind === "KM" ? `${x.quantity.toLocaleString("fi-FI")} km` : x.kind === "RECEIPT" ? "–" : `${x.quantity.toLocaleString("fi-FI")} kpl`}</td>
+                    <td>{x.userName}</td><td>{day(x.date)}</td><td>{x.kind === "KM" ? `${x.quantity.toLocaleString("fi-FI")} km` : isReceipt(x.kind) ? "–" : `${x.quantity.toLocaleString("fi-FI")} kpl`}</td>
                     <td>{euro(x.amount)}</td>
                     <td><span className={`state-pill ${STATUS[x.status][1]}`}>{STATUS[x.status][0]}</span></td>
                     <td className="row-actions">
@@ -204,7 +207,7 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
                   {Object.entries(kinds.data?.expenses ?? {}).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                 </select>
               </Field>
-              <p className="hint">Taksa: {unit[kind]}</p>
+              <p className="hint">Taksa: {unit[kind] ?? unit.RECEIPT}</p>
               <Field label="Päivä"><input name="date" type="date" required defaultValue={from} /></Field>
               {kind === "KM" && <>
                 <Field label="Kilometrit"><input name="quantity" inputMode="decimal" required /></Field>
@@ -216,7 +219,7 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
                 )}
               </>}
               {(kind === "DAILY_FULL" || kind === "DAILY_PARTIAL" || kind === "MEAL") && <Field label="Määrä"><input name="quantity" inputMode="decimal" defaultValue="1" /></Field>}
-              {kind === "RECEIPT" && <>
+              {isReceipt(kind) && <>
                 <Field label="Summa (€)"><input name="amount" inputMode="decimal" required /></Field>
                 <Field label="Mitä ostit"><input name="description" required maxLength={500} /></Field>
               </>}
@@ -332,4 +335,9 @@ export function PayView({ isOwner }: { isOwner: boolean }) {
       )}
     </div>
   );
+}
+
+/** The company's own expense kinds (C1, C2 …) are entered like a receipt: an amount and what it was. */
+function isReceipt(kind: string): boolean {
+  return kind === "RECEIPT" || /^C\d+$/.test(kind);
 }

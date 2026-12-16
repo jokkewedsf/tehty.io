@@ -6,7 +6,7 @@
 import { DEMO_USERS } from "./seed";
 import { TECHNICIANS } from "./schedule";
 import type { DemoDb } from "./types";
-import { defaultSettings, type CompanySettings } from "./company-settings";
+import { defaultSettings, type CompanySettings, type Kind } from "./company-settings";
 
 type Fail = (message: string, status?: number) => never;
 type Absence = { id: number; userId: number; kind: string; startDate: string; endDate: string; hoursPerDay: number | null; note: string | null; status: string;
@@ -31,6 +31,13 @@ export function demoSettings(db: DemoDb): CompanySettings {
 
 const ABSENCE_KINDS: Record<string, string> = { SICK: "Sairauspoissaolo", CHILD_SICK: "Lapsen sairaus", HOLIDAY: "Vuosiloma", TIME_OFF: "Vapaa (pekkas/liukuma)", UNPAID: "Palkaton vapaa", OTHER: "Muu poissaolo" };
 const EXPENSE_KINDS: Record<string, string> = { KM: "Kilometrikorvaus", DAILY_FULL: "Kokopäiväraha", DAILY_PARTIAL: "Osapäiväraha", MEAL: "Ateriakorvaus", RECEIPT: "Kuitti (oma osto)" };
+/** The company's kinds in use, code to name (Asetukset > Poissaolo- ja kulukorvauslajit). */
+function choosable(kinds: Kind[]): Record<string, string> {
+  return Object.fromEntries(kinds.filter((kind) => kind.enabled).map((kind) => [kind.code, kind.label]));
+}
+function labelOf(kinds: Kind[], code: string, builtIn: Record<string, string>): string {
+  return kinds.find((kind) => kind.code === code)?.label ?? builtIn[code] ?? code;
+}
 const DEFAULT_RATES: Rates = { kmRate: 0.52, dailyFull: 51, dailyPartial: 24, meal: 13.25 };
 const EVENTS = ["invoice.created", "invoice.paid", "job.completed", "quote.accepted", "survey.answered"];
 
@@ -131,15 +138,15 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       return userId;
     };
     const rates = s.rates ?? DEFAULT_RATES;
-    if (method === "GET" && path === "/workforce/kinds") return { handled: true, result: { absences: ABSENCE_KINDS, expenses: EXPENSE_KINDS, rates } };
+    if (method === "GET" && path === "/workforce/kinds") return { handled: true, result: { absences: choosable(demoSettings(db).kinds.absences), expenses: choosable(demoSettings(db).kinds.expenses), rates } };
     const from = query.get("from");
     const to = query.get("to");
     const who = scoped(num(query.get("userId")));
     const absenceView = (a: Absence) => {
       const days = weekdays(a.startDate, a.endDate).length;
-      return { ...a, userName: nameOf(a.userId), kindLabel: ABSENCE_KINDS[a.kind], workdays: days, hours: round(days * (a.hoursPerDay ?? dailyHours(s, a.userId))) };
+      return { ...a, userName: nameOf(a.userId), kindLabel: labelOf(demoSettings(db).kinds.absences, a.kind, ABSENCE_KINDS), workdays: days, hours: round(days * (a.hoursPerDay ?? dailyHours(s, a.userId))) };
     };
-    const expenseView = (x: Expense) => ({ ...x, userName: nameOf(x.userId), kindLabel: EXPENSE_KINDS[x.kind],
+    const expenseView = (x: Expense) => ({ ...x, userName: nameOf(x.userId), kindLabel: labelOf(demoSettings(db).kinds.expenses, x.kind, EXPENSE_KINDS),
       projectName: x.projectId ? (db.projects.find((p) => p.id === x.projectId)?.name ?? null) : null });
     if (path === "/workforce/absences") {
       if (method === "GET") return { handled: true, result: s.absences.filter((a) => (who === null || a.userId === who) && (!to || a.startDate <= to) && (!from || a.endDate >= from)).map(absenceView) };
@@ -147,7 +154,7 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       const kind = String(record.kind ?? "");
       const start = text(record.startDate);
       const end = text(record.endDate) ?? start;
-      if (!ABSENCE_KINDS[kind]) fail("Valitse poissaolon syy.");
+      if (!choosable(demoSettings(db).kinds.absences)[kind]) fail("Valitse poissaolon syy.");
       if (!start || !end || end < start) fail("Tarkista poissaolon päivät.");
       const absence: Absence = { id: nextId(), userId: target(num(record.userId)), kind, startDate: start!, endDate: end!, hoursPerDay: num(record.hoursPerDay),
         note: text(record.note), status: office(me.role) ? "APPROVED" : "PENDING", createdByName: me.name, decidedByName: office(me.role) ? me.name : null };
@@ -158,7 +165,7 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       if (method === "GET") return { handled: true, result: s.expenses.filter((x) => (who === null || x.userId === who) && (!from || x.date >= from) && (!to || x.date <= to)).map(expenseView) };
       if (me.role === "READ_ONLY") fail("Lukuoikeudella ei voi tehdä muutoksia.", 403);
       const kind = String(record.kind ?? "");
-      if (!EXPENSE_KINDS[kind]) fail("Valitse korvauksen laji.");
+      if (!choosable(demoSettings(db).kinds.expenses)[kind]) fail("Valitse korvauksen laji.");
       const date = text(record.date);
       if (!date) fail("Anna päivä.");
       let quantity = 1;
@@ -168,7 +175,7 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
         if (!(quantity > 0)) fail("Anna ajetut kilometrit.");
         if (!text(record.route)) fail("Kirjoita reitti, esim. Tampere – Nokia – Tampere.");
         unit = rates.kmRate;
-      } else if (kind === "RECEIPT") {
+      } else if (kind === "RECEIPT" || /^C\d+$/.test(kind)) {
         unit = num(record.amount) ?? 0;
         if (!(unit > 0)) fail("Anna kuitin summa.");
         if (!text(record.description)) fail("Kirjoita, mitä ostit.");
@@ -276,7 +283,7 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       date: null, jobCode: codeOf(m.projectId), name: m.name, sku: m.sku, quantity: m.quantity, unitCost: cost ? m.unitCost ?? null : null,
       unitPrice: sale ? m.unitPrice : null, saleAmount: sale ? round(m.quantity * m.unitPrice) : null, costAmount: cost && m.unitCost != null ? round(m.quantity * m.unitCost) : null })) : [];
     const expenses = include.has("expenses") ? s.expenses.filter((x) => x.projectId !== null && ids.has(x.projectId) && x.status !== "REJECTED" && inPeriod(x.date)
-      && (person === null || x.userId === person)).map((x) => ({ date: x.date, person: nameOf(x.userId), kind: EXPENSE_KINDS[x.kind], quantity: x.quantity,
+      && (person === null || x.userId === person)).map((x) => ({ date: x.date, person: nameOf(x.userId), kind: labelOf(demoSettings(db).kinds.expenses, x.kind, EXPENSE_KINDS), quantity: x.quantity,
       detail: x.route ?? x.description, amount: x.amount })) : [];
     const purchases = include.has("purchases") ? (db.purchaseInvoices ?? []).flatMap((inv) => inv.allocations.filter((a) => ids.has(a.projectId) && inPeriod(inv.invoiceDate))
       .map((a) => ({ date: inv.invoiceDate, jobCode: codeOf(a.projectId), supplier: inv.supplierName, invoiceNumber: inv.invoiceNumber,

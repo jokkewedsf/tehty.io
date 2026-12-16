@@ -114,7 +114,7 @@ public class Workforce {
     public AbsenceView addAbsence(User user, AbsenceInput input) {
         requireWriter(user);
         Long who = target(user, input.userId());
-        if (!ABSENCE_KINDS.containsKey(input.kind())) throw bad("Valitse poissaolon syy.");
+        if (!enabled(kindsOf(tenantOf(user)).absences(), input.kind())) throw bad("Valitse poissaolon syy.");
         if (input.startDate() == null || input.endDate() == null || input.endDate().isBefore(input.startDate())) throw bad("Tarkista poissaolon päivät.");
         if (input.startDate().plusDays(366).isBefore(input.endDate())) throw bad("Poissaolo voi olla enintään vuoden.");
         if (input.hoursPerDay() != null && (input.hoursPerDay().signum() <= 0 || input.hoursPerDay().compareTo(new BigDecimal("24")) > 0)) throw bad("Tunnit päivässä 0–24.");
@@ -175,7 +175,7 @@ public class Workforce {
     public ExpenseView addExpense(User user, ExpenseInput input) {
         requireWriter(user);
         Long who = target(user, input.userId());
-        if (!EXPENSE_KINDS.containsKey(input.kind())) throw bad("Valitse korvauksen laji.");
+        if (!enabled(kindsOf(tenantOf(user)).expenses(), input.kind())) throw bad("Valitse korvauksen laji.");
         if (input.date() == null) throw bad("Anna päivä.");
         RatesView r = rates(user);
         BigDecimal quantity;
@@ -389,20 +389,52 @@ public class Workforce {
         return n;
     }
 
+    // ---- kinds (Asetukset > Poissaolo- ja kulukorvauslajit) ----
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
+
+    public com.erp.backend.settings.CompanySettings.Kinds kindsOf(Long tenantId) {
+        return companySettings.get(tenantId).kinds();
+    }
+
+    /** The kinds people may choose now: code to the company's name, in the company's order. */
+    public Map<String, String> choosable(List<com.erp.backend.settings.CompanySettings.Kind> kinds) {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (var k : kinds) if (k.enabled()) out.put(k.code(), k.label());
+        return out;
+    }
+
+    /** The company's name for a kind; one switched off since still shows its name on old entries. */
+    public static String labelOf(List<com.erp.backend.settings.CompanySettings.Kind> kinds, String code, Map<String, String> builtIn) {
+        return kinds.stream().filter((k) -> k.code().equals(code)).map(com.erp.backend.settings.CompanySettings.Kind::label).findFirst()
+            .orElse(builtIn.getOrDefault(code, code));
+    }
+
+    /** The payroll system's code (palkkalaji) for a kind, or the kind itself when none is set. */
+    public static String payrollCodeOf(List<com.erp.backend.settings.CompanySettings.Kind> kinds, String code) {
+        return kinds.stream().filter((k) -> k.code().equals(code) && k.payrollCode() != null).map(com.erp.backend.settings.CompanySettings.Kind::payrollCode)
+            .findFirst().orElse(code);
+    }
+
+    private static boolean enabled(List<com.erp.backend.settings.CompanySettings.Kind> kinds, String code) {
+        return code != null && kinds.stream().anyMatch((k) -> k.code().equals(code) && k.enabled());
+    }
+
     // ---- helpers ----
 
     private AbsenceView view(WorkforceRows.Absence a, Map<Long, String> names) {
         int days = workdays(a.getStartDate(), a.getEndDate(), null, null);
         BigDecimal perDay = a.getHoursPerDay() != null ? a.getHoursPerDay()
             : pay.findByUserIdAndTenantId(a.getUserId(), a.getTenantId()).map(WorkforceRows.Pay::getDailyHours).orElse(new BigDecimal("7.50"));
-        return new AbsenceView(a.getId(), a.getUserId(), names.get(a.getUserId()), a.getKind(), ABSENCE_KINDS.get(a.getKind()), a.getStartDate(), a.getEndDate(),
+        return new AbsenceView(a.getId(), a.getUserId(), names.get(a.getUserId()), a.getKind(), labelOf(kindsOf(a.getTenantId()).absences(), a.getKind(), ABSENCE_KINDS), a.getStartDate(), a.getEndDate(),
             days, perDay.multiply(BigDecimal.valueOf(days)).setScale(2, RoundingMode.HALF_UP), a.getNote(), a.getStatus(), a.getCreatedByName(), a.getDecidedByName());
     }
 
     private ExpenseView view(WorkforceRows.Expense e, Map<Long, String> names, Map<Long, String> jobs) {
         String job = e.getProjectId() == null ? null : jobs.computeIfAbsent(e.getProjectId(),
             (id) -> projects.findById(id).map((p) -> p.getCode() + " " + p.getName()).orElse(null));
-        return new ExpenseView(e.getId(), e.getUserId(), names.get(e.getUserId()), e.getProjectId(), job, e.getClaimDate(), e.getKind(), EXPENSE_KINDS.get(e.getKind()),
+        return new ExpenseView(e.getId(), e.getUserId(), names.get(e.getUserId()), e.getProjectId(), job, e.getClaimDate(), e.getKind(), labelOf(kindsOf(e.getTenantId()).expenses(), e.getKind(), EXPENSE_KINDS),
             e.getQuantity(), e.getUnitPrice(), e.getAmount(), e.getDescription(), e.getRoute(), e.getStatus(), e.getCreatedByName(), e.getDecidedByName());
     }
 
