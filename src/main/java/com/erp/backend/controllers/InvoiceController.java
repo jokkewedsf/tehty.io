@@ -95,6 +95,26 @@ public class InvoiceController {
         return ResponseEntity.ok(InvoiceSummary.from(reminders.send(user, invoiceId)));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.services.InvoiceSending sending;
+
+    public record SendRequest(String to, String via) {
+    }
+
+    /** Lähetä sähköpostilla: the customer's language, with the payment details and virtual barcode. */
+    @PostMapping("/{invoiceId}/send-email")
+    public ResponseEntity<InvoiceSummary> sendEmail(@org.springframework.security.core.annotation.AuthenticationPrincipal com.erp.backend.entities.User user,
+                                                    @PathVariable Long invoiceId, @RequestBody(required = false) SendRequest request) {
+        return ResponseEntity.ok(InvoiceSummary.from(sending.sendEmail(user, invoiceId, request == null ? null : request.to())));
+    }
+
+    /** Merkitse lähetetyksi: sent as an e-invoice through the operator, or by post. */
+    @PostMapping("/{invoiceId}/mark-sent")
+    public ResponseEntity<InvoiceSummary> markSent(@org.springframework.security.core.annotation.AuthenticationPrincipal com.erp.backend.entities.User user,
+                                                   @PathVariable Long invoiceId, @RequestBody SendRequest request) {
+        return ResponseEntity.ok(InvoiceSummary.from(sending.markSent(user, invoiceId, request == null ? null : request.via())));
+    }
+
     @PostMapping("/{invoiceId}/finish")
     public ResponseEntity<InvoiceSummary> finish(@CompanyId Long tenantId, @PathVariable Long invoiceId) {
         return ResponseEntity.ok(InvoiceSummary.from(drafts.finish(tenantId, invoiceId)));
@@ -124,7 +144,9 @@ public class InvoiceController {
                                  BigDecimal householdCredit, String sellerName, String sellerBusinessId,
                                  String sellerAddress, String sellerEmail, String sellerPhone, String sellerIban,
                                  String sellerBic, List<LineRow> lines, String vatMode, String buyerReference, BigDecimal lateInterest,
-                                 String extraText, java.time.Instant remindedAt, BigDecimal paidAmount, LocalDate paidOn) {
+                                 String extraText, java.time.Instant remindedAt, BigDecimal paidAmount, LocalDate paidOn,
+                                 String language, String delivery, String customerEmail, String einvoiceAddress, String einvoiceOperator,
+                                 java.time.Instant sentAt, String sentVia) {
         static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
@@ -140,7 +162,12 @@ public class InvoiceController {
                 com.erp.backend.services.FinnishIban.format(invoice.getSellerIban()), invoice.getSellerBic(),
                 invoice.getLines().stream().sorted(java.util.Comparator.comparingInt(com.erp.backend.entities.InvoiceLine::getPosition)).map(LineRow::from).toList(),
                 invoice.getVatMode() == null ? "NORMAL" : invoice.getVatMode(), invoice.getBuyerReference(), invoice.getLateInterest(), invoice.getExtraText(),
-                invoice.getRemindedAt(), invoice.getPaidAmount(), invoice.getPaidOn());
+                invoice.getRemindedAt(), invoice.getPaidAmount(), invoice.getPaidOn(),
+                com.erp.backend.services.InvoiceSending.languageOf(invoice), com.erp.backend.services.InvoiceSending.deliveryOf(invoice),
+                invoice.getCustomer() == null ? null : invoice.getCustomer().getEmail(),
+                invoice.getCustomer() == null ? null : invoice.getCustomer().getEinvoiceAddress(),
+                invoice.getCustomer() == null ? null : invoice.getCustomer().getEinvoiceOperator(),
+                invoice.getSentAt(), invoice.getSentVia());
         }
 
         private static String displayedStatus(Invoice invoice) {

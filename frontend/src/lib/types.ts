@@ -289,6 +289,14 @@ export type CostReport = {
 };
 
 export type Invoice = {
+  /** The customer's invoice language and way of receiving invoices, and when and how it was sent. */
+  language?: string;
+  delivery?: "EMAIL" | "EINVOICE" | "PAPER";
+  customerEmail?: string | null;
+  einvoiceAddress?: string | null;
+  einvoiceOperator?: string | null;
+  sentAt?: string | null;
+  sentVia?: string | null;
   id: number;
   number: string;
   reference: string;

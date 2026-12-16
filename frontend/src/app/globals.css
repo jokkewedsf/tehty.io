@@ -1472,3 +1472,5 @@ th { font-size: 11px; color: var(--muted); }
 .pay-bar > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 320px; }
 .pay-date { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .pay-date input { height: 40px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 10px; font: inherit; background: var(--surface); color: var(--ink); }
+.delivery-box { margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.delivery-box .modal-actions { margin-top: 8px; }

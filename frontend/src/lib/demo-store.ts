@@ -57,6 +57,16 @@ function must<T>(value: T | undefined, message: string): T {
   return value;
 }
 
+/** The customer's language and way of receiving invoices, as the server adds them. */
+function withDelivery(db: DemoDb, invoice: Invoice): Invoice {
+  const customer = db.customers.find((c) => c.id === invoice.customerId);
+  const chosen = customer?.invoiceDelivery;
+  const delivery = chosen === "EMAIL" || chosen === "EINVOICE" || chosen === "PAPER" ? chosen
+    : customer?.einvoiceAddress ? "EINVOICE" : customer?.email ? "EMAIL" : "PAPER";
+  return { ...invoice, language: customer?.invoiceLanguage === "sv" || customer?.invoiceLanguage === "en" ? customer.invoiceLanguage : "fi", delivery,
+    customerEmail: customer?.email ?? null, einvoiceAddress: customer?.einvoiceAddress ?? null, einvoiceOperator: customer?.einvoiceOperator ?? null };
+}
+
 function displayInvoice(invoice: Invoice): Invoice {
   if (invoice.status === "PAID" || invoice.status === "DRAFT") return invoice;
   if (invoice.dueDate < todayIso()) return { ...invoice, status: "OVERDUE" };
@@ -1495,7 +1505,21 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     });
   }
 
-  if (path === "/invoices" && method === "GET") return db.invoices.map(displayInvoice);
+  if (path === "/invoices" && method === "GET") return db.invoices.map((invoice) => withDelivery(db, displayInvoice(invoice)));
+  const sendMatch = path.match(/^\/invoices\/(\d+)\/(send-email|mark-sent)$/);
+  if (sendMatch && method === "POST") {
+    const invoice = must(db.invoices.find((item) => item.id === Number(sendMatch[1])), "Laskua ei löydy");
+    if (invoice.status === "DRAFT") throw new DemoError("Viimeistele luonnos ennen lähettämistä.", 409);
+    if (sendMatch[2] === "send-email") {
+      if (!withDelivery(db, invoice).customerEmail) throw new DemoError("Asiakkaalla ei ole kelvollista sähköpostiosoitetta.");
+      invoice.sentVia = "EMAIL";
+    } else {
+      if (record.via !== "EINVOICE" && record.via !== "PAPER") throw new DemoError("Lähetystapa on EINVOICE tai PAPER.");
+      invoice.sentVia = String(record.via);
+    }
+    invoice.sentAt = new Date().toISOString();
+    return withDelivery(db, displayInvoice(invoice));
+  }
 
   const markPaid = path.match(/^\/invoices\/(\d+)\/mark-paid$/);
   if (markPaid && db.invoices.find((i) => i.id === Number(markPaid[1]))?.status === "DRAFT") throw new DemoError("Luonnosta ei voi merkitä maksetuksi. Viimeistele lasku ensin.", 409);

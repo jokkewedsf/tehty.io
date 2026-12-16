@@ -6,6 +6,7 @@ import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
 import { MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import { JobSiteLine, SitesCard } from "./contracts-view";
+import { DELIVERY_NAMES, LANGUAGE_NAMES } from "@/lib/invoice-language";
 import { JobViewEditor, arrangeTiles, infoCardsOf, useJobView } from "./job-view";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
@@ -757,6 +758,9 @@ export function Invoices({ search }: { search: string }) {
               ) : (
                 <Breakdown labour={selected.labourNet} material={selected.materialNet} marginPercent={0} vat={selected.vat} total={selected.total} customerType={selected.customerType} />
               )}
+              {selected.status !== "DRAFT" && <InvoiceDelivery invoice={selected} saving={save.saving}
+                onPdf={() => { if (seller) void downloadInvoicePdf(invoiceSheet(selected, seller, pdfOptions)); }}
+                onSend={(path, body) => void save.run(async () => { await request("POST", `/invoices/${selected.id}/${path}`, body); })} />}
               <div className="modal-actions"><button className="ghost-button" type="button" onClick={() => seller && void downloadInvoicePdf(invoiceSheet(selected, seller, pdfOptions))}>Lataa PDF</button>{selected.status === "OVERDUE" && <button className="ghost-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/reminder`); })}>Lähetä maksumuistutus</button>}{selected.status !== "PAID" && selected.status !== "DRAFT" && <button className="primary-button" type="button" disabled={save.saving} onClick={() => void save.run(async () => { await request("POST", `/invoices/${selected.id}/mark-paid`); })}>Merkitse maksetuksi</button>}</div>
               {save.error && <p className="form-error">{save.error}</p>}
             </>
@@ -892,4 +896,30 @@ function billingAddress(c: Customer): string {
   const street = c.address ?? "";
   if (!town || (c.city && street.includes(c.city))) return street || town;
   return [street, town].filter(Boolean).join(", ");
+}
+
+/** Lähetystapa: the customer's way of receiving invoices decides the main button; the language shows too. */
+function InvoiceDelivery({ invoice, saving, onPdf, onSend }: { invoice: Invoice; saving: boolean; onPdf: () => void; onSend: (path: string, body: object) => void }) {
+  const delivery = invoice.delivery ?? "EMAIL";
+  const sent = invoice.sentAt ? `${DELIVERY_NAMES[invoice.sentVia ?? ""] ?? "Lähetetty"} ${new Date(invoice.sentAt).toLocaleDateString("fi-FI")}` : null;
+  return (
+    <div className="delivery-box">
+      <div className="kv"><span>Lähetystapa</span><b>{DELIVERY_NAMES[delivery]}{delivery === "EMAIL" && invoice.customerEmail ? ` · ${invoice.customerEmail}` : ""}
+        {delivery === "EINVOICE" && invoice.einvoiceAddress ? ` · ${invoice.einvoiceAddress}${invoice.einvoiceOperator ? ` (${invoice.einvoiceOperator})` : ""}` : ""}</b></div>
+      <div className="kv"><span>Kieli</span><b>{LANGUAGE_NAMES[invoice.language ?? "fi"] ?? "suomi"}</b></div>
+      {sent && <div className="kv"><span>Lähetetty</span><b>{sent}</b></div>}
+      <div className="modal-actions">
+        {delivery === "EMAIL" && <button className="primary-button" type="button" disabled={saving || !invoice.customerEmail} onClick={() => onSend("send-email", {})}>
+          {invoice.sentVia === "EMAIL" ? "Lähetä uudelleen sähköpostilla" : "Lähetä sähköpostilla"}</button>}
+        {delivery === "EINVOICE" && <button className="primary-button" type="button" disabled={saving} onClick={() => onSend("mark-sent", { via: "EINVOICE" })}>Merkitse lähetetyksi verkkolaskuna</button>}
+        {delivery === "PAPER" && <>
+          <button className="ghost-button" type="button" onClick={onPdf}>Tulosta</button>
+          <button className="primary-button" type="button" disabled={saving} onClick={() => onSend("mark-sent", { via: "PAPER" })}>Merkitse postitetuksi</button>
+        </>}
+      </div>
+      {delivery === "EMAIL" && !invoice.customerEmail && <p className="hint">Lisää asiakkaalle sähköpostiosoite asiakaskortille.</p>}
+      {delivery === "EINVOICE" && <p className="hint">Verkkolaskut lähtevät operaattorille Asetukset &gt; Integraatiot -sivulta (Finvoice). Merkitse lasku lähetetyksi, kun se on siirretty.</p>}
+      {delivery === "EMAIL" && <p className="hint">Viesti lähtee asiakkaan kielellä, ja siinä ovat summa, eräpäivä, tilinumero, viite ja virtuaaliviivakoodi.</p>}
+    </div>
+  );
 }

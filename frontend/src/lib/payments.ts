@@ -1,3 +1,4 @@
+import { invoiceTexts, paymentTermsIn } from "./invoice-language";
 import { COMPANY, householdCredit, money, viitenumero } from "./money";
 import type { Company, Invoice, InvoiceLine } from "./types";
 
@@ -135,6 +136,8 @@ export type InvoiceSheet = {
   householdNote: string;
   /** Empty when the seller has no valid Finnish IBAN. */
   barcode: string;
+  /** fi, sv or en: the customer's invoice language. */
+  language?: string;
   vatLabel?: string;
   buyerReference?: string | null;
   extraText?: string | null;
@@ -200,6 +203,7 @@ export function invoiceSheet(input: {
   extraText?: string | null;
   status?: string;
   lateInterest?: number | null;
+  language?: string | null;
 }, seller: Seller = DEMO_SELLER, options: { hideProductCodes?: boolean; secondIban?: string | null; secondBic?: string | null; website?: string | null } = {}): InvoiceSheet {
   const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
   // A draft has no number or reference yet: its preview carries no payment details.
@@ -213,20 +217,25 @@ export function invoiceSheet(input: {
     projectName: input.projectName,
     issueDate: input.issueDate,
     dueDate: input.dueDate,
-    paymentTerms: input.paymentTerms,
+    paymentTerms: paymentTermsIn(input.language, input.paymentTerms),
     reference: normalizedReference,
+    language: input.language ?? "fi",
     rows: input.lines && input.lines.length > 0
       ? input.lines.map((line) => lineRow(line, options.hideProductCodes))
       : [
-        { label: "Työ, veroton", amount: money(input.labourNet) },
-        { label: "Materiaalit, veroton", amount: money(input.materialNet) },
+        { label: invoiceTexts(input.language).labour, amount: money(input.labourNet) },
+        { label: invoiceTexts(input.language).materials, amount: money(input.materialNet) },
       ],
     vat: money(input.vat),
     total: money(input.total),
-    householdNote: credit.applies
-      ? `Kotitalousvähennysarvio ${credit.estimate.toFixed(2)} € työn osuudesta (2026). Omavastuu 150 € vähennetään vain kerran vuodessa.`
-      : "Kotitalousvähennys ei koske tätä yritysasiakasta.",
-    vatLabel: input.vatMode === "REVERSE_CHARGE" ? "ALV 0 % – rakentamispalvelujen käännetty verovelvollisuus (AVL 8 c §)" : undefined,
+    householdNote: input.language === "sv"
+      ? (credit.applies ? `Uppskattat hushållsavdrag ${credit.estimate.toFixed(2).replace(".", ",")} € av arbetets andel (2026). Självrisken 150 € dras av en gång per år.` : "")
+      : input.language === "en"
+        ? (credit.applies ? `Estimated Finnish household tax credit €${credit.estimate.toFixed(2)} on the work share (2026). The €150 deductible applies once a year.` : "")
+        : credit.applies
+          ? `Kotitalousvähennysarvio ${credit.estimate.toFixed(2)} € työn osuudesta (2026). Omavastuu 150 € vähennetään vain kerran vuodessa.`
+          : "Kotitalousvähennys ei koske tätä yritysasiakasta.",
+    vatLabel: input.vatMode === "REVERSE_CHARGE" ? invoiceTexts(input.language).reverse : input.language && input.language !== "fi" ? invoiceTexts(input.language).vat : undefined,
     buyerReference: input.buyerReference ?? null,
     extraText: input.extraText ?? null,
     lateInterest: input.lateInterest ?? null,
