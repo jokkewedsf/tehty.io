@@ -74,12 +74,12 @@ Ecom is Kenttä's closest rival among the established products: invoicing, proje
 
 **Missing from Kenttä, in order of value:**
 
-1. **Recurring jobs and contract billing (toistuvat työt):**
+1. **Done (V42): recurring jobs and contract billing (toistuvat työt):**
    - seasonal servicing and service contracts that create the next visit by themselves;
    - recurring invoices such as annual fees and rents.
 
    This is central for HVAC and property maintenance.
-2. **Site register (kohderekisteri):**
+2. **Done (V42): site register (kohderekisteri):**
    - a customer's sites (properties, flats, machine rooms) kept apart from the jobs on them;
    - each site's history.
 3. **Paying purchase invoices:** after approval, a SEPA payment file (pain.001) for the bank. Today Kenttä only books purchase invoices to jobs.

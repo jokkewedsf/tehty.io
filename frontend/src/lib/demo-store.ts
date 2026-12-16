@@ -9,7 +9,7 @@ import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
 import { demoSettings, jobiRequest } from "./demo-jobi";
-import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, Task, Timesheet } from "./types";
+import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, Project, Quote, ServiceContract, Site, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -612,6 +612,8 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  const contract = contractRequest(db, method, path, record, query);
+  if (contract !== NOT_HANDLED) return contract;
   const preference = path.match(/^\/me\/preferences\/([a-z-]+)$/);
   if (preference) {
     if (preference[1] !== "job-view") throw new DemoError("Tuntematon valinta", 400);
@@ -1583,4 +1585,143 @@ function hoursBetween(start: string, end: string, breakMinutes: number): number 
   const [eh, em] = end.split(":").map(Number);
   const minutes = (eh * 60 + em) - (sh * 60 + sm) - breakMinutes;
   return money(minutes / 60);
+}
+
+
+// ---- Kohteet and sopimukset (sites and service contracts) ----------------------------------------
+
+function demoSites(db: DemoDb): Site[] {
+  if (!db.sites) {
+    const office = db.customers.find((c) => c.id === 4);
+    const kallio = db.customers.find((c) => c.id === 1);
+    db.sites = [
+      ...(office ? [{ id: nextId(db), customerId: office.id, customerName: office.name, name: "Punavuorenkatu 2, IV-konehuone", address: "Punavuorenkatu 2", postalCode: "00120", city: "Helsinki",
+        accessInfo: "Avain isännöitsijältä, konehuone ullakolla", notes: null }] : []),
+      ...(kallio ? [{ id: nextId(db), customerId: kallio.id, customerName: kallio.name, name: "Toimisto, 2. krs", address: "Agricolankatu 12", postalCode: "00530", city: "Helsinki",
+        accessInfo: "Ovikoodi 2468", notes: null }] : []),
+    ];
+  }
+  return db.sites;
+}
+
+function demoContracts(db: DemoDb): ServiceContract[] {
+  if (!db.contracts) {
+    const site = demoSites(db)[0];
+    db.contracts = site ? [{ id: nextId(db), customerId: site.customerId, customerName: site.customerName, siteId: site.id, siteName: site.name,
+      name: "Ilmanvaihdon kausihuolto", description: "Suodattimien vaihto, puhaltimien tarkastus ja ilmamäärien mittaus.", visitIntervalMonths: 6,
+      nextVisitDate: addDays(todayIso(), 20), visitBudget: 480, feeAmount: 960, feeIntervalMonths: 12, nextFeeDate: addDays(todayIso(), 45), feeText: "Huoltosopimus",
+      leadDays: 14, active: true, lastVisitProjectId: null, lastFeeInvoiceId: null }] : [];
+  }
+  return db.contracts;
+}
+
+function addMonths(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(d, last));
+  return date.toISOString().slice(0, 10);
+}
+
+function contractVisit(db: DemoDb, c: ServiceContract): Project {
+  const customer = db.customers.find((x) => x.id === c.customerId);
+  const site = demoSites(db).find((x) => x.id === c.siteId);
+  const date = c.nextVisitDate ?? todayIso();
+  const project: Project = {
+    ...blankVisit(), id: nextId(db), code: `TY-${2400 + db.projects.length + 1}`, name: `${c.name} ${new Date(`${date}T00:00:00`).toLocaleDateString("fi-FI")}`,
+    clientName: customer?.name ?? c.customerName, customerId: c.customerId, status: "PLANNING", budget: c.visitBudget ?? 0, progressPercent: 0,
+    siteAddress: site ? [site.address, [site.postalCode, site.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : customer?.address ?? null,
+    description: c.description ?? `Sopimuksen ${c.name} käynti.`, startDate: date, endDate: date, siteId: c.siteId, contractId: c.id,
+  };
+  db.projects.unshift(project);
+  c.nextVisitDate = addMonths(date, c.visitIntervalMonths ?? 12);
+  c.lastVisitProjectId = project.id;
+  return project;
+}
+
+function contractRequest(db: DemoDb, method: string, path: string, record: Record<string, unknown>, query: URLSearchParams): unknown {
+  const office = () => { if (!["OWNER", "OFFICE"].includes(demoSession().role)) throw new DemoError("Sopimuksia hoitaa toimisto.", 403); };
+  const siteInput = () => {
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    if (!name) throw new DemoError("Anna kohteelle nimi, esim. As Oy Koivula, A-rappu.");
+    const postalCode = typeof record.postalCode === "string" && record.postalCode.trim() ? record.postalCode.trim() : null;
+    if (postalCode && !/^\d{5}$/.test(postalCode)) throw new DemoError("Postinumero on viisi numeroa.");
+    const opt = (k: string) => (typeof record[k] === "string" && (record[k] as string).trim() ? (record[k] as string).trim() : null);
+    return { name, address: opt("address"), postalCode, city: opt("city"), accessInfo: opt("accessInfo"), notes: opt("notes") };
+  };
+  if (path === "/sites" && method === "GET") {
+    const customerId = query.get("customerId");
+    return demoSites(db).filter((site) => !customerId || site.customerId === Number(customerId));
+  }
+  const customerSites = path.match(/^\/customers\/(\d+)\/sites$/);
+  if (customerSites && method === "POST") {
+    office();
+    const customer = must(db.customers.find((c) => c.id === Number(customerSites[1])), "Asiakasta ei löydy");
+    const site: Site = { id: nextId(db), customerId: customer.id, customerName: customer.name, ...siteInput() };
+    demoSites(db).push(site);
+    return site;
+  }
+  const siteMatch = path.match(/^\/sites\/(\d+)$/);
+  if (siteMatch) {
+    office();
+    const site = must(demoSites(db).find((s) => s.id === Number(siteMatch[1])), "Kohdetta ei löydy");
+    if (method === "PUT") { Object.assign(site, siteInput()); return site; }
+    if (method === "DELETE") { db.sites = demoSites(db).filter((s) => s.id !== site.id); return null; }
+  }
+  if (path === "/contracts" && method === "GET") { office(); return demoContracts(db); }
+  const save = (existing: ServiceContract | null) => {
+    office();
+    const customer = must(db.customers.find((c) => c.id === Number(record.customerId)), "Valitse asiakas.");
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    if (!name) throw new DemoError("Anna sopimukselle nimi, esim. Ilmanvaihdon kausihuolto.");
+    const visitIntervalMonths = record.visitIntervalMonths ? Number(record.visitIntervalMonths) : null;
+    const feeIntervalMonths = record.feeIntervalMonths ? Number(record.feeIntervalMonths) : null;
+    if (!visitIntervalMonths && !feeIntervalMonths) throw new DemoError("Valitse käyntiväli tai laskutusväli (tai molemmat).");
+    if (visitIntervalMonths && !record.nextVisitDate) throw new DemoError("Käyntiväli 1–36 kuukautta ja seuraavan käynnin päivä.");
+    if (feeIntervalMonths && (!record.nextFeeDate || !(Number(record.feeAmount) > 0))) throw new DemoError("Laskutusväli, seuraavan laskun päivä ja summa.");
+    const siteId = record.siteId ? Number(record.siteId) : null;
+    const site = siteId ? demoSites(db).find((s) => s.id === siteId) : undefined;
+    const value: ServiceContract = { id: existing?.id ?? nextId(db), customerId: customer.id, customerName: customer.name, siteId: site?.id ?? null, siteName: site?.name ?? null,
+      name, description: typeof record.description === "string" && record.description.trim() ? record.description.trim() : null,
+      visitIntervalMonths, nextVisitDate: visitIntervalMonths ? String(record.nextVisitDate) : null, visitBudget: record.visitBudget ? Number(record.visitBudget) : null,
+      feeAmount: feeIntervalMonths ? Number(record.feeAmount) : null, feeIntervalMonths, nextFeeDate: feeIntervalMonths ? String(record.nextFeeDate) : null,
+      feeText: typeof record.feeText === "string" && record.feeText.trim() ? record.feeText.trim() : null, leadDays: Number(record.leadDays ?? 14),
+      active: record.active !== false, lastVisitProjectId: existing?.lastVisitProjectId ?? null, lastFeeInvoiceId: existing?.lastFeeInvoiceId ?? null };
+    if (existing) Object.assign(existing, value); else demoContracts(db).push(value);
+    return existing ?? value;
+  };
+  if (path === "/contracts" && method === "POST") return save(null);
+  if (path === "/contracts/run" && method === "POST") {
+    office();
+    let visits = 0;
+    let fees = 0;
+    let feesWaiting = 0;
+    const today = todayIso();
+    for (const c of demoContracts(db)) {
+      if (!c.active) continue;
+      for (let n = 0; n < 12 && c.visitIntervalMonths && c.nextVisitDate && c.nextVisitDate <= addDays(today, c.leadDays); n++) { contractVisit(db, c); visits++; }
+      for (let n = 0; n < 12 && c.feeIntervalMonths && c.nextFeeDate && c.nextFeeDate <= today; n++) {
+        if (!companyOf(db).iban) { feesWaiting++; break; }
+        const draft = invoiceDraftRequest(db, "POST", "/invoices/drafts", { customerId: c.customerId }) as Invoice;
+        invoiceDraftRequest(db, "POST", `/invoices/${draft.id}/lines`, { kind: "LABOUR", description: `${c.feeText ?? c.name} ${c.nextFeeDate}`, quantity: 1, unit: "kpl", unitPrice: c.feeAmount });
+        c.lastFeeInvoiceId = draft.id;
+        c.nextFeeDate = addMonths(c.nextFeeDate, c.feeIntervalMonths);
+        fees++;
+      }
+    }
+    return { visits, fees, feesWaiting };
+  }
+  const contractMatch = path.match(/^\/contracts\/(\d+)(\/visit)?$/);
+  if (contractMatch) {
+    office();
+    const c = must(demoContracts(db).find((x) => x.id === Number(contractMatch[1])), "Sopimusta ei löydy");
+    if (contractMatch[2] && method === "POST") {
+      if (!c.visitIntervalMonths) throw new DemoError("Sopimuksessa ei ole käyntejä.");
+      const project = contractVisit(db, c);
+      return { projectId: project.id, code: project.code };
+    }
+    if (method === "PUT") return save(c);
+    if (method === "DELETE") { db.contracts = demoContracts(db).filter((x) => x.id !== c.id); return null; }
+  }
+  return NOT_HANDLED;
 }

@@ -5,6 +5,7 @@ import { BankImport } from "./bank-import";
 import { fiDate, fiNumber } from "@/lib/format";
 import { FormEvent, useEffect, useState } from "react";
 import { MoreHorizontal, SlidersHorizontal } from "lucide-react";
+import { JobSiteLine, SitesCard } from "./contracts-view";
 import { JobViewEditor, arrangeTiles, infoCardsOf, useJobView } from "./job-view";
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowUpRight, BookOpen, Calculator, CalendarCheck, ClipboardCheck, ChevronDown, ChevronUp, Clock, FileText, FolderOpen, HardHat, Info, Landmark, Layers, ListChecks, Map as MapIcon, MapPin, Pencil, PenLine, Phone, Plus, Receipt, ShoppingCart, TrendingUp } from "lucide-react";
 import { request } from "@/lib/api";
@@ -12,7 +13,7 @@ import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
 import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
-import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Quote, Task, Timesheet, WorkType } from "@/lib/types";
+import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Quote, Site, Task, Timesheet, WorkType } from "@/lib/types";
 import type { Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
@@ -149,7 +150,7 @@ export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (sec
   );
 }
 
-export function Customers({ search }: { search: string }) {
+export function Customers({ search, isOffice = true }: { search: string; isOffice?: boolean }) {
   const query = useData<Customer[]>("/customers");
   const rows = (query.data ?? []).filter((item) => `${item.name} ${item.city ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const [selected, setSelected] = useState<Customer | null>(null);
@@ -171,7 +172,7 @@ export function Customers({ search }: { search: string }) {
           </div>
         </section>
         <aside className="panel">
-          {selected ? <CustomerDetail customer={selected} onEdit={() => setEditing(selected)} /> : <div className="empty-state">Valitse asiakas nähdäksesi tiedot.</div>}
+          {selected ? <><CustomerDetail customer={selected} onEdit={() => setEditing(selected)} /><SitesCard key={selected.id} customerId={selected.id} canEdit={isOffice} /></> : <div className="empty-state">Valitse asiakas nähdäksesi tiedot.</div>}
         </aside>
       </div>
       {editing && (
@@ -235,6 +236,7 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
     if (focusId) setSelectedId(focusId);
   }, [focusId]);
   const [creating, setCreating] = useState(false);
+  const newJobSites = useData<Site[]>(creating ? "/sites" : null);
   const save = useSave(query.reload);
   const selected = rows.find((item) => item.id === selectedId) ?? query.data?.find((item) => item.id === selectedId) ?? null;
   return (
@@ -280,13 +282,21 @@ export function Jobs({ search, focusId = null, isAdmin = false, role = "OWNER", 
           const form = readForm(event);
           void save.run(async () => {
             await request("POST", "/projects", { name: form.get("name"), clientName: form.get("clientName"), budget: Number(form.get("budget") || 0), siteAddress: form.get("siteAddress"), description: form.get("description"),
-              division: form.get("division") || null, category: form.get("category") || null });
+              division: form.get("division") || null, category: form.get("category") || null, siteId: form.get("siteId") ? Number(form.get("siteId")) : null });
             setCreating(false);
           });
         }}>
           <Field label="Työn nimi"><input name="name" required /></Field>
           <Field label="Asiakas"><input name="clientName" required /></Field>
-          <Field label="Osoite"><input name="siteAddress" /></Field>
+          {(newJobSites.data ?? []).length > 0 && (
+            <Field label="Kohde (valinnainen)">
+              <select name="siteId" defaultValue="">
+                <option value="">–</option>
+                {(newJobSites.data ?? []).map((site) => <option key={site.id} value={site.id}>{site.customerName} · {site.name}</option>)}
+              </select>
+            </Field>
+          )}
+          <Field label="Osoite (tyhjä = kohteen osoite)"><input name="siteAddress" /></Field>
           <Field label="Kuvaus"><input name="description" /></Field>
           <Field label="Budjetti €"><input name="budget" type="number" min="0" step="0.01" defaultValue="0" /></Field>
           {divisions.length > 0 && <Field label="Toimiala"><select name="division" defaultValue=""><option value="">–</option>{divisions.map((d) => <option key={d} value={d}>{d}</option>)}</select></Field>}
@@ -449,6 +459,8 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
               <div><dt>Asiakas</dt><dd>{project.clientName}</dd></div>
               <div><dt>Osoite</dt><dd>{project.siteAddress || "–"}</dd></div>
               <div><dt>Aikataulu</dt><dd>{fiDate(project.startDate)} – {fiDate(project.endDate)}</dd></div>
+              {project.siteId && <JobSiteLine siteId={project.siteId} />}
+              {project.contractId && <div><dt>Sopimus</dt><dd>Huoltosopimuksen käynti</dd></div>}
               {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{project.scheduledStart.slice(0, 16).replace("T", " klo ")}</dd></div>}
               {project.billingMode && isAdmin && <div><dt>Laskutus</dt><dd>{project.billingMode === "FIXED_PRICE" ? "Urakka" : "Laskutustyö"}</dd></div>}
             </dl>

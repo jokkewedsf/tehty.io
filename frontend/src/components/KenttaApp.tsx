@@ -18,6 +18,7 @@ import { OfflineStatus, useServiceWorker } from "./offline-status";
 import { useData } from "@/lib/use-data";
 import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
+import { ContractsView } from "./contracts-view";
 import { SettingsBack, SettingsHome, SettingsTopicPage, topicsFor } from "./settings-home";
 import { Customers, Invoices, Jobs, Materials, Overview, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
@@ -45,7 +46,7 @@ const GROUP_ICONS: Record<GroupId, typeof LayoutDashboard> = {
 };
 
 /** Pages that show the company's sales and finances: owner, office and read-only users. */
-const OFFICE_ONLY: Section[] = ["Tarjoukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti", "Paketti", "Kartta", "Integraatiot"];
+const OFFICE_ONLY: Section[] = ["Tarjoukset", "Sopimukset", "Laskut", "Ostolaskut", "Raportit", "Lomakepohjat", "Tekoäly", "Tuonti", "Paketti", "Kartta", "Integraatiot"];
 
 export function KenttaApp() {
   return <I18nProvider><App /></I18nProvider>;
@@ -242,7 +243,8 @@ function App() {
                   onOpen={(page) => { setSettingsPart(page === "Asetukset" ? "company" : null); setSection(page as Section); }} />
               </Overview>
             )}
-            {section === "Asiakkaat" && <Customers search={search} />}
+            {section === "Asiakkaat" && <Customers search={search} isOffice={isAdmin} />}
+            {section === "Sopimukset" && isAdmin && <ContractsView onOpenJob={(id) => { setFocusJob(id); setSection("Työt"); }} />}
             {section === "Tarjoukset" && isAdmin && <QuotesPipeline search={search} />}
             {section === "Työt" && <Jobs search={search} focusId={focusJob} isAdmin={isAdmin} role={session.role} userName={session.name} />}
             {section === "Taulut" && <BoardsView search={search} userId={session.userId} canManage={session.role === "OWNER" || session.role === "OFFICE"} readOnly={isReadOnly(session.role)} />}
