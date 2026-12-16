@@ -83,7 +83,7 @@ Ecom is Kenttä's closest rival among the established products: invoicing, proje
    - a customer's sites (properties, flats, machine rooms) kept apart from the jobs on them;
    - each site's history.
 3. **Done (V43): paying purchase invoices:** after approval, a SEPA payment file (pain.001) for the bank. Today Kenttä only books purchase invoices to jobs.
-4. **Bookkeeper access (kirjanpitäjä):** a user who sees invoices, purchases and exports but no prices on site. Free to invite.
+4. **Done: bookkeeper access (kirjanpitäjä):** a user who sees invoices, purchases and exports but no prices on site. Free to invite.
 5. **Resources:** equipment and vehicles booked on a job's work phases next to people, and shown in the schedule.
 6. **Stock:**
    - warehouse locations, stock counts and reservations;

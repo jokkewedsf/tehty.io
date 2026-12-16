@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, Bot, ListChecks, CalendarClock, KeyRound, Building2, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Clock, Code2, CreditCard, Flag, MessageSquareText, Package,
+import { ArrowLeft, BookOpenCheck, Bot, ListChecks, CalendarClock, KeyRound, Building2, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Clock, Code2, CreditCard, Flag, MessageSquareText, Package,
   Plug, Receipt, Search, ShieldCheck, Tag, Upload, Users, Wallet } from "lucide-react";
 import type { Section } from "@/lib/navigation";
 
@@ -44,6 +44,7 @@ export const SETTINGS_TOPICS: SettingsTopic[] = [
   { id: "invoicing", group: "Laskutus ja asiakkaat", section: "Asetukset", part: "invoicing", needs: "office", icon: <Receipt size={size} />, title: "Laskutus", text: "Laskun tilit, viivästyskorko, aputoiminimet ja maksumuistutus." },
   { id: "messages", group: "Laskutus ja asiakkaat", section: "Asetukset", part: "messages", needs: "office", icon: <MessageSquareText size={size} />, title: "Asiakasviestit", text: "Tekstiviestimuistutukset asiakkaalle ja arvostelulinkki." },
 
+  { id: "bookkeeping", group: "Yhteydet muihin ohjelmiin", section: "Asetukset", part: "bookkeeping", needs: "office", icon: <BookOpenCheck size={size} />, title: "Kirjanpitäjä ja kirjanpitoaineisto", text: "Maksuttomat tunnukset kirjanpitäjälle ja jakson laskut CSV-tiedostona." },
   { id: "calendars", group: "Yhteydet muihin ohjelmiin", section: "Kalenteri", icon: <CalendarDays size={size} />, title: "Google- ja Outlook-kalenteri", text: "Työkäynnit omaan kalenteriin." },
   { id: "integrations", group: "Yhteydet muihin ohjelmiin", section: "Integraatiot", icon: <Plug size={size} />, title: "Integraatiot", text: "Kirjanpito, verkkolaskut, palkat ja pankki." },
   { id: "import", group: "Yhteydet muihin ohjelmiin", section: "Tuonti", icon: <Upload size={size} />, title: "Tietojen tuonti", text: "Asiakkaat ja hinnastot Excelistä tai CSV-tiedostosta." },

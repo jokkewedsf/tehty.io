@@ -12,7 +12,7 @@ export const ROLE_HINT: Record<Role, string> = {
   OWNER: "Kaikki, myös käyttäjät ja yrityksen tiedot",
   OFFICE: "Tarjoukset, työt, laskutus ja raportit",
   TECHNICIAN: "Oma päivä, tunnit, materiaalit ja kuvat",
-  READ_ONLY: "Näkee toimiston tiedot, ei voi muuttaa mitään",
+  READ_ONLY: "Näkee toimiston tiedot, ei voi muuttaa mitään. Maksuton – sopii kirjanpitäjälle",
 };
 
 /** Roles from before the four-role model, kept in older sessions. */
