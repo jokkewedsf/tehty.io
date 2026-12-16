@@ -1447,3 +1447,24 @@ th { font-size: 11px; color: var(--muted); }
 .kind-table td:nth-child(3) { width: 150px; }
 .kind-table td:last-child { width: 120px; color: var(--muted); font-size: 12px; }
 @media (max-width: 640px) { .kind-table td:last-child, .kind-table th:last-child { display: none; } .kind-table td:nth-child(3) { width: 96px; } }
+
+/* Kohteet on the customer card and the Sopimukset page. */
+.sites-card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sites-card h3 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
+.site-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.site-list li > div { display: grid; gap: 2px; min-width: 0; }
+.site-list small { color: var(--muted); font-size: 13px; }
+.site-access { display: inline-flex; align-items: center; gap: 5px; }
+.site-actions { display: inline-flex; gap: 6px; flex-shrink: 0; }
+.site-actions .icon-button { width: 36px; height: 36px; }
+.heading-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.contract-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.contract-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: center; }
+.contract-list li.is-paused { opacity: 0.75; }
+.contract-main { min-width: 0; flex: 1 1 360px; }
+.contract-main h2 { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.contract-facts { margin: 0; display: grid; gap: 4px; }
+.contract-facts div { display: flex; gap: 10px; font-size: 14px; flex-wrap: wrap; }
+.contract-facts dt { display: inline-flex; align-items: center; gap: 5px; min-width: 70px; color: var(--muted); }
+.contract-facts dd { margin: 0; }
+.contract-actions { display: flex; flex-wrap: wrap; gap: 8px; }

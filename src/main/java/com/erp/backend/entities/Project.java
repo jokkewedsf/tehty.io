@@ -155,6 +155,13 @@ public class Project {
     @Column(name = "updated_by_name", length = 120)
     private String updatedByName;
 
+    /** The customer's site (kohde) the job is at, and the service contract that created it. */
+    @Column(name = "site_id")
+    private Long siteId;
+
+    @Column(name = "contract_id")
+    private Long contractId;
+
     public String getUpdatedByName() {
         return updatedByName;
     }

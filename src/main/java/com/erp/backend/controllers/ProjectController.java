@@ -96,6 +96,7 @@ public class ProjectController {
         applyGrouping(tenantId, project, request);
         project.setCode(com.erp.backend.services.ProjectNumbers.next(projectRepository.findByTenantId(tenantId)));
         project.setSiteAddress(request.siteAddress());
+        applySite(tenantId, project, request.siteId());
         project.setDescription(request.description());
         project.setStatus(request.status() == null ? ProjectStatus.PLANNING : ProjectStatus.valueOf(request.status().toUpperCase()));
         project.setStartDate(request.startDate() == null ? LocalDate.now() : request.startDate());
@@ -127,6 +128,7 @@ public class ProjectController {
         if (request.clientName() != null && !request.clientName().isBlank()) project.setClientName(request.clientName().trim());
         if (request.customerId() != null) linkCustomer(tenantId, project, request.customerId(), false);
         applyGrouping(tenantId, project, request);
+        applySite(tenantId, project, request.siteId());
         if (request.status() != null && !request.status().isBlank()) changeStatus(project, ProjectStatus.valueOf(request.status().toUpperCase()));
         if (request.siteAddress() != null) project.setSiteAddress(request.siteAddress());
         if (request.description() != null) project.setDescription(request.description());
@@ -223,7 +225,8 @@ public class ProjectController {
                                        String description,
                                        Long customerId,
                                        String division,
-                                       String category) {
+                                       String category,
+                                       Long siteId) {
     }
 
     public record AddMaterialRequest(Long materialId, BigDecimal quantity, Long budgetLineId) {
@@ -256,7 +259,22 @@ public class ProjectController {
                                  String visitStatus, String fieldNotes, List<ChecklistItem> checklist, List<JobPhoto> photos,
                                  String signatureName, String signatureData, LocalDateTime signedAt,
                                  Long parentId, String parentCode, String parentName, String division, String category,
-                                 LocalDateTime updatedAt, String updatedByName) {}
+                                 LocalDateTime updatedAt, String updatedByName, Long siteId, Long contractId) {}
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.contracts.ServiceContracts serviceContracts;
+
+    /** Kohde: the job's site must be one of the company's; its address fills an empty site address. */
+    private void applySite(Long tenantId, Project project, Long siteId) {
+        if (siteId == null) return;
+        var site = serviceContracts.site(tenantId, siteId);
+        project.setSiteId(site.id());
+        if (project.getSiteAddress() == null || project.getSiteAddress().isBlank()) {
+            project.setSiteAddress(String.join(", ", java.util.stream.Stream.of(site.address(),
+                String.join(" ", java.util.stream.Stream.of(site.postalCode(), site.city()).filter(java.util.Objects::nonNull).toList()))
+                .filter((v) -> v != null && !v.isBlank()).toList()));
+        }
+    }
 
     /** The signed-in field worker, or null for anyone else. */
     private static com.erp.backend.entities.User currentTechnician() {
@@ -277,7 +295,7 @@ public class ProjectController {
             project.getParent() == null ? null : project.getParent().getId(),
             project.getParent() == null ? null : project.getParent().getCode(),
             project.getParent() == null ? null : project.getParent().getName(), project.getDivision(), project.getCategory(),
-            project.getUpdatedAt(), project.getUpdatedByName());
+            project.getUpdatedAt(), project.getUpdatedByName(), project.getSiteId(), project.getContractId());
     }
 
     private String writeJson(Object value) {

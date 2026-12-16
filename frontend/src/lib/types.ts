@@ -98,6 +98,9 @@ export type Project = {
   /** When the job was last changed, and by whom (the server records it). */
   updatedAt?: string | null;
   updatedByName?: string | null;
+  /** The customer's site (kohde) and the service contract that made the job. */
+  siteId?: number | null;
+  contractId?: number | null;
   budget: number;
   progressPercent: number;
   siteAddress: string | null;
@@ -430,6 +433,9 @@ export type DemoDb = {
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
   budgetLines?: BudgetLine[];
+  /** Kohderekisteri and huoltosopimukset in the browser demo. */
+  sites?: Site[];
+  contracts?: ServiceContract[];
   /** A person's own view choices, by "name:key" (the browser demo has no user ids). */
   preferences?: Record<string, unknown>;
   purchaseInvoices?: PurchaseInvoice[];
@@ -568,3 +574,13 @@ export type PurchaseOrder = {
   lines: PurchaseOrderLine[]; purchaseInvoiceId: number | null; purchaseInvoiceNumber: string | null; invoicedNet: number | null;
   difference: number | null; createdByName: string | null; sentAt: string | null; receivedAt: string | null; createdAt: string;
 };
+
+/** Kohderekisteri: a place at a customer where work is done (see ServiceContracts on the server). */
+export type Site = { id: number; customerId: number; customerName: string; name: string; address: string | null; postalCode: string | null; city: string | null;
+  accessInfo: string | null; notes: string | null };
+
+/** Huoltosopimus: a recurring visit (a new job each time) and/or a recurring fee (a draft invoice). */
+export type ServiceContract = { id: number; customerId: number; customerName: string; siteId: number | null; siteName: string | null; name: string;
+  description: string | null; visitIntervalMonths: number | null; nextVisitDate: string | null; visitBudget: number | null;
+  feeAmount: number | null; feeIntervalMonths: number | null; nextFeeDate: string | null; feeText: string | null;
+  leadDays: number; active: boolean; lastVisitProjectId: number | null; lastFeeInvoiceId: number | null };
