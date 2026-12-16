@@ -206,7 +206,8 @@ public class BillingService {
     }
 
     private int users(long tenantId) {
-        Integer count = jdbc.queryForObject("select count(*) from users where tenant_id = ? and active = true", Integer.class, tenantId);
+        // Read-only users (the bookkeeper, Kirjanpitäjä) are free, so accounting firms can be invited without a cost.
+        Integer count = jdbc.queryForObject("select count(*) from users where tenant_id = ? and active = true and role <> 'READ_ONLY'", Integer.class, tenantId);
         return count == null ? 0 : count;
     }
 

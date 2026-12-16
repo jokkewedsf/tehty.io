@@ -623,6 +623,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   if (forms.handled) return forms.result;
   const messageMatch = path.match(/^\/projects\/(\d+)\/messages(\/draft)?$/);
   if (messageMatch) return demoMessages(db, method, Number(messageMatch[1]), Boolean(messageMatch[2]), record, query);
+  if (path === "/exports/accounting.csv" && method === "GET") return accountingCsv(db, query);
   const contract = contractRequest(db, method, path, record, query);
   if (contract !== NOT_HANDLED) return contract;
   const preference = path.match(/^\/me\/preferences\/([a-z-]+)$/);
@@ -1766,4 +1767,39 @@ function contractRequest(db: DemoDb, method: string, path: string, record: Recor
     if (method === "DELETE") { db.contracts = demoContracts(db).filter((x) => x.id !== c.id); return null; }
   }
   return NOT_HANDLED;
+}
+
+
+/** Kirjanpitoaineisto in the browser demo: the same CSV the server makes for the bookkeeper. */
+function accountingCsv(db: DemoDb, query: URLSearchParams): { fileName: string; csv: string; rows: number } {
+  const from = query.get("from") ?? "";
+  const to = query.get("to") ?? "";
+  if (!from || !to || to < from) throw new DemoError("Valitse jakso, enintään vuosi.");
+  const fi = (iso: string | null | undefined) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("fi-FI") : "");
+  const euro = (n: number | null | undefined) => (n === null || n === undefined ? "" : n.toFixed(2).replace(".", ","));
+  const cell = (v: string | null | undefined) => {
+    if (!v) return "";
+    let x = v.replace(/[\r\n]/g, " ");
+    if ("=+-@".includes(x[0])) x = `'${x}`;
+    return x.includes(";") || x.includes('"') ? `"${x.replace(/"/g, '""')}"` : x;
+  };
+  type Row = { kind: string; date: string; cells: string[] };
+  const rows: Row[] = [];
+  for (const i of db.invoices) {
+    if (i.status === "DRAFT" || !i.issueDate || i.issueDate < from || i.issueDate > to) continue;
+    const customer = db.customers.find((c) => c.id === i.customerId);
+    const paid = (i as { paidOn?: string | null }).paidOn ?? null;
+    const ref = (i as { referenceNumber?: string | null }).referenceNumber ?? null;
+    rows.push({ kind: "MYYNTI", date: i.issueDate, cells: ["MYYNTI", fi(i.issueDate), cell(i.number), cell(i.customerName), cell(customer?.businessId), fi(i.dueDate),
+      euro(i.subtotal), euro(i.vat), euro(i.total), i.status, fi(paid), cell(ref)] });
+  }
+  for (const p of db.purchaseInvoices ?? []) {
+    if (p.invoiceDate < from || p.invoiceDate > to) continue;
+    rows.push({ kind: "OSTO", date: p.invoiceDate, cells: ["OSTO", fi(p.invoiceDate), cell(p.invoiceNumber), cell(p.supplierName), cell(p.supplierBusinessId), fi(p.dueDate),
+      euro(p.netAmount), euro(p.reverseCharge ? 0 : p.vatAmount), euro(p.netAmount + p.vatAmount), p.paymentStatus ?? "OPEN", fi(p.paidOn), cell(p.paymentReference)] });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
+  const csv = "\uFEFFLaji;Päivä;Numero;Asiakas tai toimittaja;Y-tunnus;Eräpäivä;Veroton;ALV;Yhteensä;Tila;Maksettu;Viite\r\n"
+    + rows.map((r) => r.cells.join(";")).join("\r\n") + (rows.length ? "\r\n" : "");
+  return { fileName: `kirjanpitoaineisto-${from}-${to}.csv`, csv, rows: rows.length };
 }

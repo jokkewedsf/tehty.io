@@ -19,6 +19,7 @@ import { useData } from "@/lib/use-data";
 import type { Company } from "@/lib/types";
 import { PurchasesView } from "./purchases-view";
 import { ContractsView } from "./contracts-view";
+import { BookkeepingCard } from "./bookkeeping-card";
 import { SettingsBack, SettingsHome, SettingsTopicPage, topicsFor } from "./settings-home";
 import { Customers, Invoices, Jobs, Materials, Overview, Schedule, Settings as SettingsView, Tasks } from "./modules";
 import { HoursView } from "./hours-view";
@@ -280,6 +281,7 @@ function App() {
                 {(openTopic.part === "time" || openTopic.part === "calendar" || openTopic.part === "jobs" || openTopic.part === "messages" || openTopic.part === "permissions" || openTopic.part === "payroll" || openTopic.part === "kinds") && (
                   <WorkSettings only={openTopic.part} canEdit={isOwner(session.role)} />
                 )}
+                {openTopic.part === "bookkeeping" && <BookkeepingCard canInvite={canManageUsers} onInvite={() => { setSettingsPart(null); setSection("Käyttäjät"); }} />}
                 {openTopic.part === "privacy" && <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} />}
               </SettingsTopicPage>
             )}
