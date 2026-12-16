@@ -448,6 +448,8 @@ export type DemoDb = {
   jobMaterials: JobMaterial[];
   invoices: Invoice[];
   budgetLines?: BudgetLine[];
+  /** Hinnoittelusäännöt in the browser demo. */
+  priceRules?: PriceRule[];
   /** Varasto in the browser demo. */
   stockLocations?: StockLocation[];
   materialStock?: { materialId: number; locationId: number; quantity: number }[];
@@ -618,3 +620,8 @@ export type StockItem = { materialId: number; name: string; sku: string; categor
   places: { locationId: number; locationName: string; quantity: number }[]; low: boolean };
 export type StockMovement = { id: number; materialId: number; materialName: string; locationId: number | null; locationName: string | null; quantity: number;
   kind: "IN" | "OUT" | "MOVE" | "COUNT"; projectId: number | null; projectCode: string | null; note: string | null; createdByName: string | null; createdAt: string };
+
+/** Hinnoittelusäännöt: a customer's discounts and agreed prices on materials. */
+export type PriceRule = { id: number; customerId: number; category: string | null; materialId: number | null; materialName: string | null;
+  discountPercent: number | null; fixedPrice: number | null; note: string | null };
+export type CustomerPrice = { materialId: number; name: string; listPrice: number; price: number; rule: string | null };

@@ -88,7 +88,7 @@ Ecom is Kenttä's closest rival among the established products: invoicing, proje
 6. **Done (V46): stock (varasto):**
    - warehouse locations, stock counts and reservations;
    - purchase invoice rows to stock.
-7. **Pricing rules:** customer and product-group discounts and price lists, and default prices applied automatically.
+7. **Done (V47): pricing rules (hinnoittelusäännöt):** customer and product-group discounts and price lists, and default prices applied automatically.
 8. **Wholesaler price lists** (Ahlsell, Rexel, Onninen, Dahl, Sonepar): ready-made product registers. These need agreements with the wholesalers; until then the CSV import brings them in.
 9. **Calendar timeline view** next to week, day and board.
 10. **Invoice financing and collection with partners** (Ropo-type): selling or moving an overdue invoice to collection from the invoice.
