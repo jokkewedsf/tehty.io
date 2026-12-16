@@ -1424,3 +1424,18 @@ th { font-size: 11px; color: var(--muted); }
   .settings-cards { grid-template-columns: 1fr; }
   .settings-back { padding: 12px 16px 0; }
 }
+.category-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
+.category-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.cal-block { padding-left: 10px; }
+.job-modified { margin: 12px 0 0; font-size: 12.5px; }
+.hub-card-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.forms-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 16px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.forms-summary-count { display: grid; justify-items: center; gap: 2px; padding-right: 20px; border-right: 1px solid var(--line); }
+.forms-summary-count b { font-size: 22px; color: var(--warn); }
+.forms-summary-count.is-done b { color: var(--good); }
+.forms-summary-count span { font-size: 12.5px; color: var(--muted); }
+.forms-summary dl { margin: 0; display: grid; gap: 6px; }
+.forms-summary dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.forms-summary dt { color: var(--muted); }
+.forms-summary dd { margin: 0; font-weight: 600; }
+.cal-chip { padding-left: 10px; }

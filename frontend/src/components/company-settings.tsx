@@ -1,5 +1,8 @@
 "use client";
 
+import { FLEX_PERIOD_LABELS, PAY_PERIOD_LABELS, flexPeriodOf, payPeriodOf } from "@/lib/periods";
+import { todayIso } from "@/lib/money";
+
 import { FormEvent, useState } from "react";
 import { request } from "@/lib/api";
 import type { CompanySettings } from "@/lib/company-settings";
@@ -80,9 +83,10 @@ export function InvoicingSettings({ canEdit }: { canEdit: boolean }) {
 const STATUS_KEYS: [string, string][] = [["LEAD", "Liidi"], ["PLANNING", "Suunnittelu"], ["ACTIVE", "Aktiivinen"], ["ON_HOLD", "Pidossa"], ["COMPLETED", "Valmis"], ["CANCELLED", "Peruttu"]];
 
 /** Asetukset: time-entry rules, the work calendar and its colour categories, job statuses and divisions (owner edits). */
-const WORK_TITLES: Record<WorkPart, string> = { time: "Työaika", calendar: "Työkalenteri", jobs: "Töiden tilat ja toimialat", messages: "Asiakasviestit" };
+const WORK_TITLES: Record<WorkPart, string> = { time: "Työaika", calendar: "Työkalenteri", jobs: "Töiden tilat ja toimialat", messages: "Asiakasviestit",
+  permissions: "Käyttöoikeudet", payroll: "Palkanmaksu ja liukuma" };
 
-export type WorkPart = "time" | "calendar" | "jobs" | "messages";
+export type WorkPart = "time" | "calendar" | "jobs" | "messages" | "permissions" | "payroll";
 
 /** One topic of the company's work settings per page; each saves only its own fields. */
 export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPart }) {
@@ -109,6 +113,10 @@ export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPa
       jobs: only !== "jobs" ? s.jobs : { ...s.jobs, statusLabels: labels, hiddenFromTechnicians: STATUS_KEYS.map(([k]) => k).filter((k) => data.get(`hide-${k}`) === "on"),
         divisions: lines(String(data.get("divisions") ?? "")) },
       sms: only !== "messages" ? s.sms : { dayBeforeReminder: data.get("dayBeforeReminder") === "on", sender: text("smsSender") || null },
+      permissions: only !== "permissions" ? s.permissions : { techCreateJobs: data.get("techCreateJobs") === "on", techSeeAllJobs: data.get("techSeeAllJobs") === "on",
+        techAddMaterials: data.get("techAddMaterials") === "on" },
+      payroll: only !== "payroll" ? s.payroll : { payPeriod: text("payPeriod") as CompanySettings["payroll"]["payPeriod"], payPeriodStart: text("payPeriodStart") || null,
+        flexPeriod: text("flexPeriod") as CompanySettings["payroll"]["flexPeriod"] },
       reviews: only !== "messages" ? s.reviews : { reviewUrl: text("reviewUrl") || null },
     };
     setBusy(true);
@@ -124,7 +132,36 @@ export function WorkSettings({ canEdit, only }: { canEdit: boolean; only: WorkPa
     <section className="panel" aria-label={WORK_TITLES[only]}>
       <StateMessage loading={settings.loading && !s} error={settings.error} onRetry={() => void settings.reload()} />
       {s && (
-        <form className="settings-form" key={JSON.stringify([s.time, s.calendar, s.jobs, s.sms, s.reviews])} onSubmit={save}>
+        <form className="settings-form" key={JSON.stringify([s.time, s.calendar, s.jobs, s.sms, s.reviews, s.permissions, s.payroll])} onSubmit={save}>
+          {only === "permissions" && <fieldset disabled={!canEdit} className="form-section">
+            <legend>Kenttätyöntekijät</legend>
+            <p className="hint">Omistaja ja toimisto voivat aina kaiken. Nämä koskevat asentajia; palvelin valvoo jokaista valintaa.</p>
+            <label className="check"><input type="checkbox" name="techCreateJobs" defaultChecked={s.permissions.techCreateJobs} /> Asentaja voi luoda uusia töitä</label>
+            <label className="check"><input type="checkbox" name="techSeeAllJobs" defaultChecked={s.permissions.techSeeAllJobs} /> Asentaja näkee kaikki työt (pois päältä: vain hänelle ajoitetut)</label>
+            <label className="check"><input type="checkbox" name="techAddMaterials" defaultChecked={s.permissions.techAddMaterials} /> Asentaja voi lisätä uusia materiaaleja rekisteriin (toimisto hyväksyy)</label>
+            <p className="hint">Roolit: Omistaja (kaikki), Toimisto (myynti, laskutus, palkat), Asentaja (omat työt ja tunnit), Vain luku. Roolin vaihdat Käyttäjät ja oikeudet -sivulla.</p>
+          </fieldset>}
+          {only === "payroll" && <fieldset disabled={!canEdit} className="form-section">
+            <legend>Palkanmaksukausi</legend>
+            <div className="form-row">
+              <Field label="Kauden pituus">
+                <select name="payPeriod" defaultValue={s.payroll.payPeriod}>
+                  {Object.entries(PAY_PERIOD_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </Field>
+              <Field label="Ensimmäisen kauden alku (viikko ja kaksi viikkoa)"><input name="payPeriodStart" type="date" defaultValue={s.payroll.payPeriodStart ?? ""} /></Field>
+            </div>
+            <p className="hint">Palkka-aineisto ehdottaa edellistä päättynyttä kautta. Nyt: {payPeriodOf(s.payroll.payPeriod, s.payroll.payPeriodStart, todayIso()).label}.</p>
+          </fieldset>}
+          {only === "payroll" && <fieldset disabled={!canEdit} className="form-section">
+            <legend>Liukuman seurantajakso</legend>
+            <Field label="Jakso, jolta tuntisaldo lasketaan">
+              <select name="flexPeriod" defaultValue={s.payroll.flexPeriod}>
+                {Object.entries(FLEX_PERIOD_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
+            <p className="hint">Tunnit-sivun saldo näyttää tehdyt tunnit tavoitteeseen nähden tämän jakson alusta tähän päivään. Nyt: {flexPeriodOf(s.payroll.flexPeriod, todayIso()).label}.</p>
+          </fieldset>}
           {only === "time" && <fieldset disabled={!canEdit} className="form-section">
             <legend>Työajan kirjaus</legend>
             <div className="form-row">

@@ -45,6 +45,19 @@ Compared against Jobi's screens (customer card, quotes, jobs, report builder, or
 - **B, customer card:** company details by Y-tunnus, billing and delivery addresses, invoicing defaults per customer (payment term, delivery method, language, purchase margin %).
 - **C, jobs and invoicing:** job list tabs with counts, job report builder, discount % and comment rows on quotes and invoices, combined invoice, approval of materials added in the field.
 - **D, settings:** second bank account, auxiliary trade names, business divisions, API key expiry, invoice defaults and reminder text, calendar categories, time-entry rules, configurable job statuses. The four fixed roles stay; a custom role editor only if asked.
+- **E, operating logic:**
+  - Settings are one list of topics, as in Jobi's admin menu.
+  - On the job page, each person chooses the tiles and the Tiedot cards (V40, `user_preferences`).
+  - The job page shows:
+    - Asiakastiedot (Y-tunnus, phone, email);
+    - "Muokattu … – nimi" (V41, `projects.updated_by_name`);
+    - "Näytä tarjous" for jobs made from a quote;
+    - the forms summary (done / total, last filled, by whom);
+    - a profitability PDF.
+  - The schedule is coloured by job category.
+  - The hours form takes the company's default times.
+  - Käyttöoikeudet for field workers, all enforced by the server: may create jobs, see all jobs or only their own, add new materials.
+  - Palkanmaksukausi (month, two weeks or week) sets the payroll export's default period. The liukuman seurantajakso (week, month, quarter or year) sets the period of the hour balance.
 
 ## AI (Phase 8)
 

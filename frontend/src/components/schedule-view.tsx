@@ -25,6 +25,7 @@ import {
   weekDates,
   type Technician,
 } from "@/lib/schedule";
+import type { CompanySettings } from "@/lib/company-settings";
 import type { Customer, Project } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { useSave } from "@/lib/use-save";
@@ -41,6 +42,10 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
   const projects = useData<Project[]>("/projects");
   const technicians = useData<Technician[]>("/technicians");
   const customers = useData<Customer[]>("/customers");
+  // Work calendar categories (Asetukset > Työkalenteri) colour the visits.
+  const calendarSettings = useData<CompanySettings>("/company/settings");
+  const categories = calendarSettings.data?.calendar.categories ?? [];
+  const colorOf = (name: string | null | undefined) => categories.find((item) => item.name === name)?.color ?? null;
   const save = useSave(projects.reload);
   const [cursor, setCursor] = useState(todayIso());
   const [mode, setMode] = useState<"week" | "day" | "board">("week");
@@ -168,7 +173,8 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
                           <span className="cal-busy-chip" key={`${slot.start}-${slot.end}`}>Varattu {formatClock(stampMinutes(slot.start))}–{formatClock(stampMinutes(slot.end))}</span>
                         ))}
                         {jobs.filter((project) => project.technicianId === tech.id && project.scheduledStart && stampDate(project.scheduledStart) === date).map((project) => (
-                          <button className={clashes.some((item) => item.id === project.id) ? "cal-chip conflict" : "cal-chip"} type="button" key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)} style={{ borderColor: tech.color }}>
+                          <button className={clashes.some((item) => item.id === project.id) ? "cal-chip conflict" : "cal-chip"} type="button" key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)} style={{ borderColor: tech.color, ...(colorOf(project.category) ? { boxShadow: `inset 5px 0 0 ${colorOf(project.category)}` } : {}) }}
+                            title={project.category ? `${project.name} · ${project.category}` : project.name}>
                             <b>{formatClock(stampMinutes(project.scheduledStart!))}–{formatClock(stampMinutes(project.scheduledEnd!))}</b>
                             <span>{project.name}</span>
                           </button>
@@ -209,7 +215,8 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
                           const end = draftEnd?.id === project.id ? draftEnd.end : project.scheduledEnd!;
                           const box = blockGeometry(project.scheduledStart!, end);
                           return (
-                            <article className={clashes.some((item) => item.id === project.id) ? "cal-block conflict" : "cal-block"} key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)} style={{ left: `${box.left}%`, width: `${box.width}%`, borderColor: tech.color }}>
+                            <article className={clashes.some((item) => item.id === project.id) ? "cal-block conflict" : "cal-block"} key={project.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(project.id))} onClick={() => setSelectedId(project.id)} style={{ left: `${box.left}%`, width: `${box.width}%`, borderColor: tech.color, ...(colorOf(project.category) ? { boxShadow: `inset 5px 0 0 ${colorOf(project.category)}` } : {}) }}
+                              title={project.category ? `${project.name} · ${project.category}` : project.name}>
                               <b>{formatClock(stampMinutes(project.scheduledStart!))}–{formatClock(stampMinutes(end))}</b>
                               <span>{project.name}</span>
                               <i className="cal-resize" onPointerDown={(event) => beginResize(event, project)} />
@@ -224,6 +231,11 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
               </div>
             )}
           </div>
+          {categories.length > 0 && (
+            <ul className="category-legend" aria-label="Työn luokat">
+              {categories.map((item) => <li key={item.name}><i className="category-dot" style={{ background: item.color }} aria-hidden="true" />{item.name}</li>)}
+            </ul>
+          )}
           <div className="agenda">
             <p className="section-kicker">{weekdayShort(cursor)} {cursor}{holidayName(cursor) ? ` · ${holidayName(cursor)}` : ""}</p>
             {techs.map((tech) => {
@@ -236,7 +248,7 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
                   {dayJobs.map((project) => (
                     <button className="agenda-row" type="button" key={project.id} onClick={() => setSelectedId(project.id)}>
                       <b>{formatClock(stampMinutes(project.scheduledStart!))}</b>
-                      <span><strong>{project.name}</strong>{project.siteAddress}</span>
+                      <span><strong>{colorOf(project.category) && <i className="category-dot" style={{ background: colorOf(project.category)! }} aria-hidden="true" />}{project.name}</strong>{project.siteAddress}</span>
                     </button>
                   ))}
                 </section>

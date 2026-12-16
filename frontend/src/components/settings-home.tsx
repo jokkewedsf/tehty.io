@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, Bot, Building2, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Clock, Code2, CreditCard, Flag, MessageSquareText, Package,
+import { ArrowLeft, Bot, CalendarClock, KeyRound, Building2, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Clock, Code2, CreditCard, Flag, MessageSquareText, Package,
   Plug, Receipt, Search, ShieldCheck, Tag, Upload, Users, Wallet } from "lucide-react";
 import type { Section } from "@/lib/navigation";
 
@@ -30,6 +30,8 @@ export const SETTINGS_TOPICS: SettingsTopic[] = [
 
   { id: "users", group: "Henkilöstö", section: "Käyttäjät", icon: <Users size={size} />, title: "Käyttäjät ja oikeudet", text: "Kutsu työntekijät ja valitse, mitä kukin näkee ja saa muuttaa." },
   { id: "time", group: "Henkilöstö", section: "Asetukset", part: "time", needs: "office", icon: <Clock size={size} />, title: "Työaika", text: "Tuntien pyöristys, ruokatauko, oletusajat ja kilometrikorvaukset." },
+  { id: "permissions", group: "Henkilöstö", section: "Asetukset", part: "permissions", needs: "office", icon: <KeyRound size={size} />, title: "Käyttöoikeudet", text: "Mitä asentajat saavat tehdä: uudet työt, kaikki työt näkyvissä, uudet materiaalit." },
+  { id: "payroll", group: "Henkilöstö", section: "Asetukset", part: "payroll", needs: "office", icon: <CalendarClock size={size} />, title: "Palkanmaksu ja liukuma", text: "Palkanmaksukausi ja jakso, jolta tuntisaldo (liukuma) lasketaan." },
   { id: "pay", group: "Henkilöstö", section: "Palkat", icon: <Wallet size={size} />, title: "Palkat", text: "Tuntipalkat, palkkalajit ja verotiedot palkanlaskentaan." },
 
   { id: "pricing", group: "Työt ja hinnat", section: "Asetukset", part: "pricing", icon: <Tag size={size} />, title: "Työlajit ja hinnat", text: "Tuntihinnat ja työlajit, joilla tunnit kirjataan ja laskutetaan." },

@@ -17,6 +17,7 @@ export type JobView = { tiles?: string[]; infoCards?: string[]; stats?: boolean 
 export const DEFAULT_TILES = ["info", "work", "tasks", "forms", "files", "diary", "billing", "economy"];
 
 export const INFO_CARDS: { id: string; label: string; office?: boolean }[] = [
+  { id: "customer", label: "Asiakastiedot" },
   { id: "contacts", label: "Yhteyshenkilöt" },
   { id: "details", label: "Työn tiedot" },
   { id: "billingStatus", label: "Laskutuksen tila", office: true },

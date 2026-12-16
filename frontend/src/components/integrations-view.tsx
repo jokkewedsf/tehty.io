@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { previousPayPeriod, type PayPeriod } from "@/lib/periods";
 import { Minus, Plus, Upload } from "lucide-react";
 import { API_BASE, currentSession, request } from "@/lib/api";
 import { useData } from "@/lib/use-data";
@@ -90,6 +91,16 @@ export function IntegrationsView({ isOwner }: { isOwner: boolean }) {
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const [from, setFrom] = useState(iso(lastMonth));
   const [to, setTo] = useState(iso(new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)));
+  // Payroll material defaults to the last finished pay period (Asetukset > Palkanmaksu ja liukuma).
+  const payPeriods = useData<{ payroll?: { payPeriod: PayPeriod; payPeriodStart: string | null } }>("/company/settings").data?.payroll;
+  const [datesTouched, setDatesTouched] = useState(false);
+  useEffect(() => {
+    if (!payPeriods || datesTouched) return;
+    const period = previousPayPeriod(payPeriods.payPeriod, payPeriods.payPeriodStart, iso(new Date()));
+    setFrom(period.from);
+    setTo(period.to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the settings arrive
+  }, [payPeriods?.payPeriod, payPeriods?.payPeriodStart]);
 
   async function payroll(card: Card) {
     const session = currentSession();
@@ -160,9 +171,9 @@ export function IntegrationsView({ isOwner }: { isOwner: boolean }) {
                         {card.connected && card.payroll && (
                           <span className="payroll-period">
                             <label htmlFor={`from-${card.provider}`}>Jakso</label>
-                            <input id={`from-${card.provider}`} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                            <input id={`from-${card.provider}`} type="date" value={from} onChange={(event) => { setDatesTouched(true); setFrom(event.target.value); }} />
                             <label htmlFor={`to-${card.provider}`} className="sr-only">Jakso päättyy</label>
-                            <input id={`to-${card.provider}`} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+                            <input id={`to-${card.provider}`} type="date" value={to} onChange={(event) => { setDatesTouched(true); setTo(event.target.value); }} />
                             <button type="button" className="primary-button" disabled={busy} onClick={() => void run(() => payroll(card))}>Lataa palkka-aineisto</button>
                           </span>
                         )}

@@ -68,10 +68,14 @@ public class ProjectController {
     public ResponseEntity<List<ProjectSummary>> listProjects(@CompanyId Long tenantId) {
         // Statuses the company hides from field workers (Asetukset > Työt), e.g. finished or cancelled jobs.
         var user = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        java.util.Set<String> hidden = user instanceof com.erp.backend.entities.User u && u.getRole() == com.erp.backend.enums.Role.TECHNICIAN
-            ? new java.util.HashSet<>(companySettings.get(tenantId).jobs().hiddenFromTechnicians()) : java.util.Set.of();
+        boolean technician = user instanceof com.erp.backend.entities.User u && u.getRole() == com.erp.backend.enums.Role.TECHNICIAN;
+        var settings = companySettings.get(tenantId);
+        java.util.Set<String> hidden = technician ? new java.util.HashSet<>(settings.jobs().hiddenFromTechnicians()) : java.util.Set.of();
+        // Käyttöoikeudet: a field worker may be limited to the jobs scheduled for them.
+        Long onlyFor = technician && !settings.permissions().techSeeAllJobs() ? ((com.erp.backend.entities.User) user).getId() : null;
         return ResponseEntity.ok(projectRepository.findByTenantId(tenantId).stream()
             .filter((p) -> p.getStatus() == null || !hidden.contains(p.getStatus().name()))
+            .filter((p) -> onlyFor == null || onlyFor.equals(p.getTechnicianId()))
             .map(this::toSummary)
             .collect(Collectors.toList()));
     }
@@ -79,6 +83,9 @@ public class ProjectController {
     @PostMapping
     public ResponseEntity<ProjectSummary> createProject(@CompanyId Long tenantId,
                                                         @RequestBody CreateProjectRequest request) {
+        if (currentTechnician() != null && !companySettings.get(tenantId).permissions().techCreateJobs()) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Uudet työt luo toimisto.");
+        }
         Tenant tenant = tenantRepository.findById(tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Yritystä ei löydy"));
         Project project = new Project();
@@ -102,7 +109,10 @@ public class ProjectController {
     @GetMapping("/{projectId}")
     public ResponseEntity<ProjectSummary> getProject(@CompanyId Long tenantId,
                                                      @PathVariable Long projectId) {
+        var me = currentTechnician();
+        boolean limited = me != null && !companySettings.get(tenantId).permissions().techSeeAllJobs();
         return projectRepository.findByIdAndTenantId(projectId, tenantId)
+            .filter(project -> !limited || me.getId().equals(project.getTechnicianId()))
             .map(project -> ResponseEntity.ok(toSummary(project)))
             .orElse(ResponseEntity.notFound().build());
     }
@@ -245,7 +255,14 @@ public class ProjectController {
                                  Long technicianId, LocalDateTime scheduledStart, LocalDateTime scheduledEnd,
                                  String visitStatus, String fieldNotes, List<ChecklistItem> checklist, List<JobPhoto> photos,
                                  String signatureName, String signatureData, LocalDateTime signedAt,
-                                 Long parentId, String parentCode, String parentName, String division, String category) {}
+                                 Long parentId, String parentCode, String parentName, String division, String category,
+                                 LocalDateTime updatedAt, String updatedByName) {}
+
+    /** The signed-in field worker, or null for anyone else. */
+    private static com.erp.backend.entities.User currentTechnician() {
+        var principal = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return principal instanceof com.erp.backend.entities.User u && u.getRole() == com.erp.backend.enums.Role.TECHNICIAN ? u : null;
+    }
 
     private ProjectSummary toSummary(Project project) {
         return new ProjectSummary(project.getId(), project.getCode(), project.getName(), project.getClientName(),
@@ -259,7 +276,8 @@ public class ProjectController {
             project.getSignatureName(), project.getSignatureData(), project.getSignedAt(),
             project.getParent() == null ? null : project.getParent().getId(),
             project.getParent() == null ? null : project.getParent().getCode(),
-            project.getParent() == null ? null : project.getParent().getName(), project.getDivision(), project.getCategory());
+            project.getParent() == null ? null : project.getParent().getName(), project.getDivision(), project.getCategory(),
+            project.getUpdatedAt(), project.getUpdatedByName());
     }
 
     private String writeJson(Object value) {

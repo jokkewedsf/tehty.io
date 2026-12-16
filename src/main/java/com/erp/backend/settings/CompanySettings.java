@@ -8,7 +8,8 @@ import java.util.Map;
  * A company's settings (Asetukset), as in Jobi's admin screens. Every part has a default, so a company
  * that never opens the settings works as before. Stored as JSON (company_settings).
  */
-public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs, Sms sms, Reviews reviews) {
+public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs, Sms sms, Reviews reviews,
+                              Permissions permissions, Payroll payroll) {
 
     /** Invoices: a second bank account, website, default late-payment interest and purchase margin, trade names. */
     public record Invoicing(String secondIban, String secondBic, String website, BigDecimal lateInterest, BigDecimal purchaseMarginPercent,
@@ -39,6 +40,21 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
     public record Reviews(String reviewUrl) {
     }
 
+    /**
+     * Käyttöoikeudet: what field workers may do beyond their own work. All on by default, as before;
+     * the server enforces each one.
+     */
+    public record Permissions(boolean techCreateJobs, boolean techSeeAllJobs, boolean techAddMaterials) {
+    }
+
+    /**
+     * Palkanmaksukausi and liukuman seurantajakso: the pay period (MONTH, TWO_WEEKS or WEEK, the two
+     * shorter ones counted from payPeriodStart) and the period over which flex time is followed
+     * (WEEK, MONTH, QUARTER or YEAR).
+     */
+    public record Payroll(String payPeriod, String payPeriodStart, String flexPeriod) {
+    }
+
     public static final String DEFAULT_REMINDER = "Hei! Laskunne on erääntynyt. Pyydämme maksamaan laskun pikaisesti laskun viitenumeroa käyttäen. "
         + "Jos olette jo maksaneet laskun, tämä muistutus on aiheeton.";
 
@@ -50,6 +66,8 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
                 new Category("Purkutyö", "#f59e0b"), new Category("Rakentaminen", "#22c55e"))),
             new Jobs(Map.of(), List.of(), List.of()),
             new Sms(false, null),
-            new Reviews(null));
+            new Reviews(null),
+            new Permissions(true, true, true),
+            new Payroll("MONTH", null, "MONTH"));
     }
 }

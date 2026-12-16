@@ -1,5 +1,7 @@
 "use client";
 
+import { flexPeriodOf, type FlexPeriod } from "@/lib/periods";
+
 import { FormEvent, useState } from "react";
 import { CalendarX, Car, Scale } from "lucide-react";
 import { request } from "@/lib/api";
@@ -42,13 +44,17 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
   const kinds = useData<Kinds>("/workforce/kinds");
   const absences = useData<Absence[]>(`/workforce/absences?from=${from}&to=${to}${who}`);
   const expenses = useData<Expense[]>(`/workforce/expenses?from=${from}&to=${to}${who}`);
-  // In the current month the target runs to today, not to the end of the month.
+  // The balance covers the company's flex-time period (Asetukset > Palkanmaksu ja liukuma) that the
+  // month shown falls in; in the current period the target runs to today, not to the period's end.
   const today = new Date().toISOString().slice(0, 10);
-  const balanceTo = monthFrom <= today && monthTo > today ? today : monthTo;
-  const soFar = balanceTo !== monthTo;
+  const flexKind = useData<{ payroll?: { flexPeriod: FlexPeriod } }>("/company/settings").data?.payroll?.flexPeriod ?? "MONTH";
+  const flex = flexPeriodOf(flexKind, monthTo < today ? monthTo : today < monthFrom ? monthFrom : today);
+  const balanceFrom = flex.from;
+  const balanceTo = flex.from <= today && flex.to > today ? today : flex.to;
+  const soFar = balanceTo !== flex.to;
   // The office looks at people one at a time; "all" would show only their own (often empty) balance.
   const showBalance = !(person === "all" && isAdmin);
-  const balance = useData<Balance>(showBalance ? `/workforce/balance?from=${monthFrom}&to=${balanceTo}${who}` : null);
+  const balance = useData<Balance>(showBalance ? `/workforce/balance?from=${balanceFrom}&to=${balanceTo}${who}` : null);
   const people = useData<Pay[]>(isOffice ? "/workforce/pay" : null);
   const jobs = useData<Job[]>("/projects");
   const companySettings = useData<{ time: { kmExtras: string[] } }>("/company/settings");
@@ -97,7 +103,7 @@ export function WorkforcePanel({ isAdmin, isOffice, canWrite, from, to, person }
     <>
       <section className="panel workforce-panel" aria-labelledby="balance-title">
         <div className="panel-heading">
-          <div><h2 id="balance-title"><Scale size={18} aria-hidden="true" /> Tuntisaldo {monthFrom.slice(5, 7)}/{monthFrom.slice(0, 4)}</h2>
+          <div><h2 id="balance-title"><Scale size={18} aria-hidden="true" /> Tuntisaldo · {flex.label}</h2>
             {!showBalance && <p className="hint">Valitse yläpuolelta henkilö nähdäksesi hänen tuntisaldonsa.</p>}</div>
           {canWrite && (
             <div className="hub-actions">

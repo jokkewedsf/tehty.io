@@ -5,7 +5,9 @@ import { AlertTriangle, CheckCircle2, Circle, Download, FileText, Mail, Phone, P
 import { fileBlobUrl, request, upload } from "@/lib/api";
 import { formatEuro } from "@/lib/money";
 import { useData } from "@/lib/use-data";
-import type { Complaint, DiaryEntry, DiarySuggestion, JobBillingStatus, JobContact, JobCost, JobEconomy, JobFile, JobPhoto, Signoff, SubJob, Task } from "@/lib/types";
+import { downloadJobReportPdf } from "@/lib/pdf";
+import { sellerFromCompany } from "@/lib/payments";
+import type { Company, Complaint, DiaryEntry, DiarySuggestion, JobBillingStatus, JobContact, JobCost, JobEconomy, JobFile, JobPhoto, Signoff, SubJob, Task } from "@/lib/types";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { AiButton, useAi } from "./ai";
 import { ChecklistDialog, ComplaintTriageDialog, InvoiceCheckDialog, JobInsightDialog, JobReportDialog, WorkDescriptionDialog } from "./ai-features";
@@ -177,7 +179,8 @@ function Meter({ label, percent, detail }: { label: string; percent: number | nu
 const PART_COLORS: Record<string, string> = { LABOUR: "seg-1", MATERIAL: "seg-2", PURCHASES: "seg-3", OTHER: "seg-4" };
 const COST_TYPES: [string, string][] = [["OTHER", "Muu kulu"], ["MATERIAL", "Materiaali"], ["SUBCONTRACT", "Aliurakka"], ["EQUIPMENT", "Kone tai vuokra"], ["LABOUR", "Työ"]];
 
-export function EconomyPanel({ projectId, version, onChanged }: { projectId: number; version: number; onChanged: () => void }) {
+export function EconomyPanel({ projectId, title, version, onChanged }: { projectId: number; title: string; version: number; onChanged: () => void }) {
+  const company = useData<Company>("/company");
   const [withSubJobs, setWithSubJobs] = useState(false);
   const economy = useData<JobEconomy>(`/projects/${projectId}/economy?includeSubJobs=${withSubJobs}&v=${version}`);
   const costs = useData<JobCost[]>(`/projects/${projectId}/costs?v=${version}`);
@@ -192,7 +195,24 @@ export function EconomyPanel({ projectId, version, onChanged }: { projectId: num
       <section className="panel hub-card" aria-labelledby={`economy-${projectId}`}>
         <div className="hub-card-head">
           <h2 id={`economy-${projectId}`}>Kannattavuus</h2>
-          {ai.can("JOB_INSIGHT") && <AiButton label="Tilannekatsaus" onClick={() => setInsight(true)} />}
+          <span className="hub-card-actions">
+            {data && company.data && (
+              <button className="ghost-button" type="button" onClick={() => void downloadJobReportPdf({
+                seller: sellerFromCompany(company.data!), showCompany: true, title: "Kannattavuus", subtitle: title,
+                period: `${withSubJobs ? "Alatyöt mukana · " : ""}Tulostettu ${new Date().toLocaleDateString("fi-FI")}`,
+                sections: [
+                  { heading: "Yhteenveto", columns: [{ label: "", width: 100 }, { label: "Summa", align: "right", width: 78 }],
+                    rows: [["Työn arvo", formatEuro(data.value)], ["Laskutettu", formatEuro(data.invoiced)], ["Kustannukset", formatEuro(data.costs)],
+                      ["Kate", formatEuro(data.margin)], ["Kate %", data.marginPercent === null ? "–" : `${data.marginPercent} %`]] },
+                  { heading: "Kustannukset", columns: [{ label: "Kustannus", width: 100 }, { label: "Summa", align: "right", width: 48 }, { label: "Osuus", align: "right", width: 30 }],
+                    rows: data.parts.map((part) => [part.label, formatEuro(part.amount), part.percent === null ? "–" : `${part.percent} %`]),
+                    total: ["Yhteensä", formatEuro(data.costs), "100 %"] },
+                ],
+                signoffs: [],
+              }, `kannattavuus-${projectId}.pdf`)}><Download size={15} aria-hidden="true" /> Lataa PDF</button>
+            )}
+            {ai.can("JOB_INSIGHT") && <AiButton label="Tilannekatsaus" onClick={() => setInsight(true)} />}
+          </span>
         </div>
         {insight && <JobInsightDialog projectId={projectId} onClose={() => setInsight(false)} />}
         <StateMessage loading={economy.loading && !data} error={economy.error} onRetry={() => void economy.reload()} />
