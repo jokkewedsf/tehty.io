@@ -2,6 +2,7 @@ import { COMPANY, addDays, householdCredit, money, paymentTermsText, quoteTotals
 import { recentRequest } from "./demo-recent";
 import { ibanCompact, ibanIsValid } from "./payments";
 import { blankVisit, TECHNICIANS } from "./schedule";
+import { cleanBic, cleanIban, cleanReference, pain001 } from "./sepa";
 import { DEMO_USERS } from "./seed";
 import { buildSeed } from "./seed";
 import { boardRequest } from "./demo-boards";
@@ -120,6 +121,7 @@ function purchaseView(db: DemoDb, invoice: PurchaseInvoice): PurchaseInvoice {
     allocatedAmount: allocated,
     unallocatedAmount: unallocated,
     status: allocated === 0 ? "OPEN" : unallocated === 0 ? "ALLOCATED" : "PARTIAL",
+    paymentStatus: invoice.paymentStatus ?? "OPEN",
   };
 }
 
@@ -145,6 +147,15 @@ function applyPurchase(db: DemoDb, invoice: PurchaseInvoice, record: Record<stri
   const vat = record.vatAmount === undefined || record.vatAmount === null || record.vatAmount === "" ? 0 : Number(record.vatAmount);
   if (!Number.isFinite(vat) || vat < 0) throw new DemoError("ALV ei voi olla negatiivinen");
   const reverseCharge = record.reverseCharge === true;
+  if (invoice.paymentStatus !== "PAID") {
+    try {
+      invoice.supplierIban = cleanIban(record.supplierIban as string | null);
+      invoice.supplierBic = cleanBic(record.supplierBic as string | null);
+      invoice.paymentReference = cleanReference(record.paymentReference as string | null);
+    } catch (failure) {
+      throw new DemoError(failure instanceof Error ? failure.message : "Maksutiedot eivät kelpaa");
+    }
+  }
   if (reverseCharge && vat !== 0) throw new DemoError("Käännetyn verovelvollisuuden laskulla ei ole arvonlisäveroa");
   const key = businessId || supplier.toLowerCase();
   const duplicate = (db.purchaseInvoices ?? []).find((item) => item.id !== invoice.id && item.invoiceNumber === number
@@ -1020,6 +1031,37 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       db.purchaseInvoices = [...(db.purchaseInvoices ?? []), invoice];
       return purchaseView(db, invoice);
     }
+  }
+
+  const payment = path.match(/^\/purchase-invoices\/(\d+)\/(approve|reopen)$/);
+  if (payment && method === "POST") {
+    const invoice = must((db.purchaseInvoices ?? []).find((item) => item.id === Number(payment[1])), "Ostolaskua ei löydy");
+    if (payment[2] === "approve") {
+      if (invoice.paymentStatus === "PAID") throw new DemoError("Lasku on jo maksettu.", 409);
+      if (!invoice.supplierIban) throw new DemoError("Lisää toimittajan tilinumero (IBAN) ennen hyväksyntää.");
+      invoice.paymentStatus = "APPROVED";
+      invoice.approvedByName = demoSession().name || null;
+    } else {
+      invoice.paymentStatus = "OPEN";
+      invoice.approvedByName = null;
+      invoice.paidOn = null;
+    }
+    return null;
+  }
+  if (path === "/purchase-invoices/payment-file" && method === "POST") {
+    const ids = Array.isArray(record.invoiceIds) ? (record.invoiceIds as unknown[]).map(Number) : [];
+    if (ids.length === 0) throw new DemoError("Valitse maksettavat laskut.");
+    const company = companyOf(db);
+    if (!company.iban) throw new DemoError("Lisää yrityksen tilinumero asetuksiin (Yrityksen tiedot).", 409);
+    const chosen = ids.map((id) => must((db.purchaseInvoices ?? []).find((item) => item.id === id), "Ostolaskua ei löydy"));
+    for (const invoice of chosen) if (invoice.paymentStatus !== "APPROVED") throw new DemoError(`Lasku ${invoice.invoiceNumber} ei ole hyväksytty maksuun.`, 409);
+    const today = todayIso();
+    const date = typeof record.paymentDate === "string" && record.paymentDate >= today ? record.paymentDate : today;
+    const xml = pain001(`KENTTA-DEMO-${Date.now()}`, { name: company.name, iban: company.iban.replace(/\s/g, ""), bic: company.bic ?? null }, date,
+      chosen.map((invoice) => ({ invoiceNumber: invoice.invoiceNumber, supplierName: invoice.supplierName, iban: invoice.supplierIban!, bic: invoice.supplierBic ?? null,
+        reference: invoice.paymentReference ?? null, amount: invoice.netAmount + invoice.vatAmount })), new Date().toISOString().slice(0, 19));
+    for (const invoice of chosen) { invoice.paymentStatus = "PAID"; invoice.paidOn = date; }
+    return { fileName: `maksut-${date}.xml`, xml, count: chosen.length, total: chosen.reduce((sum, invoice) => sum + invoice.netAmount + invoice.vatAmount, 0) };
   }
 
   const purchase = path.match(/^\/purchase-invoices\/(\d+)(?:\/allocations(?:\/(\d+))?)?$/);

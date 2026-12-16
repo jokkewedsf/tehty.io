@@ -26,7 +26,7 @@ public final class FinvoiceReader {
 
     public record Read(String supplierName, String supplierBusinessId, String invoiceNumber, LocalDate invoiceDate, LocalDate dueDate,
                        BigDecimal netAmount, BigDecimal vatAmount, BigDecimal totalAmount, boolean reverseCharge, String orderNumber,
-                       String reference, List<Row> rows) {
+                       String reference, List<Row> rows, String iban, String bic) {
     }
 
     public static final class Invalid extends RuntimeException {
@@ -82,7 +82,9 @@ public final class FinvoiceReader {
         if (order == null) order = first(root, "BuyerReferenceIdentifier");
         return new Read(first(root, "SellerOrganisationName"), first(root, "SellerPartyIdentifier"), number,
             date(first(root, "InvoiceDate")), date(first(root, "InvoiceDueDate")), net, vat, total, reverse, order,
-            first(root, "EpiRemittanceInfoIdentifier"), rows);
+            first(root, "EpiRemittanceInfoIdentifier"), rows,
+            first(root, "EpiAccountID") != null ? first(root, "EpiAccountID") : first(root, "SellerAccountID"),
+            first(root, "EpiBfiIdentifier") != null ? first(root, "EpiBfiIdentifier") : first(root, "SellerBic"));
     }
 
     private static String first(Element parent, String name) {

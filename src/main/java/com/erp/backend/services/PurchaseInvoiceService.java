@@ -157,6 +157,11 @@ public class PurchaseInvoiceService {
 
     private void apply(Long tenantId, PurchaseInvoice invoice, InvoiceRequest request) {
         String supplier = required(request.supplierName(), "Toimittaja puuttuu");
+        if (!"PAID".equals(invoice.getPaymentStatus())) {
+            invoice.setSupplierIban(com.erp.backend.payments.PurchasePayments.cleanIban(request.supplierIban()));
+            invoice.setSupplierBic(com.erp.backend.payments.PurchasePayments.cleanBic(request.supplierBic()));
+            invoice.setPaymentReference(com.erp.backend.payments.PurchasePayments.cleanReference(request.paymentReference()));
+        }
         String businessId = trimToNull(request.supplierBusinessId());
         if (businessId != null && !FinnishBusinessId.isValid(businessId)) {
             throw new IllegalArgumentException("Toimittajan Y-tunnus ei ole kelvollinen");
@@ -217,7 +222,7 @@ public class PurchaseInvoiceService {
 
     public record InvoiceRequest(String supplierName, String supplierBusinessId, String invoiceNumber, LocalDate invoiceDate,
                                  LocalDate dueDate, BigDecimal netAmount, BigDecimal vatAmount, boolean reverseCharge,
-                                 String description) {
+                                 String description, String supplierIban, String supplierBic, String paymentReference) {
     }
 
     public record AllocationRequest(Long projectId, Long budgetLineId, BigDecimal amount, String description,

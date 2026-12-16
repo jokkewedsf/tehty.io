@@ -3,7 +3,7 @@
 import { fiDate } from "@/lib/format";
 import { FormEvent, useState } from "react";
 import { Plus } from "lucide-react";
-import { request } from "@/lib/api";
+import { API_BASE, currentSession, request } from "@/lib/api";
 import { formatEuro, money } from "@/lib/money";
 import type { BudgetLineOption, Project, PurchaseInvoice } from "@/lib/types";
 import { useData } from "@/lib/use-data";
@@ -34,7 +34,9 @@ const STATUS_LABEL: Record<PurchaseInvoice["status"], string> = {
 export function PurchasesView({ search }: { search: string }) {
   const invoices = useData<PurchaseInvoice[]>("/purchase-invoices");
   const projects = useData<Project[]>("/projects");
-  const [filter, setFilter] = useState<"OPEN" | "ALL">("OPEN");
+  const [filter, setFilter] = useState<"OPEN" | "PAY" | "ALL">("OPEN");
+  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [payNotice, setPayNotice] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<PurchaseInvoice | "new" | null>(null);
   const [saving, setSaving] = useState(false);
@@ -44,7 +46,9 @@ export function PurchasesView({ search }: { search: string }) {
   const [aiPrefill, setAiPrefill] = useState<{ invoice: Partial<PurchaseInvoice>; orderId: number | null; projectId: number | null } | null>(null);
 
   const all = invoices.data ?? [];
-  const rows = all.filter((invoice) => (filter === "ALL" || invoice.status !== "ALLOCATED")
+  const toPay = all.filter((invoice) => invoice.paymentStatus === "APPROVED");
+  const toPayTotal = money(toPay.reduce((sum, invoice) => sum + invoice.total, 0));
+  const rows = all.filter((invoice) => (filter === "ALL" || (filter === "PAY" ? invoice.paymentStatus === "APPROVED" : invoice.status !== "ALLOCATED"))
     && `${invoice.supplierName} ${invoice.invoiceNumber} ${invoice.description ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const selected = all.find((invoice) => invoice.id === selectedId) ?? rows[0] ?? null;
   const openTotal = money(all.reduce((sum, invoice) => sum + invoice.unallocatedAmount, 0));
@@ -88,8 +92,21 @@ export function PurchasesView({ search }: { search: string }) {
       <StateMessage loading={invoices.loading && !invoices.data} error={invoices.error} onRetry={() => void invoices.reload()} />
       <div className="invoice-filters">
         <button className={filter === "OPEN" ? "active" : ""} type="button" onClick={() => setFilter("OPEN")}>Kohdistamatta {openTotal > 0 ? `· ${formatEuro(openTotal)}` : ""}</button>
+        <button className={filter === "PAY" ? "active" : ""} type="button" onClick={() => setFilter("PAY")}>Maksuun {toPay.length > 0 ? `· ${toPay.length}` : ""}</button>
         <button className={filter === "ALL" ? "active" : ""} type="button" onClick={() => setFilter("ALL")}>Kaikki</button>
       </div>
+      {filter === "PAY" && (
+        <div className="panel pay-bar">
+          <div><b>{toPay.length} laskua maksuun · {formatEuro(toPayTotal)}</b>
+            <span className="hint">Lataa maksuaineisto ja vie se pankin verkkopalveluun (SEPA-maksut). Laskut merkitään maksetuiksi maksupäivälle.</span></div>
+          <label className="pay-date">Maksupäivä<input type="date" value={payDate} min={new Date().toISOString().slice(0, 10)} onChange={(event) => setPayDate(event.target.value)} /></label>
+          <button className="primary-button" type="button" disabled={saving || toPay.length === 0} onClick={() => void run(async () => {
+            const result = await downloadPaymentFile(toPay.map((invoice) => invoice.id), payDate);
+            setPayNotice(`Maksuaineisto ${result.fileName}: ${result.count} laskua, ${formatEuro(result.total)}. Vie tiedosto pankkiin.`);
+          })}>Lataa maksuaineisto</button>
+        </div>
+      )}
+      {payNotice && <p className="form-success" role="status">{payNotice}</p>}
       <div className="invoice-layout">
         <section className="panel invoice-list-panel">
           <PlanNotice feature="PURCHASES" />
@@ -190,6 +207,24 @@ function PurchaseDetail({ invoice, projects, saving, error, onRun, onEdit }: {
       <div className="kv"><span>Yhteensä</span><b>{formatEuro(invoice.total)}</b></div>
       {invoice.description && <p className="subheading">{invoice.description}</p>}
 
+      <h3 className="purchase-subhead">Maksu</h3>
+      <div className="kv"><span>Tila</span><b><span className={`state-pill ${invoice.paymentStatus === "PAID" ? "good" : invoice.paymentStatus === "APPROVED" ? "warn" : ""}`}>
+        {invoice.paymentStatus === "PAID" ? `Maksettu ${fiDate(invoice.paidOn ?? "")}` : invoice.paymentStatus === "APPROVED" ? "Hyväksytty maksuun" : "Maksamatta"}</span></b></div>
+      <div className="kv"><span>Tilinumero</span><b>{invoice.supplierIban ? invoice.supplierIban.replace(/(.{4})/g, "$1 ").trim() : "Puuttuu"}</b></div>
+      {invoice.paymentReference && <div className="kv"><span>Viite</span><b>{invoice.paymentReference}</b></div>}
+      {invoice.approvedByName && invoice.paymentStatus !== "OPEN" && <div className="kv"><span>Hyväksyjä</span><b>{invoice.approvedByName}</b></div>}
+      <div className="modal-actions">
+        {invoice.paymentStatus !== "PAID" && invoice.paymentStatus !== "APPROVED" && (
+          <button className="primary-button" type="button" disabled={saving || !invoice.supplierIban} title={invoice.supplierIban ? undefined : "Lisää ensin toimittajan tilinumero"}
+            onClick={() => void onRun(async () => { await request("POST", `/purchase-invoices/${invoice.id}/approve`); })}>Hyväksy maksuun</button>
+        )}
+        {invoice.paymentStatus === "APPROVED" && <button className="ghost-button" type="button" disabled={saving}
+          onClick={() => void onRun(async () => { await request("POST", `/purchase-invoices/${invoice.id}/reopen`); })}>Peru hyväksyntä</button>}
+        {invoice.paymentStatus === "PAID" && <button className="ghost-button" type="button" disabled={saving}
+          onClick={() => { if (window.confirm("Merkitäänkö lasku maksamattomaksi? Tee näin vain, jos pankki ei maksanut sitä.")) void onRun(async () => { await request("POST", `/purchase-invoices/${invoice.id}/reopen`); }); }}>Merkitse maksamattomaksi</button>}
+      </div>
+      {!invoice.supplierIban && invoice.paymentStatus !== "PAID" && <p className="hint">Lisää toimittajan tilinumero kohdasta Muokkaa, niin laskun voi hyväksyä maksuun.</p>}
+
       <h3 className="purchase-subhead">Kohdistukset</h3>
       {invoice.allocations.length === 0 && <p className="subheading">Ei vielä kohdistettu töille.</p>}
       {invoice.allocations.map((allocation) => (
@@ -260,6 +295,9 @@ type PurchaseBody = {
   vatAmount: number;
   reverseCharge: boolean;
   description: string;
+  supplierIban: string | null;
+  supplierBic: string | null;
+  paymentReference: string | null;
 };
 
 function initialChoice(draft: PurchaseInvoice | null): VatChoice {
@@ -293,6 +331,9 @@ function PurchaseEditor({ draft: existing, prefill, saving, error, onClose, onSa
     const value = (name: string) => String(form.get(name) || "").trim();
     onSave({
       supplierName: value("supplierName"),
+      supplierIban: value("supplierIban") || null,
+      supplierBic: value("supplierBic") || null,
+      paymentReference: value("paymentReference") || null,
       supplierBusinessId: value("supplierBusinessId"),
       invoiceNumber: value("invoiceNumber"),
       invoiceDate: value("invoiceDate"),
@@ -321,6 +362,47 @@ function PurchaseEditor({ draft: existing, prefill, saving, error, onClose, onSa
         ? <Field label="ALV €"><input type="number" min="0" step="0.01" value={customVat} onChange={(event) => setCustomVat(event.target.value)} /></Field>
         : <p className="subheading">ALV {formatEuro(vat)} · yhteensä {formatEuro(netValue + vat)}{choice === "reverse" ? " · ostaja tilittää arvonlisäveron" : ""}</p>}
       <Field label="Kuvaus"><input name="description" defaultValue={draft?.description ?? ""} placeholder="Mitä ostettiin?" /></Field>
+      <fieldset className="form-section">
+        <legend>Maksu</legend>
+        <Field label="Toimittajan tilinumero (IBAN)"><input name="supplierIban" defaultValue={draft?.supplierIban ?? ""} placeholder="FI00 0000 0000 0000 00" /></Field>
+        <div className="form-row">
+          <Field label="BIC (valinnainen)"><input name="supplierBic" defaultValue={draft?.supplierBic ?? ""} /></Field>
+          <Field label="Viitenumero"><input name="paymentReference" inputMode="numeric" defaultValue={draft?.paymentReference ?? ""} /></Field>
+        </div>
+      </fieldset>
     </Editor>
   );
+}
+
+/** The SEPA payment file for the bank: from the server, or built in the browser demo. */
+async function downloadPaymentFile(invoiceIds: number[], paymentDate: string): Promise<{ fileName: string; count: number; total: number }> {
+  const session = currentSession();
+  let fileName = `maksut-${paymentDate}.xml`;
+  let blob: Blob;
+  let count = invoiceIds.length;
+  let total = 0;
+  if (session?.mode === "demo") {
+    const result = await request<{ fileName: string; xml: string; count: number; total: number }>("POST", "/purchase-invoices/payment-file", { invoiceIds, paymentDate });
+    fileName = result.fileName;
+    count = result.count;
+    total = result.total;
+    blob = new Blob([result.xml], { type: "application/xml" });
+  } else {
+    const response = await fetch(`${API_BASE}/purchase-invoices/payment-file`, {
+      method: "POST", headers: { Authorization: `Bearer ${session?.token ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ invoiceIds, paymentDate }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error((body as { message?: string }).message ?? "Maksuaineistoa ei voitu tehdä");
+    }
+    fileName = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? fileName;
+    count = Number(response.headers.get("X-Payment-Count") ?? count);
+    total = Number(response.headers.get("X-Payment-Total") ?? 0);
+    blob = await response.blob();
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = fileName;
+  link.click();
+  return { fileName, count, total };
 }

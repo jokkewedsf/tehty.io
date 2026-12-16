@@ -207,7 +207,9 @@ public class IntegrationService {
             created = purchaseInvoices.create(tenantId, new PurchaseInvoiceService.InvoiceRequest(
                 read.supplierName() == null ? "Tuntematon toimittaja" : read.supplierName(), read.supplierBusinessId(), read.invoiceNumber(),
                 read.invoiceDate() == null ? LocalDate.now() : read.invoiceDate(), read.dueDate(), read.netAmount(), read.vatAmount(),
-                read.reverseCharge(), description == null ? null : description.substring(0, Math.min(250, description.length()))));
+                read.reverseCharge(), description == null ? null : description.substring(0, Math.min(250, description.length())),
+                safe(() -> com.erp.backend.payments.PurchasePayments.cleanIban(read.iban())), safe(() -> com.erp.backend.payments.PurchasePayments.cleanBic(read.bic())),
+                safe(() -> com.erp.backend.payments.PurchasePayments.cleanReference(read.reference()))));
         } catch (RuntimeException e) {
             String message = e instanceof ResponseStatusException r && r.getReason() != null ? r.getReason() : e.getMessage();
             log(tenantId, provider, "IN", "PURCHASE_INVOICE", null, read.invoiceNumber(), "FAILED", message, fileName, name(user));
@@ -368,5 +370,14 @@ public class IntegrationService {
     private static String name(User user) {
         String full = ((user.getFirstName() == null ? "" : user.getFirstName()) + " " + (user.getLastName() == null ? "" : user.getLastName())).trim();
         return full.isEmpty() ? user.getEmail() : full;
+    }
+
+    /** A value read from an e-invoice that does not pass the check is left out rather than refusing the invoice. */
+    private static String safe(java.util.function.Supplier<String> value) {
+        try {
+            return value.get();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
