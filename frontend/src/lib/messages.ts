@@ -24,7 +24,7 @@ export const MESSAGES = m({
   "section.Oma päivä": { fi: "Oma päivä", sv: "Min dag", en: "My day" },
   "section.Työt": { fi: "Työt", sv: "Jobb", en: "Jobs" },
   "section.Taulut": { fi: "Taulut", sv: "Tavlor", en: "Boards" },
-  "section.Aikataulu": { fi: "Aikataulu", sv: "Schema", en: "Schedule" },
+  "section.Aikataulu": { fi: "Kalenterit", sv: "Kalendrar", en: "Calendars" },
   "section.Kartta": { fi: "Kartta", sv: "Karta", en: "Map" },
   "section.Tehtävät": { fi: "Tehtävät", sv: "Uppgifter", en: "Tasks" },
   "section.Asiakkaat": { fi: "Asiakkaat", sv: "Kunder", en: "Customers" },
