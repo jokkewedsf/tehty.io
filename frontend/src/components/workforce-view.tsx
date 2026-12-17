@@ -7,6 +7,7 @@ import { CalendarX, Car, Scale } from "lucide-react";
 import { request } from "@/lib/api";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage } from "./ui";
+import { AgreementCards } from "./agreement-view";
 
 /** Absences, expense claims and the hour balance (Tunnit), and pay details (Asetukset > Palkat). */
 
@@ -19,7 +20,7 @@ type Expense = { id: number; userId: number; userName: string; projectName: stri
 type Status = "PENDING" | "APPROVED" | "REJECTED";
 type Balance = { workdays: number; absenceDays: number; dailyHours: number; target: number; worked: number; balance: number; expenses: number };
 type Pay = { userId: number; name: string; email: string; role: string; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null;
-  dailyHours: number; wageGroup: string | null; taxNumber?: string | null };
+  dailyHours: number; wageGroup: string | null; taxNumber?: string | null; employmentStart?: string | null };
 type Job = { id: number; code: string; name: string };
 
 const STATUS: Record<Status, [string, string]> = { PENDING: ["Odottaa", ""], APPROVED: ["Hyväksytty", "good"], REJECTED: ["Hylätty", "bad"] };
@@ -293,6 +294,8 @@ export function PayView({ isOwner }: { isOwner: boolean }) {
         {error && !editing && <p className="form-error" role="alert">{error}</p>}
       </section>
 
+      <AgreementCards />
+
       {kinds.data && (
         <section className="panel">
           <h2>Kulukorvausten taksat</h2>
@@ -318,7 +321,7 @@ export function PayView({ isOwner }: { isOwner: boolean }) {
             const data = new FormData(event.currentTarget);
             void save(() => request("PUT", `/workforce/pay/${editing.userId}`, { employeeNumber: String(data.get("employeeNumber") ?? ""), hourlyWage: num(data, "hourlyWage"),
               hourlyCost: num(data, "hourlyCost"), dailyHours: num(data, "dailyHours"), wageGroup: String(data.get("wageGroup") ?? ""),
-              taxNumber: String(data.get("taxNumber") ?? "") }), "Palkkatiedot tallennettu.")
+              taxNumber: String(data.get("taxNumber") ?? ""), employmentStart: String(data.get("employmentStart") ?? "") || null }), "Palkkatiedot tallennettu.")
               .then((ok) => { if (ok) setEditing(null); });
           }}>
           <Field label="Palkkanumero (palkanlaskennan henkilönumero)"><input name="employeeNumber" defaultValue={editing.employeeNumber ?? ""} maxLength={40} /></Field>
@@ -331,6 +334,7 @@ export function PayView({ isOwner }: { isOwner: boolean }) {
             <Field label="Päivittäinen työaika (h)"><input name="dailyHours" inputMode="decimal" defaultValue={editing.dailyHours} /></Field>
             <Field label="Palkkaryhmä"><input name="wageGroup" defaultValue={editing.wageGroup ?? ""} maxLength={60} placeholder="esim. Tuntipalkka" /></Field>
           </div>
+          <Field label="Työsuhteen alkupäivä (lomakertymään)"><input name="employmentStart" type="date" defaultValue={editing.employmentStart ?? ""} /></Field>
         </Editor>
       )}
     </div>

@@ -1,3 +1,5 @@
+import { defaultAgreement, type Agreement } from "./tes";
+
 /** The company's settings (Asetukset), as the server keeps them (CompanySettings). */
 export type CompanySettings = {
   invoicing: { secondIban: string | null; secondBic: string | null; website: string | null; lateInterest: number; purchaseMarginPercent: number;
@@ -14,6 +16,8 @@ export type CompanySettings = {
   payroll: { payPeriod: "MONTH" | "TWO_WEEKS" | "WEEK"; payPeriodStart: string | null; flexPeriod: "WEEK" | "MONTH" | "QUARTER" | "YEAR" };
   /** Poissaolo- ja kulukorvauslajit: names, payroll codes and which are in use; own kinds are C1, C2 … */
   kinds: { absences: Kind[]; expenses: Kind[] };
+  /** Työehtosopimus: rules for supplements and holiday accrual; template NONE when not in use. */
+  agreement: Agreement;
 };
 
 export type Kind = { code: string; label: string; payrollCode: string | null; enabled: boolean };
@@ -51,5 +55,6 @@ export function defaultSettings(): CompanySettings {
     permissions: { techCreateJobs: true, techSeeAllJobs: true, techAddMaterials: true },
     payroll: { payPeriod: "MONTH", payPeriodStart: null, flexPeriod: "MONTH" },
     kinds: { absences: DEFAULT_ABSENCE_KINDS, expenses: DEFAULT_EXPENSE_KINDS },
+    agreement: defaultAgreement(),
   };
 }

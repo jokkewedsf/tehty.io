@@ -7,13 +7,16 @@ import { DEMO_USERS } from "./seed";
 import { TECHNICIANS } from "./schedule";
 import type { DemoDb } from "./types";
 import { defaultSettings, type CompanySettings, type Kind } from "./company-settings";
+import { AGREEMENT_TEMPLATES, accrual, creditYearStart, holidayDaysTaken, tesDays, tesTotal, type Agreement, type TesEntry } from "./tes";
+import { addDaysIso } from "./schedule";
 
 type Fail = (message: string, status?: number) => never;
 type Absence = { id: number; userId: number; kind: string; startDate: string; endDate: string; hoursPerDay: number | null; note: string | null; status: string;
   createdByName: string | null; decidedByName: string | null };
 type Expense = { id: number; userId: number; projectId: number | null; date: string; kind: string; quantity: number; unitPrice: number; amount: number;
   description: string | null; route: string | null; status: string; createdByName: string | null; decidedByName: string | null };
-type Pay = { userId: number; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null; dailyHours: number; wageGroup: string | null; taxNumber?: string | null };
+type Pay = { userId: number; employeeNumber: string | null; hourlyWage: number | null; hourlyCost: number | null; dailyHours: number; wageGroup: string | null; taxNumber?: string | null;
+  employmentStart?: string | null };
 type Rates = { kmRate: number; dailyFull: number; dailyPartial: number; meal: number };
 type ApiKey = { id: number; name: string; prefix: string; access: string; createdByName: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null;
   expiresAt?: string | null };
@@ -25,8 +28,53 @@ export type DemoJobi = { absences: Absence[]; expenses: Expense[]; pay: Pay[]; r
 
 /** The demo company's settings (Asetukset). */
 export function demoSettings(db: DemoDb): CompanySettings {
-  // Settings saved before a part existed (e.g. sms) get that part's defaults.
-  return { ...defaultSettings(), ...(state(db).settings ?? {}) };
+  // Settings saved before a part existed (e.g. sms) get that part's defaults. The demo company is on the
+  // building services agreement, with made-up euro supplements to show the arithmetic.
+  return { ...defaultSettings(), agreement: DEMO_AGREEMENT, ...(state(db).settings ?? {}) };
+}
+
+const DEMO_AGREEMENT: Agreement = {
+  ...AGREEMENT_TEMPLATES.find((t) => t.id === "BUILDING_SERVICES")!.values, template: "BUILDING_SERVICES",
+  eveningEuro: 1.2, nightEuro: 2.4, payrollCodes: { OT1: "1050", OT2: "1100", SUNDAY: "1200" },
+};
+
+/** Demo technicians' employment start dates (Palkat > Työsuhteen alkupäivä) until the user sets one. */
+const DEMO_EMPLOYMENT: Record<number, string> = { 2: "2019-03-01", 3: "2022-08-15", 4: "2026-01-12", 5: "2024-05-02" };
+
+/**
+ * Approved hours for the demo's payroll history, made up on the fly and used only for supplements and
+ * holidays: a working day 7.00–15.00 for each technician since the previous holiday credit year began, now and then a long day
+ * into the evening, some Saturdays, and three weeks of summer holiday. The demo's own hours come on top.
+ */
+function payrollHistory(today: string): { entries: Map<number, TesEntry[]>; vacations: Map<number, [string, string]> } {
+  const entries = new Map<number, TesEntry[]>();
+  const vacations = new Map<number, [string, string]>();
+  // From the start of the previous holiday credit year, so both years' holidays can be shown.
+  const start = `${Number(creditYearStart(today).slice(0, 4)) - 1}-04-01`;
+  TECHNICIANS.forEach((tech, index) => {
+    const year = Number(creditYearStart(today).slice(0, 4));
+    const first = addDaysIso(`${year}-06-29`, index * 7);
+    const vacation: [string, string] = [first, addDaysIso(first, 20)];
+    // A newcomer (started this year) has no summer holiday yet.
+    if ((DEMO_EMPLOYMENT[tech.id] ?? "") < first.slice(0, 4)) vacations.set(tech.id, vacation);
+    const list: TesEntry[] = [];
+    let n = 0;
+    for (let d = start > (DEMO_EMPLOYMENT[tech.id] ?? start) ? start : DEMO_EMPLOYMENT[tech.id]; d < today; d = addDaysIso(d, 1)) {
+      if (vacations.has(tech.id) && d >= vacation[0] && d <= vacation[1]) continue;
+      const weekday = new Date(`${d}T00:00:00Z`).getUTCDay();
+      if (weekday === 0) continue;
+      n++;
+      if (weekday === 6) {
+        if ((n + index) % 9 === 0) list.push({ date: d, start: "08:00", end: "13:00", hours: 5 });
+        continue;
+      }
+      if ((n + index) % 11 === 0) list.push({ date: d, start: "07:00", end: "19:30", hours: 12 });
+      else if ((n + index) % 5 === 0) list.push({ date: d, start: "07:00", end: "17:00", hours: 9.5 });
+      else list.push({ date: d, start: "07:00", end: "15:00", hours: 7.5 });
+    }
+    entries.set(tech.id, list);
+  });
+  return { entries, vacations };
 }
 
 const ABSENCE_KINDS: Record<string, string> = { SICK: "Sairauspoissaolo", CHILD_SICK: "Lapsen sairaus", HOLIDAY: "Vuosiloma", TIME_OFF: "Vapaa (pekkas/liukuma)", UNPAID: "Palkaton vapaa", OTHER: "Muu poissaolo" };
@@ -226,7 +274,8 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       return { handled: true, result: people().map((p) => {
         const row = s.pay.find((x) => x.userId === p.id);
         return { userId: p.id, name: p.name, email: p.email, role: p.role, employeeNumber: row?.employeeNumber ?? null, hourlyWage: row?.hourlyWage ?? null,
-          hourlyCost: row?.hourlyCost ?? null, dailyHours: row?.dailyHours ?? 7.5, wageGroup: row?.wageGroup ?? null, taxNumber: row?.taxNumber ?? null };
+          hourlyCost: row?.hourlyCost ?? null, dailyHours: row?.dailyHours ?? 7.5, wageGroup: row?.wageGroup ?? null, taxNumber: row?.taxNumber ?? null,
+          employmentStart: row ? row.employmentStart ?? null : DEMO_EMPLOYMENT[p.id] ?? null };
       }) };
     }
     const payMatch = path.match(/^\/workforce\/pay\/(\d+)$/);
@@ -237,10 +286,55 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       if (daily < 0 || daily > 24) fail("Päivittäinen työaika 0–24 h.");
       const tax = text(record.taxNumber)?.replace(/\s/g, "") ?? null;
       if (tax && !/^\d{12}$/.test(tax)) fail("Veronumerossa on 12 numeroa.");
-      const row: Pay = { userId, employeeNumber: text(record.employeeNumber), hourlyWage: num(record.hourlyWage), hourlyCost: num(record.hourlyCost), dailyHours: daily, wageGroup: text(record.wageGroup), taxNumber: tax };
+      const row: Pay = { userId, employeeNumber: text(record.employeeNumber), hourlyWage: num(record.hourlyWage), hourlyCost: num(record.hourlyCost), dailyHours: daily, wageGroup: text(record.wageGroup), taxNumber: tax,
+        employmentStart: text(record.employmentStart) };
       s.pay = [...s.pay.filter((p) => p.userId !== userId), row];
       const person = people().find((p) => p.id === userId);
       return { handled: true, result: { ...row, name: person?.name ?? "", email: person?.email ?? "", role: person?.role ?? "TECHNICIAN" } };
+    }
+    if ((path === "/workforce/supplements" || path === "/workforce/holidays") && method === "GET") {
+      if (!office(me.role)) fail("Tämä kuuluu toimistolle.", 403);
+      const agreement = demoSettings(db).agreement;
+      if (agreement.template === "NONE") fail("Valitse ensin työehtosopimus kohdasta Asetukset > Työehtosopimus.", 409);
+      const today = new Date().toISOString().slice(0, 10);
+      const history = payrollHistory(today);
+      const own = (userId: number): TesEntry[] => [...(history.entries.get(userId) ?? []), ...db.timesheets
+        .filter((t) => (t.userId ?? 1) === userId && t.status === "APPROVED")
+        .map((t) => ({ date: t.workDate, start: t.startTime, end: t.endTime, hours: t.totalHours }))];
+      if (path === "/workforce/supplements") {
+        if (!from || !to || to < from) fail("Valitse jakso, enintään kaksi kuukautta.");
+        const monday = addDaysIso(from!, -((new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7));
+        const rows = people().map((p) => {
+          const days = tesDays(agreement, own(p.id).filter((e) => e.date >= monday && e.date <= to!)).filter((d) => d.date >= from!);
+          if (days.length === 0) return null;
+          const t = tesTotal(days);
+          return { userId: p.id, name: p.name, ...t, eveningEuro: round(t.evening * agreement.eveningEuro), nightEuro: round(t.night * agreement.nightEuro),
+            saturdayEuro: round(t.saturday * agreement.saturdayEuro) };
+        }).filter((row) => row !== null);
+        return { handled: true, result: rows.sort((a, b) => a!.name.localeCompare(b!.name, "fi")) };
+      }
+      const currentStart = creditYearStart(today);
+      const previousStart = `${Number(currentStart.slice(0, 4)) - 1}-04-01`;
+      const rows = people().filter((p) => p.role !== "READ_ONLY").map((p) => {
+        const row = s.pay.find((x) => x.userId === p.id);
+        const started = row ? row.employmentStart ?? null : DEMO_EMPLOYMENT[p.id] ?? null;
+        const worked = new Map<string, number>();
+        own(p.id).forEach((e) => worked.set(e.date, (worked.get(e.date) ?? 0) + e.hours));
+        const leave: [string, string][] = s.absences.filter((a) => a.userId === p.id && a.status === "APPROVED" && a.kind === "HOLIDAY").map((a) => [a.startDate, a.endDate]);
+        const vacation = history.vacations.get(p.id);
+        if (vacation) leave.push(vacation);
+        const equated = new Set(s.absences.filter((a) => a.userId === p.id && a.status === "APPROVED" && ["HOLIDAY", "SICK", "CHILD_SICK", "TIME_OFF"].includes(a.kind))
+          .flatMap((a) => weekdays(a.startDate, a.endDate)));
+        if (vacation) weekdays(vacation[0], vacation[1]).forEach((d) => equated.add(d));
+        const daily = row?.dailyHours ?? agreement.dailyHours;
+        const previous = accrual(agreement, previousStart, addDaysIso(currentStart, -1), worked, equated, daily, started);
+        const current = accrual(agreement, currentStart, today, worked, equated, daily, started);
+        const taken = leave.filter(([a, b]) => b >= currentStart && a <= today)
+          .reduce((sum, [a, b]) => sum + holidayDaysTaken(a < currentStart ? currentStart : a, b > today ? today : b), 0);
+        return { userId: p.id, name: p.name, employmentStart: started, perMonth: current.perMonth, previousYearEnd: previous.yearEnd, previousEarned: previous.earnedDays,
+          taken, left: previous.earnedDays - taken, currentYearStart: currentStart, currentFullMonths: current.fullMonths, currentEarned: current.earnedDays };
+      });
+      return { handled: true, result: rows.sort((a, b) => a.name.localeCompare(b.name, "fi")) };
     }
     if (path === "/workforce/rates" && method === "PUT") {
       if (me.role !== "OWNER") fail("Korvaustaksat muuttaa yrityksen omistaja.", 403);

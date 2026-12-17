@@ -44,6 +44,8 @@ public class IntegrationService {
     /** Field-injected so the constructor stays as it was. */
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.workforce.Workforce workforce;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.settings.CompanySettingsService companySettings;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.repositories.UserRepository users;
@@ -283,6 +285,39 @@ public class IntegrationService {
         }
         for (com.erp.backend.entities.User u : users.findByTenant(tenantId)) people.putIfAbsent(u.getId(), u);
         int extra = 0;
+        // Pay supplements under the company's collective agreement: a row per person, day and supplement, hours and
+        // (for the euro supplements) euros, with the payroll code set in Asetukset > Työehtosopimus.
+        var agreement = companySettings.get(tenantId).agreement();
+        if (agreement.inUse()) {
+            var codes = agreement.payrollCodes();
+            var supplementDays = workforce.supplementDays(tenantId, agreement, from, to);
+            for (var item : new java.util.TreeMap<>(supplementDays).entrySet()) {
+                var u = people.get(item.getKey());
+                var p = payRows.get(item.getKey());
+                for (var d : item.getValue()) {
+                    Object[][] parts = {
+                        {"OT1", "Ylityö " + agreement.overtimeFirstPercent().stripTrailingZeros().toPlainString() + " %", d.ot1(), null},
+                        {"OT2", "Ylityö " + agreement.overtimeLaterPercent().stripTrailingZeros().toPlainString() + " %", d.ot2(), null},
+                        {"WEEKLY_OT", "Viikkoylityö " + agreement.weeklyOvertimePercent().stripTrailingZeros().toPlainString() + " %", d.weeklyOt(), null},
+                        {"EVENING", "Iltatyölisä", d.evening(), agreement.eveningEuro()},
+                        {"NIGHT", "Yötyölisä", d.night(), agreement.nightEuro()},
+                        {"SATURDAY", "Lauantailisä", d.saturday(), agreement.saturdayEuro()},
+                        {"SUNDAY", "Sunnuntai- ja pyhätyö " + agreement.sundayPercent().stripTrailingZeros().toPlainString() + " %", d.sunday(), null},
+                    };
+                    for (Object[] part : parts) {
+                        java.math.BigDecimal h = (java.math.BigDecimal) part[2];
+                        if (h.signum() <= 0) continue;
+                        java.math.BigDecimal rate = (java.math.BigDecimal) part[3];
+                        if (rate != null && rate.signum() == 0) continue;
+                        csv.append(String.join(";", number.apply(item.getKey()), cell(u == null ? "" : (u.getFirstName() + " " + u.getLastName()).strip()),
+                            cell(u == null ? "" : u.getEmail()), d.date().format(fi), decimal(h), cell(codes.getOrDefault((String) part[0], (String) part[0])),
+                            cell((String) part[1]), "", "", "", rate == null ? "" : decimal(h.multiply(rate).setScale(2, java.math.RoundingMode.HALF_UP)),
+                            cell(p == null ? null : p.getWageGroup()))).append("\r\n");
+                        extra++;
+                    }
+                }
+            }
+        }
         var kinds = workforce.kindsOf(tenantId);
         for (var a : workforce.approvedAbsences(tenantId, from, to)) {
             var u = people.get(a.getUserId());

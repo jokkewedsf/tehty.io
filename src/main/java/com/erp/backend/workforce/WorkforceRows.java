@@ -107,6 +107,9 @@ public final class WorkforceRows {
         /** Veronumero: 12 digits, on the worker's Valtti card; needed for the construction site report. */
         @Column(name = "tax_number", length = 12)
         private String taxNumber;
+        /** Työsuhteen alkupäivä, for the holiday rate. */
+        @Column(name = "employment_start")
+        private LocalDate employmentStart;
         @Column(name = "hourly_wage", precision = 10, scale = 2)
         private BigDecimal hourlyWage;
         @Column(name = "hourly_cost", precision = 10, scale = 2)
