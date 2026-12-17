@@ -115,3 +115,18 @@ Ecom is Kenttä's closest rival among the established products: invoicing, proje
 - Urakkamaailma.fi publishes no API that we know of; a direct integration needs their cooperation. Until then the import works from the job email or page the company receives.
 - Google and Microsoft calendar sync need OAuth apps registered in Google Cloud and Microsoft Entra under the service's own accounts.
 - Sending real email needs an EU email provider account; until then emails go to an outbox table and the log.
+
+### Työehtosopimus (TES): supplements and annual holidays
+
+- **Settings:** Asetukset > Työehtosopimus stores `CompanySettings.Agreement`. The fields are the template name (NONE, LAW, CONSTRUCTION, BUILDING_SERVICES, ELECTRICAL, PROPERTY_SERVICES, TECHNOLOGY or CUSTOM) and the rules: daily and weekly hours, overtime percentages, evening and night windows with euros per hour, Saturday euros, the Sunday percentage, holiday days per month and holiday bonus, plus a payroll code for each supplement.
+- **Templates:** the templates live in the frontend (`lib/tes.ts`) and only fill in values. The server keeps the numbers, so the company can change any of them. Euro amounts start at 0, because they change every year in each agreement's pay tables.
+- **Arithmetic:** `tes/TesRules` (Java) and `lib/tes.ts` (demo) use the same rules.
+  - Daily overtime: first N hours, then the rest.
+  - Weekly overtime: normal hours over the weekly limit.
+  - Evening and night hours come from each entry's start and end time.
+  - Saturday is marked separately; Sundays, church holidays, May Day and Independence Day count as Sunday work.
+  - Holiday accrual follows the Annual Holidays Act: a full month is 14 days or 35 hours; the longer rate applies once employment has lasted a year by 31 March; fractions of a day round up.
+- **Data used:** only approved hours count. Holiday, sick leave, a child's sickness and time off count as days at work for accrual. Days taken are approved holiday absences, counted on Monday–Saturday.
+- **Where it shows:**
+  - Palkat shows supplements for the pay period and each person's holidays: earned by 31 March, taken, left, and accruing now. The employment start date is entered in Palkat.
+  - The payroll CSV gets one row per person, day and supplement, with hours and, for euro supplements, euros.

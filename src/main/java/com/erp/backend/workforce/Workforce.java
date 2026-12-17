@@ -67,10 +67,26 @@ public class Workforce {
     }
 
     public record PayView(Long userId, String name, String email, String role, String employeeNumber, BigDecimal hourlyWage, BigDecimal hourlyCost,
-                          BigDecimal dailyHours, String wageGroup, String taxNumber) {
+                          BigDecimal dailyHours, String wageGroup, String taxNumber, LocalDate employmentStart) {
     }
 
-    public record PayInput(String employeeNumber, BigDecimal hourlyWage, BigDecimal hourlyCost, BigDecimal dailyHours, String wageGroup, String taxNumber) {
+    public record PayInput(String employeeNumber, BigDecimal hourlyWage, BigDecimal hourlyCost, BigDecimal dailyHours, String wageGroup, String taxNumber,
+                           LocalDate employmentStart) {
+    }
+
+    /** A person's pay supplements over a period under the company's agreement, hours and euros. */
+    public record SupplementView(Long userId, String name, BigDecimal hours, BigDecimal normal, BigDecimal ot1, BigDecimal ot2, BigDecimal weeklyOt,
+                                 BigDecimal evening, BigDecimal night, BigDecimal saturday, BigDecimal sunday,
+                                 BigDecimal eveningEuro, BigDecimal nightEuro, BigDecimal saturdayEuro) {
+    }
+
+    /**
+     * A person's annual holidays: days earned in the credit year that ended (to be taken now), days
+     * taken since it ended, what is left, and the days accruing in the running credit year.
+     */
+    public record HolidayView(Long userId, String name, LocalDate employmentStart, BigDecimal perMonth,
+                              LocalDate previousYearEnd, int previousEarned, int taken, int left,
+                              LocalDate currentYearStart, int currentFullMonths, int currentEarned) {
     }
 
     public record RatesView(BigDecimal kmRate, BigDecimal dailyFull, BigDecimal dailyPartial, BigDecimal meal) {
@@ -274,6 +290,102 @@ public class Workforce {
             worked.subtract(target).setScale(2, RoundingMode.HALF_UP), claimed.setScale(2, RoundingMode.HALF_UP));
     }
 
+    // ---- collective agreement: supplements and holidays ----
+
+    private static final Set<String> EQUATED = Set.of("HOLIDAY", "SICK", "CHILD_SICK", "TIME_OFF");
+
+    /**
+     * Supplements (lisät) for everyone over a period, from approved hours under the company's
+     * agreement. Weekly overtime counts from the Monday of the first week, so a period starting
+     * mid-week sees the whole week.
+     */
+    @Transactional(readOnly = true)
+    public List<SupplementView> supplements(User user, LocalDate from, LocalDate to) {
+        requireOffice(user);
+        if (from == null || to == null || to.isBefore(from) || from.plusDays(62).isBefore(to)) throw bad("Valitse jakso, enintään kaksi kuukautta.");
+        Long tenantId = tenantOf(user);
+        var agreement = companySettings.get(tenantId).agreement();
+        if (!agreement.inUse()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Valitse ensin työehtosopimus kohdasta Asetukset > Työehtosopimus.");
+        Map<Long, List<com.erp.backend.tes.TesRules.Day>> days = supplementDays(tenantId, agreement, from, to);
+        List<SupplementView> out = new ArrayList<>();
+        for (User u : users.findByTenant(tenantId)) {
+            var list = days.get(u.getId());
+            if (list == null || list.isEmpty()) continue;
+            var t = com.erp.backend.tes.TesRules.total(list);
+            out.add(new SupplementView(u.getId(), name(u), t.hours(), t.normal(), t.ot1(), t.ot2(), t.weeklyOt(), t.evening(), t.night(), t.saturday(), t.sunday(),
+                money(t.evening().multiply(agreement.eveningEuro())), money(t.night().multiply(agreement.nightEuro())), money(t.saturday().multiply(agreement.saturdayEuro()))));
+        }
+        out.sort(Comparator.comparing(SupplementView::name, String.CASE_INSENSITIVE_ORDER));
+        return out;
+    }
+
+    /** Each person's days in the period split by the agreement (for the summary and the payroll file). */
+    public Map<Long, List<com.erp.backend.tes.TesRules.Day>> supplementDays(Long tenantId, com.erp.backend.settings.CompanySettings.Agreement agreement,
+                                                                           LocalDate from, LocalDate to) {
+        LocalDate monday = from.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Map<Long, List<com.erp.backend.tes.TesRules.Entry>> entries = new HashMap<>();
+        for (TimesheetEntry e : hours.findByTenantAndDateRange(tenantId, monday, to)) {
+            if (e.getUser() == null || e.getStatus() != TimesheetStatus.APPROVED) continue;
+            entries.computeIfAbsent(e.getUser().getId(), (id) -> new ArrayList<>())
+                .add(new com.erp.backend.tes.TesRules.Entry(e.getWorkDate(), e.getStartTime(), e.getEndTime(), e.getTotalHours()));
+        }
+        Map<Long, List<com.erp.backend.tes.TesRules.Day>> out = new HashMap<>();
+        entries.forEach((userId, list) -> out.put(userId, com.erp.backend.tes.TesRules.days(agreement, list).stream()
+            .filter((d) -> !d.date().isBefore(from)).toList()));
+        return out;
+    }
+
+    /** Annual holidays for everyone, as of a date (today by default). */
+    @Transactional(readOnly = true)
+    public List<HolidayView> holidays(User user, LocalDate asOf) {
+        requireOffice(user);
+        LocalDate today = asOf == null ? LocalDate.now() : asOf;
+        Long tenantId = tenantOf(user);
+        var agreement = companySettings.get(tenantId).agreement();
+        if (!agreement.inUse()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Valitse ensin työehtosopimus kohdasta Asetukset > Työehtosopimus.");
+        LocalDate currentStart = com.erp.backend.tes.TesRules.creditYearStart(today);
+        LocalDate previousStart = currentStart.minusYears(1);
+        Map<Long, Map<LocalDate, BigDecimal>> worked = new HashMap<>();
+        for (TimesheetEntry e : hours.findByTenantAndDateRange(tenantId, previousStart, today)) {
+            if (e.getUser() == null || e.getStatus() != TimesheetStatus.APPROVED || e.getTotalHours() == null) continue;
+            worked.computeIfAbsent(e.getUser().getId(), (id) -> new HashMap<>()).merge(e.getWorkDate(), e.getTotalHours(), BigDecimal::add);
+        }
+        List<WorkforceRows.Absence> away = absences.findByTenantId(tenantId).stream().filter((a) -> "APPROVED".equals(a.getStatus())).toList();
+        Map<Long, WorkforceRows.Pay> payRows = payRows(tenantId);
+        List<HolidayView> out = new ArrayList<>();
+        for (User u : users.findByTenant(tenantId)) {
+            if (u.getRole() == Role.READ_ONLY) continue;
+            var p = payRows.get(u.getId());
+            BigDecimal daily = p == null || p.getDailyHours() == null ? agreement.dailyHours() : p.getDailyHours();
+            LocalDate start = p == null ? null : p.getEmploymentStart();
+            Set<LocalDate> equated = new java.util.HashSet<>();
+            int taken = 0;
+            for (var a : away) {
+                if (!a.getUserId().equals(u.getId())) continue;
+                if (EQUATED.contains(a.getKind())) {
+                    for (LocalDate d = a.getStartDate(); !d.isAfter(a.getEndDate()); d = d.plusDays(1)) {
+                        if (d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY) equated.add(d);
+                    }
+                }
+                if ("HOLIDAY".equals(a.getKind()) && !a.getEndDate().isBefore(currentStart) && !a.getStartDate().isAfter(today)) {
+                    taken += com.erp.backend.tes.TesRules.holidayDaysTaken(a.getStartDate().isBefore(currentStart) ? currentStart : a.getStartDate(),
+                        a.getEndDate().isAfter(today) ? today : a.getEndDate());
+                }
+            }
+            var w = worked.getOrDefault(u.getId(), Map.of());
+            var previous = com.erp.backend.tes.TesRules.accrual(agreement, previousStart, currentStart.minusDays(1), w, equated, daily, start);
+            var current = com.erp.backend.tes.TesRules.accrual(agreement, currentStart, today, w, equated, daily, start);
+            out.add(new HolidayView(u.getId(), name(u), start, current.perMonth(), previous.yearEnd(), previous.earnedDays(), taken,
+                previous.earnedDays() - taken, currentStart, current.fullMonths(), current.earnedDays()));
+        }
+        out.sort(Comparator.comparing(HolidayView::name, String.CASE_INSENSITIVE_ORDER));
+        return out;
+    }
+
+    private static BigDecimal money(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
     // ---- pay details and rates ----
 
     @Transactional(readOnly = true)
@@ -286,7 +398,8 @@ public class Workforce {
         for (User u : users.findByTenant(tenantId)) {
             WorkforceRows.Pay p = rows.get(u.getId());
             out.add(new PayView(u.getId(), name(u), u.getEmail(), u.getRole().name(), p == null ? null : p.getEmployeeNumber(), p == null ? null : p.getHourlyWage(),
-                p == null ? null : p.getHourlyCost(), p == null ? new BigDecimal("7.50") : p.getDailyHours(), p == null ? null : p.getWageGroup(), p == null ? null : p.getTaxNumber()));
+                p == null ? null : p.getHourlyCost(), p == null ? new BigDecimal("7.50") : p.getDailyHours(), p == null ? null : p.getWageGroup(), p == null ? null : p.getTaxNumber(),
+                p == null ? null : p.getEmploymentStart()));
         }
         out.sort(Comparator.comparing(PayView::name, String.CASE_INSENSITIVE_ORDER));
         return out;
@@ -316,10 +429,13 @@ public class Workforce {
         String tax = input.taxNumber() == null ? null : input.taxNumber().replaceAll("\\s", "");
         if (tax != null && !tax.isEmpty() && !tax.matches("\\d{12}")) throw bad("Veronumerossa on 12 numeroa.");
         row.setTaxNumber(tax == null || tax.isEmpty() ? null : tax);
+        if (input.employmentStart() != null && input.employmentStart().isAfter(LocalDate.now().plusYears(1))) throw bad("Tarkista työsuhteen alkupäivä.");
+        row.setEmploymentStart(input.employmentStart());
         row.setUpdatedAt(Instant.now());
         pay.save(row);
         audit.record("pay.update", "User", userId, name(person));
-        return new PayView(userId, name(person), person.getEmail(), person.getRole().name(), row.getEmployeeNumber(), row.getHourlyWage(), row.getHourlyCost(), row.getDailyHours(), row.getWageGroup(), row.getTaxNumber());
+        return new PayView(userId, name(person), person.getEmail(), person.getRole().name(), row.getEmployeeNumber(), row.getHourlyWage(), row.getHourlyCost(), row.getDailyHours(), row.getWageGroup(), row.getTaxNumber(),
+            row.getEmploymentStart());
     }
 
     @Transactional(readOnly = true)

@@ -91,7 +91,20 @@ public class CompanySettingsService {
         p = new CompanySettings.Payroll(p.payPeriod() == null ? "MONTH" : p.payPeriod(), blank(p.payPeriodStart()), p.flexPeriod() == null ? "MONTH" : p.flexPeriod());
         var k = s.kinds() == null ? d.kinds() : s.kinds();
         k = new CompanySettings.Kinds(withBuiltIns(k.absences(), CompanySettings.DEFAULT_ABSENCES), withBuiltIns(k.expenses(), CompanySettings.DEFAULT_EXPENSES));
-        return new CompanySettings(i, t, c, j, sms, reviews, permissions, p, k);
+        var a = s.agreement() == null ? d.agreement() : s.agreement();
+        var da = d.agreement();
+        a = new CompanySettings.Agreement(a.template() == null ? "NONE" : a.template(), or(a.dailyHours(), da.dailyHours()), or(a.weeklyHours(), da.weeklyHours()),
+            or(a.overtimeFirstHours(), da.overtimeFirstHours()), or(a.overtimeFirstPercent(), da.overtimeFirstPercent()), or(a.overtimeLaterPercent(), da.overtimeLaterPercent()),
+            or(a.weeklyOvertimePercent(), da.weeklyOvertimePercent()), a.eveningStart() == null ? da.eveningStart() : a.eveningStart(),
+            a.eveningEnd() == null ? da.eveningEnd() : a.eveningEnd(), or(a.eveningEuro(), BigDecimal.ZERO), a.nightStart() == null ? da.nightStart() : a.nightStart(),
+            a.nightEnd() == null ? da.nightEnd() : a.nightEnd(), or(a.nightEuro(), BigDecimal.ZERO), or(a.saturdayEuro(), BigDecimal.ZERO),
+            or(a.sundayPercent(), da.sundayPercent()), or(a.holidayDays(), da.holidayDays()), or(a.holidayDaysLong(), da.holidayDaysLong()),
+            or(a.holidayBonusPercent(), BigDecimal.ZERO), a.payrollCodes() == null ? Map.of() : a.payrollCodes());
+        return new CompanySettings(i, t, c, j, sms, reviews, permissions, p, k, a);
+    }
+
+    private static BigDecimal or(BigDecimal value, BigDecimal fallback) {
+        return value == null ? fallback : value;
     }
 
     /** A stored list keeps its order and choices; built-in kinds it lacks are added, switched on. */
@@ -167,7 +180,37 @@ public class CompanySettingsService {
         var kinds = new CompanySettings.Kinds(kinds(s.kinds().absences(), CompanySettings.DEFAULT_ABSENCES, "poissaolo"),
             kinds(s.kinds().expenses(), CompanySettings.DEFAULT_EXPENSES, "kulukorvaus"));
         return new CompanySettings(invoicing, timeRules, calendar, jobs, sms, new CompanySettings.Reviews(reviewUrl), s.permissions(),
-            new CompanySettings.Payroll(payroll.payPeriod(), anchor, payroll.flexPeriod()), kinds);
+            new CompanySettings.Payroll(payroll.payPeriod(), anchor, payroll.flexPeriod()), kinds, agreement(s.agreement()));
+    }
+
+    static final Set<String> AGREEMENTS = Set.of("NONE", "LAW", "CONSTRUCTION", "BUILDING_SERVICES", "ELECTRICAL", "PROPERTY_SERVICES", "TECHNOLOGY", "CUSTOM");
+
+    private static CompanySettings.Agreement agreement(CompanySettings.Agreement a) {
+        if (!AGREEMENTS.contains(a.template())) throw bad("Tuntematon työehtosopimuksen pohja.");
+        range(a.dailyHours(), 1, 24, "Säännöllinen työaika päivässä 1–24 h.");
+        range(a.weeklyHours(), 1, 80, "Säännöllinen työaika viikossa 1–80 h.");
+        range(a.overtimeFirstHours(), 0, 24, "Ensimmäisten ylityötuntien määrä 0–24 h.");
+        for (BigDecimal percent : new BigDecimal[] {a.overtimeFirstPercent(), a.overtimeLaterPercent(), a.weeklyOvertimePercent(), a.sundayPercent()}) {
+            range(percent, 0, 300, "Korotusprosentti 0–300 %.");
+        }
+        for (BigDecimal euro : new BigDecimal[] {a.eveningEuro(), a.nightEuro(), a.saturdayEuro()}) range(euro, 0, 100, "Tuntilisä 0–100 € tunnilta.");
+        if (!time(a.eveningStart()) || !time(a.eveningEnd()) || !time(a.nightStart()) || !time(a.nightEnd())) throw bad("Anna ilta- ja yötyön ajat muodossa HH:MM.");
+        range(a.holidayDays(), 0, 5, "Lomapäiviä kuukaudessa 0–5.");
+        range(a.holidayDaysLong(), 0, 5, "Lomapäiviä kuukaudessa 0–5.");
+        range(a.holidayBonusPercent(), 0, 100, "Lomaraha 0–100 % lomapalkasta.");
+        Map<String, String> codes = new LinkedHashMap<>();
+        a.payrollCodes().forEach((key, value) -> {
+            if (!CompanySettings.SUPPLEMENTS.contains(key)) throw bad("Tuntematon lisä: " + key);
+            String code = blank(value);
+            if (code != null) codes.put(key, code.length() > 20 ? code.substring(0, 20) : code);
+        });
+        return new CompanySettings.Agreement(a.template(), a.dailyHours(), a.weeklyHours(), a.overtimeFirstHours(), a.overtimeFirstPercent(), a.overtimeLaterPercent(),
+            a.weeklyOvertimePercent(), a.eveningStart(), a.eveningEnd(), a.eveningEuro(), a.nightStart(), a.nightEnd(), a.nightEuro(), a.saturdayEuro(),
+            a.sundayPercent(), a.holidayDays(), a.holidayDaysLong(), a.holidayBonusPercent(), codes);
+    }
+
+    private static void range(BigDecimal value, int min, int max, String message) {
+        if (value.compareTo(BigDecimal.valueOf(min)) < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0) throw bad(message);
     }
 
     private static List<CompanySettings.Kind> kinds(List<CompanySettings.Kind> list, List<CompanySettings.Kind> builtIns, String what) {

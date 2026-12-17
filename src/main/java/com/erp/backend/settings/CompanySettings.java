@@ -9,7 +9,7 @@ import java.util.Map;
  * that never opens the settings works as before. Stored as JSON (company_settings).
  */
 public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs, Sms sms, Reviews reviews,
-                              Permissions permissions, Payroll payroll, Kinds kinds) {
+                              Permissions permissions, Payroll payroll, Kinds kinds, Agreement agreement) {
 
     /** Invoices: a second bank account, website, default late-payment interest and purchase margin, trade names. */
     public record Invoicing(String secondIban, String secondBic, String website, BigDecimal lateInterest, BigDecimal purchaseMarginPercent,
@@ -67,6 +67,37 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
     public record Kind(String code, String label, String payrollCode, boolean enabled) {
     }
 
+    /**
+     * Työehtosopimus: the rules that turn approved hours into pay supplements (lisät) and holiday
+     * accrual. {@code template} names the collective agreement the values came from (NONE: not in use,
+     * nothing is calculated); the company can adjust every value. Overtime: the first
+     * {@code overtimeFirstHours} over the daily hours at {@code overtimeFirstPercent}, the rest at
+     * {@code overtimeLaterPercent}; normal hours over the weekly hours at {@code weeklyOvertimePercent}.
+     * Evening and night hours (from the entry's start and end time) and Saturday hours earn euros per
+     * hour; Sunday and church holiday hours {@code sundayPercent}. Holidays: days per full month (2,
+     * or {@code holidayDaysLong} once employment has lasted a year by 31 March), holiday bonus
+     * (lomaraha) as a percentage of holiday pay. {@code payrollCodes} maps OT1, OT2, WEEKLY_OT,
+     * EVENING, NIGHT, SATURDAY and SUNDAY to the payroll system's codes (palkkalaji).
+     */
+    public record Agreement(String template, BigDecimal dailyHours, BigDecimal weeklyHours,
+                            BigDecimal overtimeFirstHours, BigDecimal overtimeFirstPercent, BigDecimal overtimeLaterPercent, BigDecimal weeklyOvertimePercent,
+                            String eveningStart, String eveningEnd, BigDecimal eveningEuro, String nightStart, String nightEnd, BigDecimal nightEuro,
+                            BigDecimal saturdayEuro, BigDecimal sundayPercent,
+                            BigDecimal holidayDays, BigDecimal holidayDaysLong, BigDecimal holidayBonusPercent, Map<String, String> payrollCodes) {
+        public boolean inUse() {
+            return template != null && !"NONE".equals(template);
+        }
+    }
+
+    public static final List<String> SUPPLEMENTS = List.of("OT1", "OT2", "WEEKLY_OT", "EVENING", "NIGHT", "SATURDAY", "SUNDAY");
+
+    /** Not in use; the numbers are the Working Hours Act and Annual Holidays Act, ready when a template is picked. */
+    public static Agreement defaultAgreement() {
+        return new Agreement("NONE", new BigDecimal("8"), new BigDecimal("40"), new BigDecimal("2"), new BigDecimal("50"), new BigDecimal("100"),
+            new BigDecimal("50"), "18:00", "22:00", BigDecimal.ZERO, "22:00", "06:00", BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("100"),
+            new BigDecimal("2"), new BigDecimal("2.5"), BigDecimal.ZERO, Map.of());
+    }
+
     public static final List<Kind> DEFAULT_ABSENCES = List.of(
         new Kind("SICK", "Sairauspoissaolo", null, true), new Kind("CHILD_SICK", "Lapsen sairaus", null, true),
         new Kind("HOLIDAY", "Vuosiloma", null, true), new Kind("TIME_OFF", "Vapaa (pekkas/liukuma)", null, true),
@@ -90,6 +121,7 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
             new Reviews(null),
             new Permissions(true, true, true),
             new Payroll("MONTH", null, "MONTH"),
-            new Kinds(DEFAULT_ABSENCES, DEFAULT_EXPENSES));
+            new Kinds(DEFAULT_ABSENCES, DEFAULT_EXPENSES),
+            defaultAgreement());
     }
 }

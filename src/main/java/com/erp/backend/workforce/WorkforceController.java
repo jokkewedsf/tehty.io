@@ -92,6 +92,19 @@ public class WorkforceController {
         return workforce.balance(user, userId, from, to);
     }
 
+    @GetMapping("/supplements")
+    public List<Workforce.SupplementView> supplements(@AuthenticationPrincipal User user,
+                                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return workforce.supplements(user, from, to);
+    }
+
+    @GetMapping("/holidays")
+    public List<Workforce.HolidayView> holidays(@AuthenticationPrincipal User user,
+                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return workforce.holidays(user, asOf);
+    }
+
     @GetMapping("/pay")
     public List<Workforce.PayView> pay(@AuthenticationPrincipal User user) {
         return workforce.pay(user);
