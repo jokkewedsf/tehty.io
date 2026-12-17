@@ -14,7 +14,7 @@ const STEPS: Step[] = [
     text: "Tarjous lasketaan työlajien hinnoista ja materiaaleista. Asiakas hyväksyy sen omasta linkistään, ja hyväksytystä tarjouksesta syntyy työ yhdellä napilla." },
   { section: "Työt", target: ".module-list", title: "Kaikki työt yhdessä paikassa",
     text: "Avaa työ: välilehdillä ovat tunnit ja materiaalit, laskutus (maksuerät ja lisätyöt) sekä kustannusseuranta Talo80-riveittäin." },
-  { section: "Aikataulu", target: ".cal-layout", title: "Aikataulu ja asentajat",
+  { section: "Aikataulu", target: ".cal-layout", title: "Kalenterit ja asentajat",
     text: "Vedä työ asentajalle viikkokalenterissa. Päällekkäiset käynnit näkyvät heti, ja asentaja näkee ne omassa päivässään." },
   { section: "Oma päivä", target: ".day-page", title: "Asentajan puhelin",
     text: "Asentaja näkee päivän käynnit, navigoi kohteeseen, ottaa ajan, kuittaa tarkistuslistan, ottaa kuvat ja kirjaa lisätyön, jonka asiakas hyväksyy omasta linkistään." },

@@ -117,7 +117,7 @@ export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (sec
       <div className="lower-grid">
         <section className="panel">
           <div className="panel-heading"><div><p className="section-kicker">{new Date().toLocaleDateString("fi-FI", { weekday: "long", day: "numeric", month: "numeric" })}</p><h2>Tänään työmailla</h2></div>
-            <button className="ghost-button small-button" type="button" onClick={() => onOpen("Aikataulu")}>Aikataulu</button></div>
+            <button className="ghost-button small-button" type="button" onClick={() => onOpen("Aikataulu")}>Kalenteri</button></div>
           {todays.length === 0 && !projects.loading && <p className="empty-state">Ei ajoitettuja käyntejä tänään.</p>}
           <div className="today-list">
             {todays.map((project) => (

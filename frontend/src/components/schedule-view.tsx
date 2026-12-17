@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { request } from "@/lib/api";
 import { labelStatus } from "@/lib/labels";
@@ -8,7 +8,6 @@ import { todayIso } from "@/lib/money";
 import {
   DAY_END_MIN,
   DAY_START_MIN,
-  addDaysIso,
   blockGeometry,
   conflicts,
   formatClock,
@@ -29,6 +28,8 @@ import type { CompanySettings } from "@/lib/company-settings";
 import type { Customer, Project } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { useSave } from "@/lib/use-save";
+import { monthName, saveView, savedView, stepCursor, visibleRange, type CalendarView } from "@/lib/calendar-views";
+import { CalendarViewMenu, ListView, MonthView, TimelineView } from "./calendar-views";
 import { StateMessage, StatusBadge } from "./ui";
 
 const COLUMNS = [
@@ -48,7 +49,10 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
   const colorOf = (name: string | null | undefined) => categories.find((item) => item.name === name)?.color ?? null;
   const save = useSave(projects.reload);
   const [cursor, setCursor] = useState(todayIso());
-  const [mode, setMode] = useState<"week" | "day" | "board">("week");
+  const [mode, setModeState] = useState<CalendarView>("week");
+  // The view the user chose last on this device (read after mount: the page is a static export).
+  useEffect(() => { setModeState(savedView()); }, []);
+  const setMode = (view: CalendarView) => { setModeState(view); saveView(view); };
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [draftEnd, setDraftEnd] = useState<{ id: number; end: string } | null>(null);
   const query = search.trim().toLowerCase();
@@ -61,7 +65,7 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
   const week = weekDates(cursor);
   const { week: weekNumber } = isoWeek(cursor);
   // Busy times from people's own connected calendars (times only), for the dates on screen.
-  const [rangeStart, rangeEnd] = mode === "day" ? [cursor, addDaysIso(cursor, 1)] : [week[0], addDaysIso(week[6], 1)];
+  const [rangeStart, rangeEnd] = visibleRange(mode, cursor);
   const busyData = useData<BusyTime[]>(`/calendar/busy?from=${encodeURIComponent(new Date(`${rangeStart}T00:00:00`).toISOString())}&to=${encodeURIComponent(new Date(`${rangeEnd}T00:00:00`).toISOString())}`);
   const busy = (busyData.data ?? []).map((slot) => ({ userId: slot.userId, start: localStamp(slot.start), end: localStamp(slot.end) }));
 
@@ -82,6 +86,16 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
     const project = jobs.find((item) => item.id === id);
     if (!project) return;
     persist(project, placeVisit(project, { technicianId, date, startMinutes }));
+    setSelectedId(id);
+  };
+
+  /** Moves a visit to another day (and person), keeping its time of day; an unscheduled job starts at 8. */
+  const moveToDay = (id: number, technicianId: number | null, date: string) => {
+    const project = jobs.find((item) => item.id === id);
+    const tech = technicianId ?? project?.technicianId ?? techs[0]?.id;
+    if (!project || !tech) return;
+    const startMinutes = project.scheduledStart ? stampMinutes(project.scheduledStart) : 8 * 60;
+    persist(project, placeVisit(project, { technicianId: tech, date, startMinutes }));
     setSelectedId(id);
   };
 
@@ -111,19 +125,15 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
     <div className="page-content calendar-page">
       <div className="module-heading">
         <div>
-          <p className="eyebrow">Aikataulu · viikko {weekNumber}</p>
-          <h1>{mode === "day" ? "Päivä" : "Viikkokalenteri"}</h1>
-          <p className="subheading">Vedä työ asentajalle. Ruudukko on 30 minuuttia, kello 7–18.</p>
+          <p className="eyebrow">Kalenterit · {mode === "month" ? monthName(cursor) : `viikko ${weekNumber}`}</p>
+          <h1>{TITLES[mode]}</h1>
+          <p className="subheading">{HINTS[mode]}</p>
         </div>
         <div className="cal-toolbar">
-          <div className="invoice-filters" role="group" aria-label="Näkymä">
-            {([["week", "Viikko"], ["day", "Päivä"], ["board", "Taulu"]] as const).map(([id, label]) => (
-              <button className={mode === id ? "active" : ""} type="button" key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
-            ))}
-          </div>
-          <button className="icon-button" type="button" aria-label="Edellinen" onClick={() => setCursor((value) => addDaysIso(value, mode === "week" ? -7 : -1))}><ChevronLeft size={18} /></button>
+          <CalendarViewMenu value={mode} onChange={setMode} />
+          <button className="icon-button" type="button" aria-label="Edellinen" onClick={() => setCursor((value) => stepCursor(mode, value, -1))}><ChevronLeft size={18} /></button>
           <button className="ghost-button" type="button" onClick={() => setCursor(todayIso())}>Tänään</button>
-          <button className="icon-button" type="button" aria-label="Seuraava" onClick={() => setCursor((value) => addDaysIso(value, mode === "week" ? 7 : 1))}><ChevronRight size={18} /></button>
+          <button className="icon-button" type="button" aria-label="Seuraava" onClick={() => setCursor((value) => stepCursor(mode, value, 1))}><ChevronRight size={18} /></button>
         </div>
       </div>
       <StateMessage loading={projects.loading || technicians.loading} error={projects.error || technicians.error} empty={!projects.loading && jobs.length === 0} onRetry={() => void projects.reload()} />
@@ -134,7 +144,7 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
       {mode === "board" ? (
         <StatusBoard jobs={jobs} onMove={(id, status) => void save.run(async () => { await request("PUT", `/projects/${id}`, { status }); })} />
       ) : (
-        <div className={selected ? "cal-layout with-panel" : "cal-layout"}>
+        <div className={`cal-layout${selected ? " with-panel" : ""}${mode === "month" || mode === "timeline" || mode === "list" ? " stacked" : ""}`}>
           <aside className="panel unscheduled">
             <h2>Ajoittamattomat</h2>
             {jobs.filter((project) => !isScheduled(project)).map((project) => (
@@ -146,8 +156,16 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
             ))}
             {jobs.filter((project) => !isScheduled(project)).length === 0 && <p className="subheading">Kaikki työt on ajoitettu.</p>}
           </aside>
-          <div className="cal-desktop">
-            {mode === "week" ? (
+          <div className={mode === "list" || mode === "month" ? "cal-desktop on-phone" : "cal-desktop"}>
+            {mode === "month" ? (
+              <MonthView cursor={cursor} jobs={jobs} techs={techs} colorOf={colorOf} onSelect={setSelectedId}
+                onOpenDay={(date) => { setCursor(date); setMode("day"); }} onDropDate={(id, date) => moveToDay(id, null, date)} />
+            ) : mode === "timeline" ? (
+              <TimelineView cursor={cursor} jobs={jobs} techs={techs} colorOf={colorOf} onSelect={setSelectedId}
+                onDropDay={(id, technicianId, date) => moveToDay(id, technicianId, date)} />
+            ) : mode === "list" ? (
+              <ListView cursor={cursor} jobs={jobs} techs={techs} colorOf={colorOf} onSelect={setSelectedId} />
+            ) : mode === "week" ? (
               <div className="cal-week">
                 <div className="cal-week-head">
                   <span />
@@ -236,7 +254,7 @@ export function DispatchSchedule({ search, onOpenJob }: { search: string; onOpen
               {categories.map((item) => <li key={item.name}><i className="category-dot" style={{ background: item.color }} aria-hidden="true" />{item.name}</li>)}
             </ul>
           )}
-          <div className="agenda">
+          <div className={mode === "list" || mode === "month" ? "agenda off" : "agenda"}>
             <p className="section-kicker">{weekdayShort(cursor)} {cursor}{holidayName(cursor) ? ` · ${holidayName(cursor)}` : ""}</p>
             {techs.map((tech) => {
               const dayJobs = jobs.filter((project) => project.technicianId === tech.id && project.scheduledStart && stampDate(project.scheduledStart) === cursor)
@@ -294,6 +312,19 @@ function StatusBoard({ jobs, onMove }: { jobs: Project[]; onMove: (id: number, s
     </div>
   );
 }
+
+const TITLES: Record<CalendarView, string> = {
+  day: "Päivä", week: "Viikko", month: "Kuukausi", timeline: "Aikajana", list: "Tulevat käynnit", board: "Taulu",
+};
+
+const HINTS: Record<CalendarView, string> = {
+  day: "Vedä työ asentajalle ja venytä kestoa. Ruudukko on 30 minuuttia, kello 7–18.",
+  week: "Vedä työ asentajan päivälle. Päivän otsikosta aukeaa päivänäkymä.",
+  month: "Vedä käynti toiselle päivälle. Päivän numerosta aukeaa päivänäkymä.",
+  timeline: "Neljä viikkoa asentajittain. Pitkät työt näkyvät palkkeina, vedä toiselle päivälle tai asentajalle.",
+  list: "Seuraavan kahden viikon käynnit päivittäin.",
+  board: "Työt tilan mukaan. Vedä kortti toiseen sarakkeeseen.",
+};
 
 function techName(techs: Technician[], id: number | null) {
   return techs.find((tech) => tech.id === id)?.name ?? "Ei asentajaa";
