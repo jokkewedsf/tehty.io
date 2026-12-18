@@ -145,9 +145,9 @@ export function BillingStatusCard({ projectId, canMark, version, onChanged, onCr
               }}>Merkitse laskutetuksi</button>
             )}
           </div>
-          {canMark && data.state === "TO_BILL" && <p className="hint">&quot;Merkitse laskutetuksi&quot; on töille, jotka laskutettiin muualla.</p>}
+          {canMark && data.state === "TO_BILL" && data.billingMode !== "FIXED_PRICE" && <p className="hint">&quot;Merkitse laskutetuksi&quot; on töille, jotka laskutettiin muualla.</p>}
           {(ai.can("INVOICE_CHECK") || ai.can("WORK_DESCRIPTION")) && (
-            <div className="hub-actions">
+            <div className="hub-actions ai-stack">
               {ai.can("INVOICE_CHECK") && <AiButton label="Tarkista ennen laskutusta" onClick={() => setAiOpen("check")} />}
               {ai.can("WORK_DESCRIPTION") && <AiButton label="Kuvaus laskulle" onClick={() => setAiOpen("text")} />}
             </div>
