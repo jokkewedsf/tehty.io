@@ -172,4 +172,40 @@ public class Project {
 
     /** For fixed-price jobs: share of the price that is work, for the household tax credit. */
     private Integer workSharePercent;
+
+    // ---- Jobi's project form (V50) ----
+    /** Sopimuksen arvo (Arvo): what the job is worth to the customer, apart from the cost budget. */
+    @Column(name = "contract_value", precision = 14, scale = 2)
+    private BigDecimal contractValue;
+    /** Projektinumero: the customer's or the company's own number for the job (the code stays TY-…). */
+    @Column(name = "project_number", length = 60)
+    private String projectNumber;
+    /** Toimitusaika. */
+    @Column(name = "delivery_date")
+    private LocalDate deliveryDate;
+    /** Laskutusviite: the buyer's reference, put on the job's invoices. */
+    @Column(name = "buyer_reference", length = 70)
+    private String buyerReference;
+    /** Ostolaskuviite: the reference suppliers put on purchase invoices; an incoming e-invoice with it is booked to the job. */
+    @Column(name = "purchase_reference", length = 70)
+    private String purchaseReference;
+    /** Työlajien rajaus: work type ids hours may be logged with, comma-separated; empty = all. */
+    @Column(name = "allowed_work_types", length = 500)
+    private String allowedWorkTypes;
+    /** Seurantakoodit / dimensiot as JSON: [{"name":"Kustannuspaikka","value":"120"}]. */
+    @Column(name = "tracking_codes", length = 2000)
+    private String trackingCodes;
+    /** Työnjohtaja (a user); the project manager is projectManager. */
+    @Column(name = "foreman_id")
+    private Long foremanId;
+    /** On-site contact phone and e-mail (Yhteystiedot). */
+    @Column(name = "contact_phone", length = 40)
+    private String contactPhone;
+    @Column(name = "contact_email", length = 200)
+    private String contactEmail;
+    /** The job's own purchase margin and how it is counted (MARKUP or MARGIN); before the customer's. */
+    @Column(name = "purchase_margin_percent", precision = 6, scale = 2)
+    private BigDecimal purchaseMarginPercent;
+    @Column(name = "margin_method", length = 10)
+    private String marginMethod;
 }

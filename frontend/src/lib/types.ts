@@ -145,6 +145,24 @@ export type Project = {
   parentId?: number | null;
   parentCode?: string | null;
   parentName?: string | null;
+  /** Jobi's project form: value, numbers, references, allowed work types, tracking codes, people, contact, margin. */
+  details?: ProjectDetails;
+};
+
+export type ProjectDetails = {
+  contractValue: number | null;
+  projectNumber: string | null;
+  deliveryDate: string | null;
+  buyerReference: string | null;
+  purchaseReference: string | null;
+  allowedWorkTypes: number[];
+  trackingCodes: { name: string; value: string }[];
+  projectManagerId: number | null;
+  foremanId: number | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  purchaseMarginPercent: number | null;
+  marginMethod: "MARKUP" | "MARGIN" | null;
 };
 
 export type Task = {

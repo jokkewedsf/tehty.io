@@ -46,6 +46,8 @@ public class IntegrationService {
     private com.erp.backend.workforce.Workforce workforce;
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.settings.CompanySettingsService companySettings;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.repositories.ProjectRepository projects;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.repositories.UserRepository users;
@@ -228,7 +230,20 @@ public class IntegrationService {
                 }
             }
         }
-        String message = linked ? "Yhdistetty tilaukseen " + read.orderNumber() : read.orderNumber() != null ? "Tilausta " + read.orderNumber() + " ei löytynyt" : "Tallennettu";
+        // Ostolaskuviite: an invoice carrying a job's purchase reference (or its TY- code) is booked to that job in full.
+        String booked = null;
+        if (!linked && read.orderNumber() != null) {
+            String ref = read.orderNumber().strip();
+            var job = projects.findByTenantId(tenantId).stream()
+                .filter((j) -> ref.equalsIgnoreCase(j.getPurchaseReference()) || ref.equalsIgnoreCase(j.getCode())).findFirst().orElse(null);
+            if (job != null && created.getNetAmount() != null && created.getNetAmount().signum() > 0) {
+                purchaseInvoices.allocate(tenantId, created.getId(), new PurchaseInvoiceService.AllocationRequest(job.getId(), null, created.getNetAmount(),
+                    created.getDescription(), null, null));
+                booked = job.getCode();
+            }
+        }
+        String message = linked ? "Yhdistetty tilaukseen " + read.orderNumber() : booked != null ? "Kohdistettu työlle " + booked
+            : read.orderNumber() != null ? "Tilausta tai työtä viitteellä " + read.orderNumber() + " ei löytynyt" : "Tallennettu";
         log(tenantId, provider, "IN", "PURCHASE_INVOICE", created.getId(), read.invoiceNumber(), "DONE", message, fileName, name(user));
         return new Imported(created.getId(), created.getSupplierName(), created.getInvoiceNumber(), created.getNetAmount(), read.orderNumber(), linked, message);
     }

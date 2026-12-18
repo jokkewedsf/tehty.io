@@ -30,6 +30,7 @@ import { OrdersPanel } from "./orders-panel";
 import { SurveyCard } from "./survey-card";
 import { CustomerFields, customerBody } from "./customer-form";
 import { CustomerContactsEditor } from "./customer-contacts";
+import { JobEditFields, jobBody } from "./job-form";
 import { InvoiceDraftEditor, NewInvoiceDialog } from "./invoice-editor";
 import type { CompanySettings } from "@/lib/company-settings";
 import { JobReportPanel } from "./job-report";
@@ -419,7 +420,10 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
   const moreOpen = showMore || more.some((tile) => tile.id === current.id);
   const cards = infoCardsOf(jobView.view);
   // The company's default working day (Asetukset > Työaika) fills the hours form.
-  const timeRules = useData<CompanySettings>("/company/settings").data?.time;
+  const editSettings = useData<CompanySettings>("/company/settings");
+  const timeRules = editSettings.data?.time;
+  const people = useData<Technician[]>("/technicians");
+  const [codes, setCodes] = useState<{ name: string; value: string }[]>([]);
   // The quote this job was made from, for "Näytä tarjous" (office only, as quotes are).
   const quotes = useData<Quote[]>(isAdmin ? "/quotes" : null);
   const sellerCompany = useData<Company>(isAdmin ? "/company" : null);
@@ -450,7 +454,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           )}
           {mapUrl && <a className="ghost-button" href={mapUrl} target="_blank" rel="noopener noreferrer"><MapIcon size={16} aria-hidden="true" /> Kartta</a>}
           {phone && <a className="ghost-button" href={`tel:${phone.replace(/\s/g, "")}`}><Phone size={16} aria-hidden="true" /> Soita</a>}
-          {canWrite && <button className="ghost-button" type="button" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" /> Muokkaa</button>}
+          {canWrite && <button className="ghost-button" type="button" onClick={() => { setCodes(project.details?.trackingCodes ?? []); setEditing(true); }}><Pencil size={16} aria-hidden="true" /> Muokkaa</button>}
           {jobQuote && sellerCompany.data && (
             <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(jobQuote, sellerFromCompany(sellerCompany.data!)))}>
               <FileText size={16} aria-hidden="true" /> Näytä tarjous {jobQuote.quoteNumber}
@@ -511,6 +515,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
               {project.contractId && <div><dt>Sopimus</dt><dd>Huoltosopimuksen käynti</dd></div>}
               {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{visitLabel(project.scheduledStart, project.scheduledEnd)}</dd></div>}
               {project.technicianId && <TechnicianLine id={project.technicianId} />}
+              <JobDetailLines project={project} people={people.data ?? []} workTypes={workTypes.data ?? []} office={office} />
               {project.category && <div><dt>Luokka</dt><dd>{project.category}</dd></div>}
               {project.division && <div><dt>Toimiala</dt><dd>{project.division}</dd></div>}
               {project.billingMode && isAdmin && <div><dt>Laskutus</dt><dd>{project.billingMode === "FIXED_PRICE" ? "Urakka" : "Laskutustyö"}</dd></div>}
@@ -558,7 +563,7 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
             const form = readForm(event);
             void save.run(async () => { await request("POST", "/timesheets", { projectId: project.id, workTypeId: Number(form.get("workTypeId")), workDate: form.get("workDate"), startTime: form.get("startTime"), endTime: form.get("endTime"), breakMinutes: Number(form.get("breakMinutes") || 0), description: form.get("description"), budgetLineId: readBudgetLine(form) }); });
           }}>
-            <Field label="Työlaji"><select name="workTypeId">{(workTypes.data ?? []).map((type) => <option key={type.id} value={type.id}>{type.name} · {formatEuro(type.hourlyRate)}/h</option>)}</select></Field>
+            <Field label="Työlaji"><select name="workTypeId">{(workTypes.data ?? []).filter((type) => !(project.details?.allowedWorkTypes ?? []).length || project.details!.allowedWorkTypes.includes(type.id)).map((type) => <option key={type.id} value={type.id}>{type.name} · {formatEuro(type.hourlyRate)}/h</option>)}</select></Field>
             <Field label="Päivä"><input name="workDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></Field>
             <Field label="Alku"><input name="startTime" type="time" required defaultValue={timeRules?.defaultStart || "08:00"} /></Field>
             <Field label="Loppu"><input name="endTime" type="time" required defaultValue={timeRules?.defaultEnd || "16:00"} /></Field>
@@ -594,17 +599,16 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
         <Editor title="Muokkaa työtä" kicker={project.code} onClose={() => setEditing(false)} saving={save.saving} error={save.error} submitLabel="Tallenna" onSubmit={(event) => {
           const form = readForm(event);
           void save.run(async () => {
-            await request("PUT", `/projects/${project.id}`, { name: form.get("name"), clientName: form.get("clientName"), status: form.get("status"), siteAddress: form.get("siteAddress"), description: form.get("description"), progressPercent: Number(form.get("progress") || 0), budget: Number(form.get("budget") || 0) });
+            await request("PUT", `/projects/${project.id}`, jobBody(form, codes, office));
+            const mode = String(form.get("billingMode") ?? "");
+            if (office && mode && mode !== (project.billingMode ?? "TIME_AND_MATERIAL")) {
+              await request("PUT", `/projects/${project.id}/billing`, { mode, workSharePercent: project.workSharePercent ?? null });
+            }
             setEditing(false);
           });
         }}>
-          <Field label="Nimi"><input name="name" required defaultValue={project.name} /></Field>
-          <Field label="Asiakas"><input name="clientName" required defaultValue={project.clientName} /></Field>
-          <Field label="Tila"><select name="status" defaultValue={project.status}><option value="PLANNING">Suunnittelu</option><option value="ACTIVE">Aktiivinen</option><option value="ON_HOLD">Pidossa</option><option value="COMPLETED">Valmis</option></select></Field>
-          <Field label="Osoite"><input name="siteAddress" defaultValue={project.siteAddress ?? ""} /></Field>
-          <Field label="Kuvaus"><input name="description" defaultValue={project.description ?? ""} /></Field>
-          <Field label="Eteneminen %"><input name="progress" type="number" min="0" max="100" defaultValue={project.progressPercent} /></Field>
-          <Field label="Budjetti"><input name="budget" type="number" min="0" step="0.01" defaultValue={project.budget} /></Field>
+          <JobEditFields project={project} workTypes={workTypes.data ?? []} people={people.data ?? []} divisions={editSettings.data?.jobs.divisions ?? []}
+            categories={editSettings.data?.calendar.categories ?? []} isOffice={office} codes={codes} onCodes={setCodes} />
         </Editor>
       )}
     </div>
@@ -988,4 +992,30 @@ function TechnicianLine({ id }: { id: number }) {
   const technicians = useData<Technician[]>("/technicians");
   const name = technicians.data?.find((tech) => tech.id === id)?.name;
   return name ? <div><dt>Asentaja</dt><dd>{name}</dd></div> : null;
+}
+
+/** The job's details from Jobi's project form, on the Työn tiedot card (only what is filled in). */
+function JobDetailLines({ project, people, workTypes, office }: { project: Project; people: Technician[]; workTypes: WorkType[]; office: boolean }) {
+  const d = project.details;
+  if (!d) return null;
+  const name = (id: number | null) => people.find((p) => p.id === id)?.name;
+  const rows: [string, string | null | undefined][] = [
+    ["Projektinumero", d.projectNumber],
+    ["Toimitusaika", d.deliveryDate ? fiDate(d.deliveryDate) : null],
+    ["Arvo", office && d.contractValue != null ? formatEuro(d.contractValue) : null],
+    ["Laskutusviite", office ? d.buyerReference : null],
+    ["Ostolaskuviite", office ? d.purchaseReference : null],
+    ["Ostolaskujen kate", office && d.purchaseMarginPercent != null ? `${String(d.purchaseMarginPercent).replace(".", ",")} % ${d.marginMethod === "MARGIN" ? "myyntihinnasta" : "lisä ostohintaan"}` : null],
+    ["Projektipäällikkö", name(d.projectManagerId)],
+    ["Työnjohtaja", name(d.foremanId)],
+    ["Työlajit", d.allowedWorkTypes.length ? workTypes.filter((t) => d.allowedWorkTypes.includes(t.id)).map((t) => t.name).join(", ") : null],
+    ["Seurantakoodit", d.trackingCodes.length ? d.trackingCodes.map((c) => `${c.name} ${c.value}`).join(" · ") : null],
+  ];
+  return (
+    <>
+      {rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      {d.contactPhone && <div><dt>Puhelin</dt><dd><a href={`tel:${d.contactPhone.replace(/\s/g, "")}`}>{d.contactPhone}</a></dd></div>}
+      {d.contactEmail && <div><dt>Sähköposti</dt><dd><a href={`mailto:${d.contactEmail}`}>{d.contactEmail}</a></dd></div>}
+    </>
+  );
 }
