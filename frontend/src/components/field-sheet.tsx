@@ -117,7 +117,9 @@ function FieldSheet({ projectId, technicianId, isAdmin, onBack, onChanged }: { p
   });
   /** The timer logs hours as the company's first work type. */
   const timerWorkType = () => {
-    const first = workTypes.data?.[0];
+    // A job that allows only some work types (Työlajien rajaus) logs the first of those.
+    const allowed = projectQuery.data?.details?.allowedWorkTypes ?? [];
+    const first = (workTypes.data ?? []).find((type) => allowed.length === 0 || allowed.includes(type.id));
     if (!first) throw new Error(t("sheet.needWorkType"));
     return first.id;
   };

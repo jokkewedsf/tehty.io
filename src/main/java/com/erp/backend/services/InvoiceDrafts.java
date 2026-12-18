@@ -103,6 +103,10 @@ public class InvoiceDrafts {
         InvoiceService.Pending pending = invoiceService.pendingForProject(tenantId, projectId);
         if (pending.lines().isEmpty()) throw new IllegalStateException("Työllä " + pending.project().getCode() + " ei ole laskuttamatonta.");
         if (draft.getProject() == null) draft.setProject(pending.project());
+        // Laskutusviite: the job's buyer reference goes on its invoice unless one is already there.
+        if ((draft.getBuyerReference() == null || draft.getBuyerReference().isBlank()) && pending.project().getBuyerReference() != null) {
+            draft.setBuyerReference(pending.project().getBuyerReference());
+        }
         boolean combined = !pending.project().getId().equals(draft.getProject().getId())
             || draft.getLines().stream().anyMatch((l) -> l.getKind() != InvoiceLineKind.COMMENT);
         if (combined || !draft.getLines().isEmpty()) {

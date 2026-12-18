@@ -104,6 +104,7 @@ public class ProjectController {
         project.setBudget(request.budget() == null ? BigDecimal.ZERO : request.budget());
         project.setRealizedCost(BigDecimal.ZERO);
         project.setProgressPercent(BigDecimal.ZERO);
+        projectDetails.apply(tenantId, project, request.details());
         return ResponseEntity.ok(toSummary(projectRepository.save(project)));
     }
 
@@ -134,6 +135,9 @@ public class ProjectController {
         if (request.description() != null) project.setDescription(request.description());
         if (request.budget() != null) project.setBudget(request.budget());
         if (request.progressPercent() != null) project.setProgressPercent(request.progressPercent());
+        if (request.startDate() != null) project.setStartDate(request.startDate());
+        if (request.endDate() != null) project.setEndDate(request.endDate());
+        projectDetails.apply(tenantId, project, request.details());
         return ResponseEntity.ok(toSummary(projectRepository.save(project)));
     }
 
@@ -230,7 +234,8 @@ public class ProjectController {
                                        Long customerId,
                                        String division,
                                        String category,
-                                       Long siteId) {
+                                       Long siteId,
+                                       com.erp.backend.jobs.ProjectDetails.Details details) {
     }
 
     public record AddMaterialRequest(Long materialId, BigDecimal quantity, Long budgetLineId, Long locationId) {
@@ -263,10 +268,14 @@ public class ProjectController {
                                  String visitStatus, String fieldNotes, List<ChecklistItem> checklist, List<JobPhoto> photos,
                                  String signatureName, String signatureData, LocalDateTime signedAt,
                                  Long parentId, String parentCode, String parentName, String division, String category,
-                                 LocalDateTime updatedAt, String updatedByName, Long siteId, Long contractId) {}
+                                 LocalDateTime updatedAt, String updatedByName, Long siteId, Long contractId,
+                                 com.erp.backend.jobs.ProjectDetails.Details details) {}
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.contracts.ServiceContracts serviceContracts;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.jobs.ProjectDetails projectDetails;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.erp.backend.stock.Stock stock;
@@ -305,7 +314,8 @@ public class ProjectController {
             project.getParent() == null ? null : project.getParent().getId(),
             project.getParent() == null ? null : project.getParent().getCode(),
             project.getParent() == null ? null : project.getParent().getName(), project.getDivision(), project.getCategory(),
-            project.getUpdatedAt(), project.getUpdatedByName(), project.getSiteId(), project.getContractId());
+            project.getUpdatedAt(), project.getUpdatedByName(), project.getSiteId(), project.getContractId(),
+            com.erp.backend.jobs.ProjectDetails.of(project));
     }
 
     private String writeJson(Object value) {

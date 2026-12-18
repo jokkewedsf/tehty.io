@@ -10,7 +10,7 @@ import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
 import { demoSettings, jobiRequest } from "./demo-jobi";
-import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, CustomerBilling, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, PriceRule, Project, Quote, Resource, ResourceBooking, ServiceContract, StockItem, StockLocation, StockMovement, Site, Task, Timesheet } from "./types";
+import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, CustomerBilling, ExtraWork, ProjectDetails, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, PriceRule, Project, Quote, Resource, ResourceBooking, ServiceContract, StockItem, StockLocation, StockMovement, Site, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -462,6 +462,7 @@ function invoiceDraftRequest(db: DemoDb, method: string, path: string, record: R
     const pending = pendingFor(db, project);
     if (pending.lines.length === 0) throw new DemoError(`Työllä ${project.code} ei ole laskuttamatonta.`, 409);
     if (!invoice.projectId) { invoice.projectId = project.id; invoice.projectName = project.name; }
+    if (!invoice.buyerReference && project.details?.buyerReference) invoice.buyerReference = project.details.buyerReference;
     if ((invoice.lines ?? []).length > 0) invoice.lines!.push({ ...lineOf("COMMENT", `${project.code} ${project.name}`, 0, null, 0, 0), id: nextId(db) });
     pending.lines.forEach((line) => invoice.lines!.push({ ...line, id: nextId(db), manual: false } as InvoiceLine));
     pending.hours.forEach((h) => { h.invoiceId = invoice.id; });
@@ -1448,6 +1449,11 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       if (typeof record.description === "string") project.description = record.description;
       if (record.budget !== undefined) project.budget = number(record.budget);
       if (record.progressPercent !== undefined) project.progressPercent = number(record.progressPercent);
+      if (typeof record.startDate === "string" && record.startDate) project.startDate = record.startDate;
+      if (typeof record.endDate === "string" && record.endDate) project.endDate = record.endDate;
+      if (typeof record.division === "string") project.division = record.division || null;
+      if (typeof record.category === "string") project.category = record.category || null;
+      if (record.details && typeof record.details === "object") project.details = demoProjectDetails(db, project, record.details as Record<string, unknown>);
       project.updatedAt = new Date().toISOString();
       project.updatedByName = demoSession().name || null;
       return project;
@@ -1582,6 +1588,10 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   if (path === "/timesheets" && method === "POST") {
     const workType = must(db.workTypes.find((item) => item.id === Number(record.workTypeId)), "Työlajia ei löydy");
+    const allowedTypes = db.projects.find((item) => item.id === Number(record.projectId))?.details?.allowedWorkTypes ?? [];
+    if (allowedTypes.length > 0 && !allowedTypes.includes(workType.id)) {
+      throw new DemoError(`Työlle ei voi kirjata työlajia ${workType.name}. Sallitut työlajit näkyvät työn tiedoissa.`);
+    }
     const start = text(record.startTime, "08:00");
     const end = text(record.endTime, "16:00");
     // The company's time-entry rules, as on the server.
@@ -2139,4 +2149,32 @@ function priceRequest(db: DemoDb, method: string, path: string, record: Record<s
     return rule;
   }
   return NOT_HANDLED;
+}
+
+/** The job's details from the edit form, checked like the server does (null keeps, empty clears). */
+function demoProjectDetails(db: DemoDb, project: Project, d: Record<string, unknown>): ProjectDetails {
+  const was: ProjectDetails = project.details ?? { contractValue: null, projectNumber: null, deliveryDate: null, buyerReference: null, purchaseReference: null,
+    allowedWorkTypes: [], trackingCodes: [], projectManagerId: null, foremanId: null, contactPhone: null, contactEmail: null, purchaseMarginPercent: null, marginMethod: null };
+  const textOf = (key: string, current: string | null) => (d[key] === undefined || d[key] === null ? current : optional(d[key]));
+  const amount = (key: string, current: number | null) => (typeof d[key] === "number" ? ((d[key] as number) < 0 ? null : (d[key] as number)) : current);
+  const person = (key: string, current: number | null) => (typeof d[key] === "number" ? ((d[key] as number) > 0 ? (d[key] as number) : null) : current);
+  const email = textOf("contactEmail", was.contactEmail);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new DemoError("Sähköposti ei kelpaa.");
+  const margin = amount("purchaseMarginPercent", was.purchaseMarginPercent);
+  if (margin !== null && margin > 500) throw new DemoError("Katteen on oltava 0–500 %.");
+  const purchaseReference = textOf("purchaseReference", was.purchaseReference);
+  const other = purchaseReference ? db.projects.find((j) => j.id !== project.id && j.details?.purchaseReference?.toLowerCase() === purchaseReference.toLowerCase()) : undefined;
+  if (other) throw new DemoError(`Ostolaskuviite ${purchaseReference} on jo työllä ${other.code}.`, 409);
+  const codes = Array.isArray(d.trackingCodes) ? (d.trackingCodes as { name?: string; value?: string }[])
+    .map((c) => ({ name: (c.name ?? "").trim(), value: (c.value ?? "").trim() })).filter((c) => c.name || c.value) : was.trackingCodes;
+  if (codes.some((c) => !c.name || !c.value)) throw new DemoError("Anna seurantakoodille nimi ja arvo.");
+  const deliveryDate = typeof d.deliveryDate === "string" ? (d.deliveryDate && d.deliveryDate >= "2000" ? d.deliveryDate : null) : was.deliveryDate;
+  return {
+    contractValue: amount("contractValue", was.contractValue), projectNumber: textOf("projectNumber", was.projectNumber), deliveryDate,
+    buyerReference: textOf("buyerReference", was.buyerReference), purchaseReference,
+    allowedWorkTypes: Array.isArray(d.allowedWorkTypes) ? (d.allowedWorkTypes as number[]).filter((id) => db.workTypes.some((w) => w.id === id)) : was.allowedWorkTypes,
+    trackingCodes: codes, projectManagerId: person("projectManagerId", was.projectManagerId), foremanId: person("foremanId", was.foremanId),
+    contactPhone: textOf("contactPhone", was.contactPhone), contactEmail: email, purchaseMarginPercent: margin,
+    marginMethod: (textOf("marginMethod", was.marginMethod) as ProjectDetails["marginMethod"]) ?? null,
+  };
 }

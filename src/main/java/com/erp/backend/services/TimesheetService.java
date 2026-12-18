@@ -94,6 +94,11 @@ public class TimesheetService {
             .orElseThrow(() -> new IllegalArgumentException("Työtä ei löydy"));
         WorkType workType = workTypeRepository.findByIdAndTenantId(workTypeId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Työlajia ei löydy"));
+        // Työlajien rajaus: the job may allow only some work types.
+        var allowed = com.erp.backend.jobs.ProjectDetails.allowed(project);
+        if (!allowed.isEmpty() && !allowed.contains(workType.getId())) {
+            throw new IllegalArgumentException("Työlle ei voi kirjata työlajia " + workType.getName() + ". Sallitut työlajit näkyvät työn tiedoissa.");
+        }
 
         // The company's time-entry rules (Asetukset > Työaika).
         var rules = companySettings == null ? com.erp.backend.settings.CompanySettings.defaults().time() : companySettings.get(tenantId).time();

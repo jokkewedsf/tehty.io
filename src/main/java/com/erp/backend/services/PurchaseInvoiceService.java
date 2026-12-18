@@ -135,9 +135,11 @@ public class PurchaseInvoiceService {
         // A customer may count its margin as a share of the sales price (kate) rather than on top of cost (lisä):
         // a 20 % margin is then a 25 % markup.
         var customer = allocation.getProject() == null ? null : allocation.getProject().getCustomer();
-        if (customerMargin != null && customer != null && "MARGIN".equals(customer.getMarginMethod())) {
-            customerMargin = customerMargin.compareTo(BigDecimal.valueOf(95)) >= 0 ? BigDecimal.valueOf(500)
-                : customerMargin.multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(100).subtract(customerMargin), 2, RoundingMode.HALF_UP).min(BigDecimal.valueOf(500));
+        if (customer != null) customerMargin = com.erp.backend.jobs.ProjectDetails.asMarkup(customerMargin, customer.getMarginMethod());
+        // The job's own margin (Työn tiedot > Laskutus) comes before the customer's.
+        var job = allocation.getProject();
+        if (job != null && job.getPurchaseMarginPercent() != null) {
+            customerMargin = com.erp.backend.jobs.ProjectDetails.asMarkup(job.getPurchaseMarginPercent(), job.getMarginMethod());
         }
         BigDecimal markup = markupPercent != null ? markupPercent
             : Boolean.TRUE.equals(billable) && customerMargin != null ? customerMargin
