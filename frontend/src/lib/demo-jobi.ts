@@ -262,7 +262,10 @@ export function jobiRequest(db: DemoDb, method: string, path: string, query: URL
       const away = new Set(s.absences.filter((a) => a.userId === person && a.status === "APPROVED").flatMap((a) => weekdays(a.startDate, a.endDate)));
       const absent = days.filter((d) => away.has(d)).length;
       const daily = dailyHours(s, person);
-      const worked = db.timesheets.filter((t) => (t.userId ?? 1) === person && t.workDate >= (from ?? "") && t.workDate <= (to ?? "") && t.status !== "REJECTED")
+      // The demo's own hours and its made-up payroll history (the same as Palkat uses), so the balance looks like a real month.
+      const history = (payrollHistory(new Date().toISOString().slice(0, 10)).entries.get(person) ?? [])
+        .filter((e) => e.date >= (from ?? "") && e.date <= (to ?? "")).reduce((sum, e) => sum + e.hours, 0);
+      const worked = history + db.timesheets.filter((t) => (t.userId ?? 1) === person && t.workDate >= (from ?? "") && t.workDate <= (to ?? "") && t.status !== "REJECTED")
         .reduce((sum, t) => sum + t.totalHours, 0);
       const target = daily * (days.length - absent);
       const claimed = s.expenses.filter((x) => x.userId === person && x.status !== "REJECTED" && x.date >= (from ?? "") && x.date <= (to ?? "")).reduce((sum, x) => sum + x.amount, 0);

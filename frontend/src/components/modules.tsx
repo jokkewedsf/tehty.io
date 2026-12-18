@@ -16,9 +16,9 @@ import { request } from "@/lib/api";
 import { downloadInvoicePdf, downloadQuotePdf } from "@/lib/pdf";
 import { DEMO_IBAN_NOTE, invoiceSheet, isDemoIban, lineRow, quoteSheet, sellerFromCompany, sellerFromInvoice } from "@/lib/payments";
 import { labelStatus } from "@/lib/labels";
-import { VAT_LABEL, formatEuro, formatViite, householdCredit, money } from "@/lib/money";
+import { VAT_LABEL, formatEuro, formatViite, householdCredit, money, todayIso } from "@/lib/money";
 import type { BudgetLineOption, Company, Customer, HubSummary, Invoice, JobContact, JobMaterial, Material, Project, Quote, Site, Task, Timesheet, WorkType } from "@/lib/types";
-import type { Technician } from "@/lib/schedule";
+import { weekdayShort, type Technician } from "@/lib/schedule";
 import { useData } from "@/lib/use-data";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { BudgetLineSelect, CostPanel, RebookSelect, readBudgetLine } from "./cost-panel";
@@ -156,23 +156,47 @@ export function Overview({ onOpen, userName, isAdmin, children }: { onOpen: (sec
 
 export function Customers({ search, isOffice = true }: { search: string; isOffice?: boolean }) {
   const query = useData<Customer[]>("/customers");
-  const rows = (query.data ?? []).filter((item) => `${item.name} ${item.city ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  // Open jobs and unpaid invoices per customer, so the list shows who needs attention.
+  const jobs = useData<Project[]>("/projects");
+  const invoices = useData<Invoice[]>(isOffice ? "/invoices" : null);
+  const today = todayIso();
+  const openJobs = (id: number) => (jobs.data ?? []).filter((job) => job.customerId === id && job.status !== "COMPLETED" && job.status !== "CANCELLED").length;
+  const unpaid = (id: number) => (invoices.data ?? []).filter((invoice) => invoice.customerId === id && invoice.status !== "PAID" && invoice.status !== "DRAFT" && invoice.status !== "CREDITED");
+  const isLate = (id: number) => unpaid(id).some((invoice) => invoice.status === "OVERDUE" || invoice.dueDate < today);
+  const [filter, setFilter] = useState<"all" | "jobs" | "late">("all");
+  const matching = (query.data ?? []).filter((item) => `${item.name} ${item.city ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const rows = matching.filter((item) => filter === "all" || (filter === "jobs" ? openJobs(item.id) > 0 : isLate(item.id)));
   const [selected, setSelected] = useState<Customer | null>(null);
   const [editing, setEditing] = useState<Customer | "new" | null>(null);
   const save = useSave(query.reload);
   const draft = editing === "new" ? null : editing;
   return (
     <ModuleFrame title="Asiakkaat" kicker="Kenttäpalvelu" text="Yritykset ja kotitaloudet, joille työt tehdään." action="Uusi asiakas" onAction={() => setEditing("new")}>
-      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && rows.length === 0} onRetry={() => void query.reload()} />
+      <StateMessage loading={query.loading} error={query.error} empty={!query.loading && matching.length === 0} onRetry={() => void query.reload()} />
+      <div className="invoice-filters" role="group" aria-label="Näytä asiakkaat">
+        {([["all", "Kaikki", matching.length], ["jobs", "Avoimia töitä", matching.filter((c) => openJobs(c.id) > 0).length],
+          ...(isOffice ? [["late", "Erääntyneitä laskuja", matching.filter((c) => isLate(c.id)).length] as const] : [])] as const).map(([id, label, count]) => (
+          <button key={id} type="button" className={filter === id ? "active" : ""} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} <small>{count}</small></button>
+        ))}
+      </div>
       <div className="split">
         <section className="panel module-panel">
           <div className="module-list">
             {rows.map((customer) => (
               <button className="module-row row-button" type="button" key={customer.id} onClick={() => setSelected(customer)}>
-                <div><b>{customer.name}</b><span>{customer.city || "Ei kaupunkia"} · {labelStatus(customer.type)}</span></div>
-                <StatusBadge status={customer.status} /><ArrowUpRight size={16} />
+                <div><b>{customer.name}</b><span>{[customer.city || "Ei kaupunkia", labelStatus(customer.type),
+                  openJobs(customer.id) ? `${openJobs(customer.id)} ${openJobs(customer.id) === 1 ? "avoin työ" : "avointa työtä"}` : null].filter(Boolean).join(" · ")}</span></div>
+                {(() => {
+                  const open = unpaid(customer.id);
+                  if (open.length === 0) return customer.status !== "ACTIVE" ? <StatusBadge status={customer.status} /> : null;
+                  const late = isLate(customer.id);
+                  return <span className={late ? "money-chip late" : "money-chip"} title={late ? "Erääntyneitä laskuja" : "Avoimia laskuja"}>
+                    {formatEuro(open.reduce((sum, invoice) => sum + invoice.total, 0))} {late ? "erääntynyt" : "auki"}</span>;
+                })()}
+                <ArrowUpRight size={16} />
               </button>
             ))}
+            {rows.length === 0 && matching.length > 0 && <p className="empty-hint">Ei asiakkaita tällä suodattimella.</p>}
           </div>
         </section>
         <aside className="panel">
@@ -459,13 +483,15 @@ function JobDetail({ project, onChanged, isAdmin, role, userName, onOpenJob }: {
           {cards.includes("details") && <section className="panel hub-card">
             <div className="hub-card-head"><h2>Työn tiedot</h2></div>
             <dl className="info-list">
-              <div><dt>Työnumero</dt><dd>{project.code}</dd></div>
-              <div><dt>Asiakas</dt><dd>{project.clientName}</dd></div>
-              <div><dt>Osoite</dt><dd>{project.siteAddress || "–"}</dd></div>
+              {/* Number, customer and address are in the page header; the customer card has the rest. */}
+              {!(cards.includes("customer") && project.customerId) && <div><dt>Asiakas</dt><dd>{project.clientName}</dd></div>}
               <div><dt>Aikataulu</dt><dd>{fiDate(project.startDate)} – {fiDate(project.endDate)}</dd></div>
               {project.siteId && <JobSiteLine siteId={project.siteId} />}
               {project.contractId && <div><dt>Sopimus</dt><dd>Huoltosopimuksen käynti</dd></div>}
-              {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{project.scheduledStart.slice(0, 16).replace("T", " klo ")}</dd></div>}
+              {project.scheduledStart && <div><dt>Seuraava käynti</dt><dd>{visitLabel(project.scheduledStart, project.scheduledEnd)}</dd></div>}
+              {project.technicianId && <TechnicianLine id={project.technicianId} />}
+              {project.category && <div><dt>Luokka</dt><dd>{project.category}</dd></div>}
+              {project.division && <div><dt>Toimiala</dt><dd>{project.division}</dd></div>}
               {project.billingMode && isAdmin && <div><dt>Laskutus</dt><dd>{project.billingMode === "FIXED_PRICE" ? "Urakka" : "Laskutustyö"}</dd></div>}
             </dl>
             {project.updatedAt && (
@@ -718,7 +744,7 @@ export function Invoices({ search }: { search: string }) {
             <button className={selected?.id === invoice.id ? "invoice-row active" : "invoice-row"} type="button" key={invoice.id} onClick={() => setSelectedId(invoice.id)}>
               <div><b>{invoice.number}</b><span>{invoice.projectName}</span></div>
               <div><b>{invoice.customerName}</b><span className={`invoice-status ${invoice.status.toLowerCase()}`}>{labelStatus(invoice.status)}</span></div>
-              <span>{fiDate(invoice.dueDate)}</span>
+              <span className="invoice-due"><small>{invoice.status === "PAID" ? "Erääntyi" : "Eräpäivä"}</small>{fiDate(invoice.dueDate)}</span>
               <strong>{formatEuro(invoice.total)}</strong>
             </button>
           ))}
@@ -927,4 +953,18 @@ function InvoiceDelivery({ invoice, saving, onPdf, onSend }: { invoice: Invoice;
       {delivery === "EMAIL" && <p className="hint">Viesti lähtee asiakkaan kielellä, ja siinä ovat summa, eräpäivä, tilinumero, viite ja virtuaaliviivakoodi.</p>}
     </div>
   );
+}
+
+/** "pe 18.12. klo 8.00–11.30" for a visit (end left out when it is on another day). */
+export function visitLabel(start: string, end: string | null): string {
+  const date = start.slice(0, 10);
+  const clock = (stamp: string) => `${Number(stamp.slice(11, 13))}.${stamp.slice(14, 16)}`;
+  const sameDay = end && end.slice(0, 10) === date;
+  return `${weekdayShort(date)} ${Number(date.slice(8, 10))}.${Number(date.slice(5, 7))}. klo ${clock(start)}${sameDay ? `–${clock(end!)}` : ""}`;
+}
+
+function TechnicianLine({ id }: { id: number }) {
+  const technicians = useData<Technician[]>("/technicians");
+  const name = technicians.data?.find((tech) => tech.id === id)?.name;
+  return name ? <div><dt>Asentaja</dt><dd>{name}</dd></div> : null;
 }

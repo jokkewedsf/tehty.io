@@ -80,7 +80,8 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
                 <b>{clock(project.scheduledStart)}–{clock(project.scheduledEnd)}</b>
                 <strong>{project.name}</strong>
                 <span>{project.clientName}</span>
-                <StatusBadge status={project.visitStatus || "SCHEDULED"} />
+                {address && <span className="visit-address">{address}</span>}
+                <span className="visit-foot"><StatusBadge status={project.visitStatus || "SCHEDULED"} /><span className="visit-more">Avaa työkortti ›</span></span>
               </button>
               <div className="visit-actions">
                 {address && <a className="tap" href={mapsHref(address)} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" /> {t("day.navigate")}</a>}
