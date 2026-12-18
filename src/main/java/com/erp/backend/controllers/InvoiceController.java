@@ -146,7 +146,7 @@ public class InvoiceController {
                                  String sellerBic, List<LineRow> lines, String vatMode, String buyerReference, BigDecimal lateInterest,
                                  String extraText, java.time.Instant remindedAt, BigDecimal paidAmount, LocalDate paidOn,
                                  String language, String delivery, String customerEmail, String einvoiceAddress, String einvoiceOperator,
-                                 java.time.Instant sentAt, String sentVia) {
+                                 java.time.Instant sentAt, String sentVia, boolean unitPricesWithVat) {
         static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
@@ -164,10 +164,11 @@ public class InvoiceController {
                 invoice.getVatMode() == null ? "NORMAL" : invoice.getVatMode(), invoice.getBuyerReference(), invoice.getLateInterest(), invoice.getExtraText(),
                 invoice.getRemindedAt(), invoice.getPaidAmount(), invoice.getPaidOn(),
                 com.erp.backend.services.InvoiceSending.languageOf(invoice), com.erp.backend.services.InvoiceSending.deliveryOf(invoice),
-                invoice.getCustomer() == null ? null : invoice.getCustomer().getEmail(),
+                com.erp.backend.services.InvoiceSending.invoiceEmailOf(invoice.getCustomer()),
                 invoice.getCustomer() == null ? null : invoice.getCustomer().getEinvoiceAddress(),
                 invoice.getCustomer() == null ? null : invoice.getCustomer().getEinvoiceOperator(),
-                invoice.getSentAt(), invoice.getSentVia());
+                invoice.getSentAt(), invoice.getSentVia(),
+                invoice.getCustomer() != null && Boolean.TRUE.equals(invoice.getCustomer().getUnitPricesWithVat()));
         }
 
         private static String displayedStatus(Invoice invoice) {

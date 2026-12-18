@@ -40,7 +40,30 @@ export type Customer = {
   invoiceLanguage?: string | null;
   purchaseMarginPercent?: number | null;
   notes?: string | null;
+  country?: string | null;
+  /** The rest of the billing profile, as Jobi's customer form has it. */
+  billing?: CustomerBilling;
 };
+
+export type CustomerBilling = {
+  billingAttention: string | null;
+  billingAddress2: string | null;
+  deliveryAttention: string | null;
+  deliveryAddress2: string | null;
+  deliveryCountry: string | null;
+  invoiceEmail: string | null;
+  einvoiceOperatorName: string | null;
+  accountingId: string | null;
+  organisationId: string | null;
+  vatMode: "NORMAL" | "REVERSE_CHARGE" | null;
+  unitPricesWithVat: boolean | null;
+  priceAdjustment: "DISCOUNT" | "SURCHARGE" | null;
+  deliveryMethod: string | null;
+  deliveryTerms: string | null;
+  marginMethod: "MARKUP" | "MARGIN" | null;
+};
+
+export type CustomerContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null };
 
 export type Quote = {
   id: number;
@@ -297,6 +320,7 @@ export type Invoice = {
   einvoiceOperator?: string | null;
   sentAt?: string | null;
   sentVia?: string | null;
+  unitPricesWithVat?: boolean;
   id: number;
   number: string;
   reference: string;
@@ -438,6 +462,8 @@ export type DemoDb = {
   version: number;
   nextId: number;
   customers: Customer[];
+  /** Customer contact people (lazy: added when first used). */
+  customerContacts?: (CustomerContact & { customerId: number })[];
   quotes: Quote[];
   projects: Project[];
   tasks: Task[];

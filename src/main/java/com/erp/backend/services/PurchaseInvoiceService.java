@@ -132,6 +132,13 @@ public class PurchaseInvoiceService {
         // Then the company's default margin (Asetukset > Laskutus); the job's own value always wins.
         BigDecimal companyMargin = companySettings == null || allocation.getTenant() == null ? null
             : companySettings.get(allocation.getTenant().getId()).invoicing().purchaseMarginPercent();
+        // A customer may count its margin as a share of the sales price (kate) rather than on top of cost (lisä):
+        // a 20 % margin is then a 25 % markup.
+        var customer = allocation.getProject() == null ? null : allocation.getProject().getCustomer();
+        if (customerMargin != null && customer != null && "MARGIN".equals(customer.getMarginMethod())) {
+            customerMargin = customerMargin.compareTo(BigDecimal.valueOf(95)) >= 0 ? BigDecimal.valueOf(500)
+                : customerMargin.multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(100).subtract(customerMargin), 2, RoundingMode.HALF_UP).min(BigDecimal.valueOf(500));
+        }
         BigDecimal markup = markupPercent != null ? markupPercent
             : Boolean.TRUE.equals(billable) && customerMargin != null ? customerMargin
             : Boolean.TRUE.equals(billable) && companyMargin != null ? companyMargin : BigDecimal.ZERO;

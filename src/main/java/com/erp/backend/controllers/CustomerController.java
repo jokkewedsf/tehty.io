@@ -66,6 +66,7 @@ public class CustomerController {
             customer = customerService.setEinvoice(tenantId, customer.getId(), request.einvoiceAddress(), request.einvoiceOperator());
         }
         if (request.hasDetails()) customer = customerService.setDetails(tenantId, customer.getId(), request.details());
+        if (request.billing() != null) customer = customerService.setBilling(tenantId, customer.getId(), request.billing());
         return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
@@ -79,6 +80,7 @@ public class CustomerController {
             customer = customerService.setEinvoice(tenantId, customerId, request.einvoiceAddress(), request.einvoiceOperator());
         }
         if (request.hasDetails()) customer = customerService.setDetails(tenantId, customer.getId(), request.details());
+        if (request.billing() != null) customer = customerService.setBilling(tenantId, customer.getId(), request.billing());
         return ResponseEntity.ok(CustomerSummary.from(customer));
     }
 
@@ -86,7 +88,7 @@ public class CustomerController {
                                         String einvoiceAddress, String einvoiceOperator,
                                         String postalCode, String deliveryAddress, String deliveryPostalCode, String deliveryCity, String country,
                                         String invoiceDelivery, Integer paymentTermDays, String invoiceLanguage, java.math.BigDecimal purchaseMarginPercent,
-                                        String notes) {
+                                        String notes, CustomerService.Billing billing) {
         CustomerService.Details details() {
             return new CustomerService.Details(postalCode, deliveryAddress, deliveryPostalCode, deliveryCity, country, invoiceDelivery, paymentTermDays,
                 invoiceLanguage, purchaseMarginPercent, notes);
@@ -101,7 +103,7 @@ public class CustomerController {
     public record CustomerSummary(Long id, String name, String type, String status, String email, String phone, String city, String address, String businessId,
                                   String einvoiceAddress, String einvoiceOperator, String postalCode, String deliveryAddress, String deliveryPostalCode,
                                   String deliveryCity, String country, String invoiceDelivery, Integer paymentTermDays, String invoiceLanguage,
-                                  java.math.BigDecimal purchaseMarginPercent, String notes) {
+                                  java.math.BigDecimal purchaseMarginPercent, String notes, CustomerService.Billing billing) {
         static CustomerSummary from(Customer customer) {
             return new CustomerSummary(
                 customer.getId(),
@@ -124,7 +126,8 @@ public class CustomerController {
                 customer.getPaymentTermDays(),
                 customer.getInvoiceLanguage(),
                 customer.getPurchaseMarginPercent(),
-                customer.getNotes()
+                customer.getNotes(),
+                CustomerService.Billing.of(customer)
             );
         }
     }

@@ -89,7 +89,8 @@ public class InvoiceDrafts {
         Invoice draft = invoiceService.build(tenant, project, customer, List.of(), InvoiceStatus.DRAFT);
         draft.setNumber(draftNumber());
         draft.setReferenceNumber("");
-        draft.setVatMode("NORMAL");
+        // The customer's VAT treatment (e.g. reverse charge for a construction company) is the default; it can be changed on the draft.
+        draft.setVatMode("REVERSE_CHARGE".equals(customer.getVatMode()) ? "REVERSE_CHARGE" : "NORMAL");
         draft = invoices.save(draft);
         if (project != null) addJob(tenantId, draft.getId(), project.getId());
         return draft;
