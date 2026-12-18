@@ -1637,3 +1637,40 @@ label.template-card:focus-within { outline: 2px solid var(--brand); outline-offs
 .form-row.code-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
 .form-row.code-row label { display: grid; gap: 4px; }
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 12px; }
+
+/* Työaikakello */
+.work-clock { display: grid; gap: 12px; }
+.work-clock-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.work-clock-idle { display: grid; gap: 8px; }
+.clock-start { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: var(--radius); background: var(--good, #1a7f4b); color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.clock-start:hover { filter: brightness(1.08); }
+.clock-secondary { width: 100%; justify-content: center; min-height: 48px; }
+.clock-face { display: grid; justify-items: center; gap: 2px; padding: 16px; border-radius: var(--radius); background: var(--good-soft, #e3f5ea); color: var(--good, #1a7f4b); text-align: center; }
+.clock-face strong { font-size: 40px; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.clock-face small { color: var(--muted); }
+.clock-face.paused { background: #fff1e0; color: #9a4a00; }
+.clock-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.clock-actions button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 0; border-radius: var(--radius); font: inherit; font-weight: 700; cursor: pointer; }
+.clock-switch { background: #ffd84d; color: #3a2e00; }
+.clock-pause { background: #ff9f43; color: #3d1d00; }
+.clock-stop { grid-column: 1 / -1; background: var(--bad, #b42318); color: #fff; }
+.clock-actions button:hover { filter: brightness(1.05); }
+.clock-now { margin: 0; display: grid; gap: 6px; }
+.clock-now div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius-sm); }
+.clock-now dt { color: var(--muted); }
+.clock-now dd { margin: 0; font-weight: 600; text-align: right; }
+.search-select { display: grid; gap: 6px; margin-bottom: 12px; }
+.search-select label { display: grid; gap: 4px; }
+.search-select ul { list-style: none; margin: 0; padding: 4px; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.search-select li.group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 8px 8px 4px; }
+.search-select li.empty { color: var(--muted); padding: 8px; }
+.search-select li button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.search-select li button span { display: grid; gap: 1px; }
+.search-select li button small { color: var(--muted); font-size: 12px; }
+.search-select li button:hover { background: var(--surface-2); }
+.search-select li button.active { background: var(--accent-soft); }
+.extra-chips { display: grid; gap: 8px; }
+.extra-chip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.extra-chip.on { background: var(--good-soft, #e3f5ea); border-color: var(--good, #1a7f4b); color: var(--good, #1a7f4b); }
+.extra-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2); }
+.dark-mode .clock-face strong { color: var(--ink); }

@@ -2,6 +2,7 @@
 
 import { StockLocationSelect } from "./stock-view";
 import { fiDate, fiNumber } from "@/lib/format";
+import { WorkClock } from "./work-clock";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
@@ -60,6 +61,7 @@ export function MyDay({ session, focusId, isAdmin }: { session: Session; focusId
           <p className="subheading">{t("day.intro")}</p>
         </div>
       </div>
+      {techId === session.userId && session.role !== "READ_ONLY" && <WorkClock />}
       {/* A field worker sees their own day; the office can look at anyone's. */}
       {(isAdmin || !techs.some((tech) => tech.id === session.userId)) && (
         <label className="tech-select">{t("day.technician")}
