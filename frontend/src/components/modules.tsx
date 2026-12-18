@@ -29,6 +29,7 @@ import { FormsPanel } from "./forms-panel";
 import { OrdersPanel } from "./orders-panel";
 import { SurveyCard } from "./survey-card";
 import { CustomerFields, customerBody } from "./customer-form";
+import { CustomerContactsEditor } from "./customer-contacts";
 import { InvoiceDraftEditor, NewInvoiceDialog } from "./invoice-editor";
 import type { CompanySettings } from "@/lib/company-settings";
 import { JobReportPanel } from "./job-report";
@@ -220,20 +221,40 @@ export function Customers({ search, isOffice = true }: { search: string; isOffic
 }
 
 function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () => void }) {
+  const b = customer.billing;
+  const address = (lines: (string | null | undefined)[]) => lines.filter(Boolean).join(", ");
+  // Older cards may have the postal code and town in the street address already.
+  const town = (street: string | null | undefined, postal: string | null | undefined, city: string | null | undefined) =>
+    street && city && street.includes(city) ? null : [postal, city].filter(Boolean).join(" ");
+  const billingAddress = address([b?.billingAttention, customer.address, b?.billingAddress2, town(customer.address, customer.postalCode, customer.city),
+    customer.country && customer.country !== "FI" ? customer.country : null]);
+  const deliveryAddress = customer.deliveryAddress ? address([b?.deliveryAttention, customer.deliveryAddress, b?.deliveryAddress2,
+    town(customer.deliveryAddress, customer.deliveryPostalCode, customer.deliveryCity), b?.deliveryCountry && b.deliveryCountry !== "FI" ? b.deliveryCountry : null]) : null;
   return (
     <>
       <p className="section-kicker">Asiakas</p>
       <h2>{customer.name}</h2>
       <div className="kv"><span>Tyyppi</span><b>{labelStatus(customer.type)}</b></div>
+      <div className="kv"><span>Y-tunnus</span><b>{customer.businessId || "—"}</b></div>
       <div className="kv"><span>Sähköposti</span><b>{customer.email || "—"}</b></div>
       <div className="kv"><span>Puhelin</span><b>{customer.phone || "—"}</b></div>
-      <div className="kv"><span>Laskutusosoite</span><b>{[customer.address, [customer.postalCode, customer.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "—"}</b></div>
-      {customer.deliveryAddress && <div className="kv"><span>Toimitusosoite</span><b>{[customer.deliveryAddress, [customer.deliveryPostalCode, customer.deliveryCity].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</b></div>}
-      <div className="kv"><span>Y-tunnus</span><b>{customer.businessId || "—"}</b></div>
+      <div className="kv"><span>Laskutusosoite</span><b>{billingAddress || "—"}</b></div>
+      {deliveryAddress && <div className="kv"><span>Toimitusosoite</span><b>{deliveryAddress}</b></div>}
+
+      <h3 className="detail-subhead">Yhteyshenkilöt</h3>
+      <CustomerContactsEditor customerId={customer.id} />
+
+      <h3 className="detail-subhead">Laskutus</h3>
+      {b?.invoiceEmail && <div className="kv"><span>Laskutussähköposti</span><b>{b.invoiceEmail}</b></div>}
+      {customer.einvoiceAddress && <div className="kv"><span>Verkkolasku</span><b>{customer.einvoiceAddress}{customer.einvoiceOperator ? ` / ${customer.einvoiceOperator}` : ""}{b?.einvoiceOperatorName ? ` (${b.einvoiceOperatorName})` : ""}</b></div>}
+      {b?.vatMode === "REVERSE_CHARGE" && <div className="kv"><span>ALV</span><b>Käännetty verovelvollisuus</b></div>}
+      {customer.invoiceDelivery && <div className="kv"><span>Lähetystapa</span><b>{({ EMAIL: "Sähköposti", EINVOICE: "Verkkolasku", PAPER: "Paperilasku" } as Record<string, string>)[customer.invoiceDelivery] ?? customer.invoiceDelivery}</b></div>}
       {customer.paymentTermDays != null && <div className="kv"><span>Maksuehto</span><b>{customer.paymentTermDays} pv netto</b></div>}
-      {customer.purchaseMarginPercent != null && <div className="kv"><span>Ostolaskujen kate</span><b>{String(customer.purchaseMarginPercent).replace(".", ",")} %</b></div>}
+      {b?.unitPricesWithVat && <div className="kv"><span>Yksikköhinnat</span><b>Verolliset</b></div>}
+      {(b?.deliveryMethod || b?.deliveryTerms) && <div className="kv"><span>Toimitus</span><b>{[b?.deliveryMethod, b?.deliveryTerms].filter(Boolean).join(" · ")}</b></div>}
+      {customer.purchaseMarginPercent != null && <div className="kv"><span>Ostolaskujen kate</span><b>{String(customer.purchaseMarginPercent).replace(".", ",")} % {b?.marginMethod === "MARGIN" ? "myyntihinnasta" : "lisä ostohintaan"}</b></div>}
+      {(b?.accountingId || b?.organisationId) && <div className="kv"><span>Tunnisteet</span><b>{[b?.accountingId && `kirjanpito ${b.accountingId}`, b?.organisationId && `organisaatio ${b.organisationId}`].filter(Boolean).join(" · ")}</b></div>}
       {customer.notes && <div className="kv"><span>Muistiinpanot</span><b>{customer.notes}</b></div>}
-      {customer.einvoiceAddress && <div className="kv"><span>Verkkolasku</span><b>{customer.einvoiceAddress}{customer.einvoiceOperator ? ` / ${customer.einvoiceOperator}` : ""}</b></div>}
       <button className="ghost-button" type="button" onClick={onEdit}>Muokkaa</button>
     </>
   );

@@ -10,7 +10,7 @@ import { formTemplateRequest, jobHubRequest } from "./demo-jobhub";
 import { aiRequest } from "./demo-ai";
 import { mapRequest } from "./demo-map";
 import { demoSettings, jobiRequest } from "./demo-jobi";
-import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, PriceRule, Project, Quote, Resource, ResourceBooking, ServiceContract, StockItem, StockLocation, StockMovement, Site, Task, Timesheet } from "./types";
+import type { BillingMode, BillingSummary, BudgetLine, ChecklistItem, Company, CostReport, CostType, Customer, CustomerBilling, ExtraWork, InvoiceLine, InvoiceLineKind, JobReport, TimesheetRow, ProjectPurchase, PurchaseAllocation, PurchaseInvoice, DemoDb, Invoice, JobMaterial, JobPhoto, Material, Product, PriceRule, Project, Quote, Resource, ResourceBooking, ServiceContract, StockItem, StockLocation, StockMovement, Site, Task, Timesheet } from "./types";
 
 const STORAGE_KEY = "kentta-demo-db";
 
@@ -64,7 +64,8 @@ function withDelivery(db: DemoDb, invoice: Invoice): Invoice {
   const delivery = chosen === "EMAIL" || chosen === "EINVOICE" || chosen === "PAPER" ? chosen
     : customer?.einvoiceAddress ? "EINVOICE" : customer?.email ? "EMAIL" : "PAPER";
   return { ...invoice, language: customer?.invoiceLanguage === "sv" || customer?.invoiceLanguage === "en" ? customer.invoiceLanguage : "fi", delivery,
-    customerEmail: customer?.email ?? null, einvoiceAddress: customer?.einvoiceAddress ?? null, einvoiceOperator: customer?.einvoiceOperator ?? null };
+    customerEmail: customer?.billing?.invoiceEmail || customer?.email || null, einvoiceAddress: customer?.einvoiceAddress ?? null, einvoiceOperator: customer?.einvoiceOperator ?? null,
+    unitPricesWithVat: Boolean(customer?.billing?.unitPricesWithVat) };
 }
 
 function displayInvoice(invoice: Invoice): Invoice {
@@ -503,7 +504,8 @@ function invoiceDraftRequest(db: DemoDb, method: string, path: string, record: R
       id: nextId(db), number: `LUONNOS-${nextId(db)}`, reference: "", status: "DRAFT", issueDate: todayIso(), dueDate: addDays(todayIso(), term),
       paymentTerms: paymentTermsText(term), customerId: customer.id, customerName: customer.name, customerType: customer.type, projectId: null, projectName: "",
       labourNet: 0, materialNet: 0, subtotal: 0, vat: 0, total: 0, householdCredit: 0, sellerName: company.name, sellerBusinessId: company.businessId,
-      sellerAddress: company.address, sellerEmail: company.email, sellerPhone: company.phone, sellerIban: company.iban, sellerBic: company.bic, lines: [], vatMode: "NORMAL",
+      sellerAddress: company.address, sellerEmail: company.email, sellerPhone: company.phone, sellerIban: company.iban, sellerBic: company.bic, lines: [],
+      vatMode: customer.billing?.vatMode === "REVERSE_CHARGE" ? "REVERSE_CHARGE" : "NORMAL",
     };
     db.invoices.unshift(invoice);
     if (projectId) addJob(invoice, projectId);
@@ -735,6 +737,28 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
       };
       db.customers.unshift(customer);
       return customer;
+    }
+  }
+
+  const contactsMatch = path.match(/^\/customers\/(\d+)\/contacts(?:\/(\d+))?$/);
+  if (contactsMatch) {
+    const customerId = Number(contactsMatch[1]);
+    must(db.customers.find((item) => item.id === customerId), "Asiakasta ei löydy");
+    db.customerContacts ??= [];
+    if (method === "GET" && !contactsMatch[2]) return db.customerContacts.filter((c) => c.customerId === customerId).sort((a, b) => a.name.localeCompare(b.name, "fi"));
+    if (method === "POST" && !contactsMatch[2]) {
+      const name = optional(record.name);
+      if (!name) throw new DemoError("Anna yhteyshenkilön nimi.");
+      const email = optional(record.email);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new DemoError("Sähköposti ei kelpaa.");
+      const contact = { id: nextId(db), customerId, name, role: optional(record.role), phone: optional(record.phone), email };
+      db.customerContacts.push(contact);
+      return contact;
+    }
+    if (method === "DELETE" && contactsMatch[2]) {
+      if (!demoActsForOthers()) throw new DemoError("Yhteyshenkilön poistaa toimisto.", 403);
+      db.customerContacts = db.customerContacts.filter((c) => !(c.id === Number(contactsMatch[2]) && c.customerId === customerId));
+      return undefined;
     }
   }
 
@@ -1654,6 +1678,30 @@ function customerCard(record: Record<string, unknown>): Partial<Customer> {
     postalCode: optional(record.postalCode), deliveryAddress: optional(record.deliveryAddress), deliveryPostalCode: optional(record.deliveryPostalCode),
     deliveryCity: optional(record.deliveryCity), invoiceDelivery: optional(record.invoiceDelivery), invoiceLanguage: optional(record.invoiceLanguage),
     paymentTermDays: own(record.paymentTermDays), purchaseMarginPercent: own(record.purchaseMarginPercent), notes: optional(record.notes),
+    country: optional(record.country),
+    ...(record.billing && typeof record.billing === "object" ? { billing: demoBilling(record.billing as Record<string, unknown>) } : {}),
+  };
+}
+
+/** The billing profile, checked like the server does. */
+function demoBilling(b: Record<string, unknown>): CustomerBilling {
+  const pick = <T extends string>(value: unknown, allowed: T[], message: string): T | null => {
+    const v = optional(value);
+    if (v === null) return null;
+    if (!allowed.includes(v.toUpperCase() as T)) throw new DemoError(message);
+    return v.toUpperCase() as T;
+  };
+  const invoiceEmail = optional(b.invoiceEmail);
+  if (invoiceEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invoiceEmail)) throw new DemoError("Laskutussähköposti ei kelpaa");
+  const country = optional(b.deliveryCountry);
+  if (country && !/^[A-Za-z]{2}$/.test(country)) throw new DemoError("Maa annetaan kahdella kirjaimella, esim. FI");
+  return {
+    billingAttention: optional(b.billingAttention), billingAddress2: optional(b.billingAddress2), deliveryAttention: optional(b.deliveryAttention),
+    deliveryAddress2: optional(b.deliveryAddress2), deliveryCountry: country ? country.toUpperCase() : null, invoiceEmail,
+    einvoiceOperatorName: optional(b.einvoiceOperatorName), accountingId: optional(b.accountingId), organisationId: optional(b.organisationId),
+    vatMode: pick(b.vatMode, ["NORMAL", "REVERSE_CHARGE"], "ALV-käsittely ei kelpaa"), unitPricesWithVat: typeof b.unitPricesWithVat === "boolean" ? b.unitPricesWithVat : null,
+    priceAdjustment: pick(b.priceAdjustment, ["DISCOUNT", "SURCHARGE"], "Hinnanmuutoksen esitystapa ei kelpaa"),
+    deliveryMethod: optional(b.deliveryMethod), deliveryTerms: optional(b.deliveryTerms), marginMethod: pick(b.marginMethod, ["MARKUP", "MARGIN"], "Katteen laskentatapa ei kelpaa"),
   };
 }
 

@@ -59,14 +59,21 @@ public class InvoiceSending {
         if (customer == null) return "PAPER";
         if (customer.getInvoiceDelivery() != null && DELIVERIES.contains(customer.getInvoiceDelivery())) return customer.getInvoiceDelivery();
         if (customer.getEinvoiceAddress() != null && !customer.getEinvoiceAddress().isBlank()) return "EINVOICE";
-        return customer.getEmail() != null && !customer.getEmail().isBlank() ? "EMAIL" : "PAPER";
+        return invoiceEmailOf(customer) != null ? "EMAIL" : "PAPER";
+    }
+
+    /** Where e-mailed invoices go: the customer's invoicing e-mail, else its general e-mail. */
+    public static String invoiceEmailOf(com.erp.backend.entities.Customer customer) {
+        if (customer == null) return null;
+        if (customer.getInvoiceEmail() != null && !customer.getInvoiceEmail().isBlank()) return customer.getInvoiceEmail();
+        return customer.getEmail() != null && !customer.getEmail().isBlank() ? customer.getEmail() : null;
     }
 
     @Transactional
     public Invoice sendEmail(User user, Long invoiceId, String to) {
         Long tenantId = user.getTenant().getId();
         Invoice invoice = open(tenantId, invoiceId);
-        String recipient = to != null && !to.isBlank() ? to.strip() : invoice.getCustomer() == null ? null : invoice.getCustomer().getEmail();
+        String recipient = to != null && !to.isBlank() ? to.strip() : invoiceEmailOf(invoice.getCustomer());
         if (recipient == null || recipient.isBlank() || !recipient.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Asiakkaalla ei ole kelvollista sähköpostiosoitetta.");
         }

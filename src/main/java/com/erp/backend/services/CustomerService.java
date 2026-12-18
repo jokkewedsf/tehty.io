@@ -137,6 +137,54 @@ public class CustomerService {
         return customerRepository.save(customer);
     }
 
+    /** The billing profile (Jobi's customer form): null leaves a field as it is, an empty text clears it. */
+    public record Billing(String billingAttention, String billingAddress2, String deliveryAttention, String deliveryAddress2, String deliveryCountry,
+                          String invoiceEmail, String einvoiceOperatorName, String accountingId, String organisationId, String vatMode,
+                          Boolean unitPricesWithVat, String priceAdjustment, String deliveryMethod, String deliveryTerms, String marginMethod) {
+        public static Billing of(Customer c) {
+            return new Billing(c.getBillingAttention(), c.getBillingAddress2(), c.getDeliveryAttention(), c.getDeliveryAddress2(), c.getDeliveryCountry(),
+                c.getInvoiceEmail(), c.getEinvoiceOperatorName(), c.getAccountingId(), c.getOrganisationId(), c.getVatMode(), c.getUnitPricesWithVat(),
+                c.getPriceAdjustment(), c.getDeliveryMethod(), c.getDeliveryTerms(), c.getMarginMethod());
+        }
+    }
+
+    @Transactional
+    public Customer setBilling(Long tenantId, Long customerId, Billing b) {
+        Customer c = findById(tenantId, customerId).orElseThrow(() -> new IllegalArgumentException("Asiakasta ei löydy"));
+        if (b.billingAttention() != null) c.setBillingAttention(limit(blankToNull(b.billingAttention()), 120));
+        if (b.billingAddress2() != null) c.setBillingAddress2(limit(blankToNull(b.billingAddress2()), 200));
+        if (b.deliveryAttention() != null) c.setDeliveryAttention(limit(blankToNull(b.deliveryAttention()), 120));
+        if (b.deliveryAddress2() != null) c.setDeliveryAddress2(limit(blankToNull(b.deliveryAddress2()), 200));
+        if (b.deliveryCountry() != null) {
+            String v = blankToNull(b.deliveryCountry());
+            if (v != null && !v.matches("[A-Za-z]{2}")) throw new IllegalArgumentException("Maa annetaan kahdella kirjaimella, esim. FI");
+            c.setDeliveryCountry(v == null ? null : v.toUpperCase());
+        }
+        if (b.invoiceEmail() != null) {
+            String v = blankToNull(b.invoiceEmail());
+            if (v != null && (v.length() > 200 || !v.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))) throw new IllegalArgumentException("Laskutussähköposti ei kelpaa");
+            c.setInvoiceEmail(v);
+        }
+        if (b.einvoiceOperatorName() != null) c.setEinvoiceOperatorName(limit(blankToNull(b.einvoiceOperatorName()), 100));
+        if (b.accountingId() != null) c.setAccountingId(limit(blankToNull(b.accountingId()), 60));
+        if (b.organisationId() != null) c.setOrganisationId(limit(blankToNull(b.organisationId()), 60));
+        if (b.vatMode() != null) c.setVatMode(choice(b.vatMode(), java.util.Set.of("NORMAL", "REVERSE_CHARGE"), "ALV-käsittely ei kelpaa"));
+        if (b.unitPricesWithVat() != null) c.setUnitPricesWithVat(b.unitPricesWithVat());
+        if (b.priceAdjustment() != null) c.setPriceAdjustment(choice(b.priceAdjustment(), java.util.Set.of("DISCOUNT", "SURCHARGE"), "Hinnanmuutoksen esitystapa ei kelpaa"));
+        if (b.deliveryMethod() != null) c.setDeliveryMethod(limit(blankToNull(b.deliveryMethod()), 60));
+        if (b.deliveryTerms() != null) c.setDeliveryTerms(limit(blankToNull(b.deliveryTerms()), 60));
+        if (b.marginMethod() != null) c.setMarginMethod(choice(b.marginMethod(), java.util.Set.of("MARKUP", "MARGIN"), "Katteen laskentatapa ei kelpaa"));
+        c.setUpdatedAt(LocalDateTime.now());
+        return customerRepository.save(c);
+    }
+
+    private String choice(String value, java.util.Set<String> allowed, String message) {
+        String v = blankToNull(value);
+        if (v == null) return null;
+        if (!allowed.contains(v.toUpperCase())) throw new IllegalArgumentException(message);
+        return v.toUpperCase();
+    }
+
     private String postalCode(String value) {
         String v = blankToNull(value);
         if (v != null && !v.matches("[A-Za-z0-9 -]{3,10}")) throw new IllegalArgumentException("Postinumero ei kelpaa");

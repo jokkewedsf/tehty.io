@@ -97,6 +97,46 @@ public class Customer {
     @Column(name = "einvoice_operator", length = 40)
     private String einvoiceOperator;
 
+    // ---- the rest of the billing profile (V49) ----
+    /** Osoitteen tarkenne (c/o, department) and a second address line, for the billing and delivery addresses. */
+    @Column(name = "billing_attention", length = 120)
+    private String billingAttention;
+    @Column(name = "billing_address2", length = 200)
+    private String billingAddress2;
+    @Column(name = "delivery_attention", length = 120)
+    private String deliveryAttention;
+    @Column(name = "delivery_address2", length = 200)
+    private String deliveryAddress2;
+    @Column(name = "delivery_country", length = 2)
+    private String deliveryCountry;
+    /** Where e-mailed invoices go, when not the customer's general e-mail. */
+    @Column(name = "invoice_email", length = 200)
+    private String invoiceEmail;
+    /** The e-invoice operator's name (välittäjä), next to its code. */
+    @Column(name = "einvoice_operator_name", length = 100)
+    private String einvoiceOperatorName;
+    /** The customer's number in the accounting system, and an organisation id (e.g. a municipality's unit). */
+    @Column(name = "accounting_id", length = 60)
+    private String accountingId;
+    @Column(name = "organisation_id", length = 60)
+    private String organisationId;
+    /** NORMAL or REVERSE_CHARGE (rakentamispalvelujen käännetty verovelvollisuus): new invoices start with it. */
+    @Column(name = "vat_mode", length = 20)
+    private String vatMode;
+    /** Unit prices shown with VAT on this customer's documents (households), or without (companies). */
+    @Column(name = "unit_prices_with_vat")
+    private Boolean unitPricesWithVat;
+    /** How a price change shows on invoice rows: DISCOUNT (alennus) or SURCHARGE (lisähinta). */
+    @Column(name = "price_adjustment", length = 20)
+    private String priceAdjustment;
+    @Column(name = "delivery_method", length = 60)
+    private String deliveryMethod;
+    @Column(name = "delivery_terms", length = 60)
+    private String deliveryTerms;
+    /** How the purchase margin is counted: MARKUP (on top of cost) or MARGIN (share of the sales price). */
+    @Column(name = "margin_method", length = 10)
+    private String marginMethod;
+
     /** Map (V25): where the address is, the address it was looked up for, and AUTO, MANUAL or FAILED. */
     @Column(name = "latitude")
     private Double latitude;

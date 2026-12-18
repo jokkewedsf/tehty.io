@@ -95,14 +95,14 @@ export function virtuaaliviivakoodi(input: { iban: string; amount: number; refer
 export type MoneyRow = { label: string; amount: number; comment?: boolean };
 
 /** An invoice line as one printed row: "Työ: Asennustyö · 4 h × 58,50 €". */
-export function lineRow(line: InvoiceLine, hideCodes = false): MoneyRow {
+export function lineRow(line: InvoiceLine, hideCodes = false, unitWithVat = false): MoneyRow {
   if (line.kind === "COMMENT") return { label: line.description, amount: 0, comment: true };
   const code = line.productCode && !hideCodes ? `${line.productCode} · ` : "";
   const discount = line.discountPercent ? ` · ale ${Number(line.discountPercent).toLocaleString("fi-FI")} %` : "";
   const quantity = Number(line.quantity);
   const detail = quantity === 1 && (line.unit === "erä" || !line.unit)
     ? ""
-    : ` · ${quantity.toLocaleString("fi-FI")} ${line.unit ?? ""} × ${Number(line.unitPrice).toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+    : ` · ${quantity.toLocaleString("fi-FI")} ${line.unit ?? ""} × ${(unitWithVat ? money(Number(line.unitPrice) * 1.255) : Number(line.unitPrice)).toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €${unitWithVat ? " sis. alv" : ""}`;
   return { label: `${code}${line.description}${detail}${discount}`, amount: money(Number(line.amount)) };
 }
 
@@ -204,6 +204,8 @@ export function invoiceSheet(input: {
   status?: string;
   lateInterest?: number | null;
   language?: string | null;
+  /** The customer wants unit prices with VAT (households); totals stay as they are. */
+  unitPricesWithVat?: boolean;
 }, seller: Seller = DEMO_SELLER, options: { hideProductCodes?: boolean; secondIban?: string | null; secondBic?: string | null; website?: string | null } = {}): InvoiceSheet {
   const credit = householdCredit(input.labourNet, input.customerType === "PRIVATE");
   // A draft has no number or reference yet: its preview carries no payment details.
@@ -221,7 +223,7 @@ export function invoiceSheet(input: {
     reference: normalizedReference,
     language: input.language ?? "fi",
     rows: input.lines && input.lines.length > 0
-      ? input.lines.map((line) => lineRow(line, options.hideProductCodes))
+      ? input.lines.map((line) => lineRow(line, options.hideProductCodes, Boolean(input.unitPricesWithVat) && input.vatMode !== "REVERSE_CHARGE"))
       : [
         { label: invoiceTexts(input.language).labour, amount: money(input.labourNet) },
         { label: invoiceTexts(input.language).materials, amount: money(input.materialNet) },
