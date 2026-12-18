@@ -628,6 +628,8 @@ function demoMessages(db: DemoDb, method: string, projectId: number, draft: bool
 function route(db: DemoDb, method: string, path: string, body: unknown, query: URLSearchParams): unknown {
   const record = (body ?? {}) as Record<string, unknown>;
 
+  if (path.startsWith("/clock")) return clockRequest(db, method, path, record);
+
   const boards = boardRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (boards.handled) return boards.result;
   const hub = jobHubRequest(db, method, query.toString() ? `${path}?${query}` : path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
@@ -2177,4 +2179,95 @@ function demoProjectDetails(db: DemoDb, project: Project, d: Record<string, unkn
     contactPhone: textOf("contactPhone", was.contactPhone), contactEmail: email, purchaseMarginPercent: margin,
     marginMethod: (textOf("marginMethod", was.marginMethod) as ProjectDetails["marginMethod"]) ?? null,
   };
+}
+
+// ---- Työaikakello in the demo (the same rules as the server's WorkClock) ----
+
+type DemoClock = { projectId: number; workTypeId: number; startedAt: string; pausedMinutes: number; pausedSince: string | null };
+
+function demoUserId(): number {
+  try {
+    const raw = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem("kentta-session");
+    const s = raw ? JSON.parse(raw) : null;
+    if (s?.userId) return Number(s.userId);
+  } catch { /* fall through */ }
+  return 1;
+}
+
+function clockRequest(db: DemoDb, method: string, path: string, record: Record<string, unknown>): unknown {
+  const holder = db as DemoDb & { clocks?: Record<string, DemoClock> };
+  holder.clocks ??= {};
+  const me = String(demoUserId());
+  const running = holder.clocks[me];
+  const view = (c: DemoClock | undefined) => {
+    if (!c) return { running: false, projectId: null, projectCode: null, projectName: null, workTypeId: null, workTypeName: null, startedAt: null, pausedMinutes: 0, pausedSince: null };
+    const project = db.projects.find((p) => p.id === c.projectId);
+    return { running: true, projectId: c.projectId, projectCode: project?.code ?? null, projectName: project?.name ?? null, workTypeId: c.workTypeId,
+      workTypeName: db.workTypes.find((w) => w.id === c.workTypeId)?.name ?? null, startedAt: c.startedAt, pausedMinutes: c.pausedMinutes, pausedSince: c.pausedSince };
+  };
+  const choose = (projectId: unknown, workTypeId: unknown) => {
+    const project = db.projects.find((p) => p.id === Number(projectId));
+    if (!project) throw new DemoError("Valitse projekti.");
+    const type = db.workTypes.find((w) => w.id === Number(workTypeId));
+    if (!type) throw new DemoError("Valitse työlaji.");
+    const allowed = project.details?.allowedWorkTypes ?? [];
+    if (allowed.length > 0 && !allowed.includes(type.id)) throw new DemoError(`Työlle ei voi kirjata työlajia ${type.name}.`);
+    return { projectId: project.id, workTypeId: type.id };
+  };
+  const endPause = (c: DemoClock, at: Date) => {
+    if (!c.pausedSince) return;
+    c.pausedMinutes += Math.floor((at.getTime() - new Date(c.pausedSince).getTime()) / 60000);
+    c.pausedSince = null;
+  };
+  const local = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Helsinki", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false }).format(d).split(" ");
+  const finish = (c: DemoClock, at: Date, description: string, lunch: number) => {
+    endPause(c, at);
+    const [startDay, startTime] = local(new Date(c.startedAt));
+    const [endDay, endClock] = local(at);
+    const endTime = endDay > startDay ? "23:59" : endClock;
+    const minutes = (Number(endTime.slice(0, 2)) * 60 + Number(endTime.slice(3))) - (Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3)));
+    let breaks = c.pausedMinutes + lunch;
+    if (breaks >= minutes) breaks = Math.min(c.pausedMinutes, minutes - 1);
+    if (minutes <= 0 || minutes - breaks <= 0) return null;
+    return route(db, "POST", "/timesheets", { projectId: c.projectId, workTypeId: c.workTypeId, workDate: startDay, startTime, endTime,
+      breakMinutes: breaks, description, userId: Number(me) }, new URLSearchParams()) as Timesheet;
+  };
+  const now = new Date();
+  if (method === "GET" && path === "/clock") return view(running);
+  if (method !== "POST") throw new DemoError("Tuntematon toiminto", 404);
+  if (path === "/clock/start") {
+    if (running) throw new DemoError("Työaika on jo käynnissä. Vaihda kirjausta tai lopeta ensin.", 409);
+    holder.clocks[me] = { ...choose(record.projectId, record.workTypeId), startedAt: now.toISOString(), pausedMinutes: 0, pausedSince: null };
+    return view(holder.clocks[me]);
+  }
+  if (!running) throw new DemoError("Työaika ei ole käynnissä.", 409);
+  if (path === "/clock/pause") { running.pausedSince ??= now.toISOString(); return view(running); }
+  if (path === "/clock/resume") { endPause(running, now); return view(running); }
+  if (path === "/clock/switch") {
+    const description = optional(record.description);
+    if (!description) throw new DemoError("Kirjoita päättyvän kirjauksen kuvaus.");
+    const next = choose(record.projectId, record.workTypeId);
+    const saved = finish(running, now, description, 0);
+    holder.clocks[me] = { ...next, startedAt: now.toISOString(), pausedMinutes: 0, pausedSince: null };
+    return { timesheetId: saved?.id ?? null, hours: saved?.totalHours ?? 0, claims: 0, clock: view(holder.clocks[me]) };
+  }
+  if (path === "/clock/stop") {
+    const description = optional(record.description);
+    if (!description) throw new DemoError("Kirjoita työn kuvaus.");
+    const lunch = Number(record.lunchMinutes ?? 0);
+    if (!(lunch >= 0 && lunch <= 180)) throw new DemoError("Ruokatauko 0–180 minuuttia.");
+    const day = local(new Date(running.startedAt))[0];
+    const saved = finish(running, now, description, lunch);
+    let claims = 0;
+    for (const extra of Array.isArray(record.extras) ? (record.extras as Record<string, unknown>[]) : []) {
+      if (!extra?.kind) continue;
+      route(db, "POST", "/workforce/expenses", { kind: extra.kind, quantity: extra.quantity ?? (extra.kind === "KM" || extra.amount ? undefined : 1), amount: extra.amount,
+        description: extra.description, route: extra.route, projectId: running.projectId, date: day }, new URLSearchParams());
+      claims++;
+    }
+    delete holder.clocks[me];
+    return { timesheetId: saved?.id ?? null, hours: saved?.totalHours ?? 0, claims, clock: view(undefined) };
+  }
+  throw new DemoError("Tuntematon toiminto", 404);
 }
