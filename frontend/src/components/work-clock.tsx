@@ -6,22 +6,12 @@ import { request } from "@/lib/api";
 import type { CompanySettings } from "@/lib/company-settings";
 import type { Material, Project, WorkType } from "@/lib/types";
 import { useData } from "@/lib/use-data";
+import { nextView, workedMinutes, type ClockView } from "@/lib/clock";
+
+export { workedMinutes, type ClockView };
 import { Editor, Field } from "./ui";
 
-/** The running clock as the server sends it (/api/clock). */
-export type ClockView = {
-  running: boolean;
-  projectId: number | null;
-  projectCode: string | null;
-  projectName: string | null;
-  workTypeId: number | null;
-  workTypeName: string | null;
-  startedAt: string | null;
-  pausedMinutes: number;
-  pausedSince: string | null;
-};
-
-type Kinds = { expenses: Record<string, string> };
+type Kinds = { expenses: Record<string, string>; rates?: { kmRate: number } };
 type Option = { id: number; label: string; sub?: string };
 
 const RECENT_KEY = "kentta-clock-recent";
@@ -41,14 +31,6 @@ function remember(jobId: number, typeId: number) {
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* private mode */ }
 }
 
-/** Minutes worked so far: from the start, less pauses (also a pause going on). */
-export function workedMinutes(clock: ClockView, now = Date.now()): number {
-  if (!clock.running || !clock.startedAt) return 0;
-  const total = (now - new Date(clock.startedAt).getTime()) / 60000;
-  const pausing = clock.pausedSince ? (now - new Date(clock.pausedSince).getTime()) / 60000 : 0;
-  return Math.max(0, Math.floor(total - clock.pausedMinutes - pausing));
-}
-
 const two = (n: number) => String(n).padStart(2, "0");
 const clockText = (minutes: number) => `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("fi-FI", { hour: "numeric", minute: "2-digit" });
@@ -58,8 +40,25 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("fi-FI", { hour
  * Vaihda kirjaus, Tauko and Lopeta, with Lisää materiaali for the running job. Stopping asks for the
  * description and the day's extras (kilometres, lunch, expenses, daily allowance, meal).
  */
+const MIRROR_KEY = "kentta-clock-mirror";
+
+function readMirror(): ClockView | null {
+  try { return JSON.parse(localStorage.getItem(MIRROR_KEY) ?? "null"); } catch { return null; }
+}
+
+function writeMirror(view: ClockView) {
+  try { localStorage.setItem(MIRROR_KEY, JSON.stringify(view)); } catch { /* private mode */ }
+}
+
 export function WorkClock({ onOpenHours }: { onOpenHours?: () => void }) {
-  const clock = useData<ClockView>("/clock");
+  const server = useData<ClockView>("/clock");
+  // Without a connection the clock runs on the phone's copy; queued actions reach the server later.
+  const [local, setLocal] = useState<ClockView | null>(null);
+  useEffect(() => {
+    if (server.data) { setLocal(null); writeMirror(server.data); }
+    else if (server.error) setLocal(readMirror());
+  }, [server.data, server.error]);
+  const clock = { data: local ?? server.data, reload: server.reload };
   const [dialog, setDialog] = useState<"start" | "switch" | "stop" | "material" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,12 +71,20 @@ export function WorkClock({ onOpenHours }: { onOpenHours?: () => void }) {
     return () => window.clearInterval(timer);
   }, [c?.running]);
 
-  async function run(work: () => Promise<unknown>, done: string) {
+  async function run(work: () => Promise<unknown>, done: string, next?: ClockView) {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await work();
+      const result = await work();
+      if (result === undefined && next) {
+        // Queued without a connection: show the new state now and keep it on the phone.
+        writeMirror(next);
+        setLocal(next);
+        setDialog(null);
+        setNotice(`${done} Tallennettu puhelimeen, lähtee kun yhteys palaa.`);
+        return;
+      }
       await clock.reload();
       setDialog(null);
       setNotice(done);
@@ -109,7 +116,11 @@ export function WorkClock({ onOpenHours }: { onOpenHours?: () => void }) {
           <div className="clock-actions">
             <button type="button" className="clock-switch" onClick={() => { setError(""); setDialog("switch"); }}><ArrowLeftRight size={18} aria-hidden="true" /> Vaihda kirjaus</button>
             <button type="button" className="clock-pause" disabled={busy}
-              onClick={() => void run(() => request("POST", paused ? "/clock/resume" : "/clock/pause"), paused ? "Työ jatkuu." : "Tauko alkoi.")}>
+              onClick={() => {
+                const at = new Date().toISOString();
+                void run(() => request("POST", paused ? "/clock/resume" : "/clock/pause", { at }, {}, paused ? "Työ jatkuu" : "Tauko"),
+                  paused ? "Työ jatkuu." : "Tauko alkoi.", nextView(c, { kind: paused ? "resume" : "pause", at }));
+              }}>
               {paused ? <><Play size={18} aria-hidden="true" /> Jatka</> : <><Pause size={18} aria-hidden="true" /> Tauko</>}
             </button>
             <button type="button" className="clock-stop" onClick={() => { setError(""); setDialog("stop"); }}><Square size={18} aria-hidden="true" /> Lopeta</button>
@@ -126,15 +137,20 @@ export function WorkClock({ onOpenHours }: { onOpenHours?: () => void }) {
 
       {(dialog === "start" || dialog === "switch") && (
         <ChooseDialog mode={dialog} current={c} busy={busy} error={error} onClose={() => setDialog(null)}
-          onSubmit={(jobId, typeId, description) => {
-            remember(jobId, typeId);
-            return run(() => request("POST", dialog === "start" ? "/clock/start" : "/clock/switch", { projectId: jobId, workTypeId: typeId, description }),
-              dialog === "start" ? "Työaika käynnissä." : "Edellinen kirjaus tallennettu, uusi käynnissä.");
+          onSubmit={(job, type, description) => {
+            remember(job.id, type.id);
+            const at = new Date().toISOString();
+            return run(() => request("POST", dialog === "start" ? "/clock/start" : "/clock/switch", { projectId: job.id, workTypeId: type.id, description, at }, {},
+              dialog === "start" ? "Työaika alkoi" : "Kirjauksen vaihto"),
+              dialog === "start" ? "Työaika käynnissä." : "Edellinen kirjaus tallennettu, uusi käynnissä.", nextView(c, { kind: dialog, at, job, type }));
           }} />
       )}
       {dialog === "stop" && (
         <StopDialog clock={c} busy={busy} error={error} onClose={() => setDialog(null)}
-          onSubmit={(body) => run(() => request("POST", "/clock/stop", body), "Työaika tallennettu.")} />
+          onSubmit={(body) => {
+            const at = new Date().toISOString();
+            return run(() => request("POST", "/clock/stop", { ...(body as object), at }, {}, "Työaika"), "Työaika tallennettu.", nextView(c, { kind: "stop", at }));
+          }} />
       )}
       {dialog === "material" && c.projectId && (
         <MaterialDialog projectId={c.projectId} busy={busy} error={error} onClose={() => setDialog(null)}
@@ -174,7 +190,7 @@ function SearchSelect({ label, options, recentIds, value, onChange }: { label: s
 
 function ChooseDialog({ mode, current, busy, error, onClose, onSubmit }: {
   mode: "start" | "switch"; current: ClockView; busy: boolean; error: string; onClose: () => void;
-  onSubmit: (jobId: number, typeId: number, description?: string) => void;
+  onSubmit: (job: { id: number; code: string; name: string }, type: { id: number; name: string }, description?: string) => void;
 }) {
   const projects = useData<Project[]>("/projects");
   const workTypes = useData<WorkType[]>("/worktypes");
@@ -192,7 +208,8 @@ function ChooseDialog({ mode, current, busy, error, onClose, onSubmit }: {
       submitLabel={mode === "start" ? "Aloita työaika" : "Tallenna ja jatka"}
       onSubmit={(event) => {
         event.preventDefault();
-        if (jobId && chosenType) onSubmit(jobId, chosenType, mode === "switch" ? description : undefined);
+        const type = types.find((t) => t.id === chosenType);
+        if (job && type) onSubmit({ id: job.id, code: job.code, name: job.name }, { id: type.id, name: type.name }, mode === "switch" ? description : undefined);
       }}>
       {mode === "switch" && (
         <Field label="Työn kuvaus päättyvään kirjaukseen"><textarea required rows={2} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
@@ -217,12 +234,15 @@ function StopDialog({ clock, busy, error, onClose, onSubmit }: {
   const kinds = useData<Kinds>("/workforce/kinds");
   const project = useData<Project>(clock.projectId ? `/projects/${clock.projectId}` : null);
   const lunchDefault = settings.data?.time.lunchMinutes ?? 30;
+  const kmDefault = kinds.data?.rates?.kmRate ?? 0.55;
   const worked = workedMinutes(clock);
   const [on, setOn] = useState<Extras>({ km: false, lunch: worked > 6 * 60, expense: false, daily: false, meal: false });
   const [description, setDescription] = useState("");
   const [lunch, setLunch] = useState<number | null>(null);
   const [km, setKm] = useState("");
   const [route, setRoute] = useState("");
+  const [billKm, setBillKm] = useState(false);
+  const [kmPrice, setKmPrice] = useState("");
   const [expenseKind, setExpenseKind] = useState("RECEIPT");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expenseNote, setExpenseNote] = useState("");
@@ -240,7 +260,7 @@ function StopDialog({ clock, busy, error, onClose, onSubmit }: {
       onSubmit={(event) => {
         event.preventDefault();
         const extras: unknown[] = [];
-        if (on.km && number(km) > 0) extras.push({ kind: "KM", quantity: number(km), route });
+        if (on.km && number(km) > 0) extras.push({ kind: "KM", quantity: number(km), route, billable: billKm, billPrice: billKm ? number(kmPrice || String(kmDefault)) : null });
         if (on.expense && number(expenseAmount) > 0) extras.push({ kind: expenseKind, amount: number(expenseAmount), description: expenseNote });
         if (on.daily) extras.push({ kind: daily });
         if (on.meal) extras.push({ kind: "MEAL" });
@@ -255,6 +275,8 @@ function StopDialog({ clock, busy, error, onClose, onSubmit }: {
             <Field label="Kilometrit (km)"><input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} /></Field>
             <Field label="Reitti"><input value={route} maxLength={300} placeholder="esim. Varasto – työmaa – varasto" onChange={(e) => setRoute(e.target.value)} /></Field>
           </div>
+          <label className="check"><input type="checkbox" checked={billKm} onChange={(e) => setBillKm(e.target.checked)} /> Laskutetaan myös asiakkaalta</label>
+          {billKm && <Field label="Hinta asiakkaalle (€/km)"><input inputMode="decimal" value={kmPrice} placeholder={String(kmDefault).replace(".", ",")} onChange={(e) => setKmPrice(e.target.value)} /></Field>}
           {project.data?.siteAddress && (
             <button type="button" className="ghost-button small-button" onClick={() => setRoute(route ? `${route} – ${project.data!.siteAddress}` : project.data!.siteAddress!)}>
               + Työmaan osoite reittiin

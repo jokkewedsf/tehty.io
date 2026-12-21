@@ -23,6 +23,7 @@ import { ResourcesView } from "./resources-view";
 import { StockView } from "./stock-view";
 import { AgreementSettings } from "./agreement-view";
 import { WorkClock } from "./work-clock";
+import { Attention } from "./attention";
 import { BookkeepingCard } from "./bookkeeping-card";
 import { SettingsBack, SettingsHome, SettingsTopicPage, topicsFor } from "./settings-home";
 import { Customers, Invoices, Jobs, Materials, Overview, Schedule, Settings as SettingsView, Tasks } from "./modules";
@@ -244,6 +245,7 @@ function App() {
           <div key={`${session.mode}-${demoVersion}`} id="sisalto" tabIndex={-1}>
             {section === "Koti" && (
               <Overview onOpen={setSection} userName={session.name} isAdmin={isAdmin}>
+                <Attention office={session.role === "OWNER" || session.role === "OFFICE"} onOpen={(page) => setSection(page as Section)} />
                 {session.role !== "READ_ONLY" && <WorkClock onOpenHours={() => setSection("Tunnit")} />}
                 <HomeExtras userId={session.userId} role={session.role} demo={session.mode === "demo" || Boolean(session.demo)}
                   onOpen={(page) => { setSettingsPart(page === "Asetukset" ? "company" : null); setSection(page as Section); }} />

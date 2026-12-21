@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { CalendarDays, CalendarRange, Check, ChevronDown, Columns3, GanttChart, List, Rows3 } from "lucide-react";
+import { CalendarDays, CalendarRange, Check, ChevronDown, Columns3, Flag, GanttChart, List, Rows3 } from "lucide-react";
 import { CALENDAR_VIEWS, monthWeeks, onDate, packBars, type CalendarView } from "@/lib/calendar-views";
 import { addDaysIso, formatClock, holidayName, stampDate, stampMinutes, weekDates, weekdayShort, type Technician } from "@/lib/schedule";
 import { todayIso } from "@/lib/money";
@@ -91,6 +91,11 @@ export function MonthView({ cursor, jobs, techs, colorOf, onSelect, onOpenDay, o
               </button>
             ))}
             {dayJobs.length > 4 && <button type="button" className="month-more" onClick={() => onOpenDay(date)}>+{dayJobs.length - 4} muuta</button>}
+            {jobs.filter((job) => job.details?.deliveryDate === date).map((job) => (
+              <button type="button" key={`d-${job.id}`} className="month-deadline" onClick={() => onSelect(job.id)} title={`Toimitusaika: ${job.name}`}>
+                <Flag size={12} aria-hidden="true" /> {job.code} toimitus
+              </button>
+            ))}
           </div>
         );
       })}
@@ -149,13 +154,19 @@ export function ListView({ cursor, jobs, techs, colorOf, onSelect }: ViewProps) 
   const shown = days.map((date) => ({
     date,
     items: jobs.filter((job) => job.technicianId && onDate(job, date)).sort((a, b) => (a.scheduledStart ?? "").localeCompare(b.scheduledStart ?? "")),
-  })).filter((day) => day.items.length > 0);
+    deadlines: jobs.filter((job) => job.details?.deliveryDate === date),
+  })).filter((day) => day.items.length > 0 || day.deadlines.length > 0);
   if (shown.length === 0) return <p className="empty-hint">Ei käyntejä seuraavan kahden viikon aikana.</p>;
   return (
     <div className="calendar-list">
-      {shown.map(({ date, items }) => (
+      {shown.map(({ date, items, deadlines }) => (
         <section key={date} className="panel">
           <h2>{weekdayShort(date)} {Number(date.slice(8))}.{Number(date.slice(5, 7))}.{holidayName(date) ? ` · ${holidayName(date)}` : ""}</h2>
+          {deadlines.map((job) => (
+            <button className="agenda-row deadline-row" type="button" key={`d-${job.id}`} onClick={() => onSelect(job.id)}>
+              <b><Flag size={14} aria-hidden="true" /></b><span><strong>Toimitusaika: {job.name}</strong>{job.code} · {job.clientName}</span>
+            </button>
+          ))}
           {items.map((job) => {
             const tech = techs.find((item) => item.id === job.technicianId);
             return (

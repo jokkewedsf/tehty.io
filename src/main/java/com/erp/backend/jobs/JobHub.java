@@ -689,7 +689,9 @@ public class JobHub {
         for (Project job : scope) {
             boolean fixed = job.getBillingMode() == BillingMode.FIXED_PRICE;
             if (fixed) {
-                for (ProjectInstalment instalment : instalments.findByProject(job.getId(), tenantId)) value = value.add(instalment.getAmount());
+                // A fixed price is the contract value (Arvo) when one is set, else the payment schedule.
+                if (job.getContractValue() != null) value = value.add(job.getContractValue());
+                else for (ProjectInstalment instalment : instalments.findByProject(job.getId(), tenantId)) value = value.add(instalment.getAmount());
             }
             for (TimesheetEntry entry : timesheets.findByProjectAndTenant(job.getId(), tenantId)) {
                 BigDecimal hours = entry.getTotalHours() == null ? BigDecimal.ZERO : entry.getTotalHours();

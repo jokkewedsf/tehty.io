@@ -75,6 +75,8 @@ public class WorkClock {
         private int pausedMinutes;
         @Column(name = "pause_started_at")
         private Instant pauseStartedAt;
+        @Column(name = "reminded_at")
+        private Instant remindedAt;
     }
 
     public record View(boolean running, Long projectId, String projectCode, String projectName, Long workTypeId, String workTypeName,
@@ -84,17 +86,24 @@ public class WorkClock {
         }
     }
 
-    public record Start(Long projectId, Long workTypeId) {
+    /**
+     * Each action may carry {@code at}: when it happened on the phone. A phone without a connection
+     * queues the action and sends it later, so the time is the one the person pressed the button.
+     */
+    public record Start(Long projectId, Long workTypeId, Instant at) {
     }
 
-    public record Switch(String description, Long projectId, Long workTypeId) {
+    public record At(Instant at) {
+    }
+
+    public record Switch(String description, Long projectId, Long workTypeId, Instant at) {
     }
 
     /** One extra on stopping: KM (quantity = km, route), DAILY_FULL, DAILY_PARTIAL, MEAL, RECEIPT or an own kind (amount). */
-    public record Extra(String kind, BigDecimal quantity, BigDecimal amount, String description, String route) {
+    public record Extra(String kind, BigDecimal quantity, BigDecimal amount, String description, String route, Boolean billable, BigDecimal billPrice) {
     }
 
-    public record Stop(String description, Integer lunchMinutes, List<Extra> extras) {
+    public record Stop(String description, Integer lunchMinutes, List<Extra> extras, Instant at) {
     }
 
     /** What stopping or switching saved: the time entry (null when under a minute) and the claims. */
@@ -134,23 +143,23 @@ public class WorkClock {
         row.setTenantId(tenant(user));
         row.setUserId(user.getId());
         choose(user, row, input.projectId(), input.workTypeId());
-        row.setStartedAt(now());
+        row.setStartedAt(when(input.at(), null));
         return view(clocks.save(row));
     }
 
     @PostMapping("/pause")
     @Transactional
-    public View pause(@AuthenticationPrincipal User user) {
+    public View pause(@AuthenticationPrincipal User user, @RequestBody(required = false) At input) {
         Row row = running(user);
-        if (row.getPauseStartedAt() == null) row.setPauseStartedAt(now());
+        if (row.getPauseStartedAt() == null) row.setPauseStartedAt(when(input == null ? null : input.at(), row.getStartedAt()));
         return view(clocks.save(row));
     }
 
     @PostMapping("/resume")
     @Transactional
-    public View resume(@AuthenticationPrincipal User user) {
+    public View resume(@AuthenticationPrincipal User user, @RequestBody(required = false) At input) {
         Row row = running(user);
-        endPause(row, now());
+        endPause(row, when(input == null ? null : input.at(), row.getPauseStartedAt() == null ? row.getStartedAt() : row.getPauseStartedAt()));
         return view(clocks.save(row));
     }
 
@@ -160,7 +169,7 @@ public class WorkClock {
     public Result switchTo(@AuthenticationPrincipal User user, @RequestBody Switch input) {
         Row row = running(user);
         if (blank(input.description())) throw bad("Kirjoita päättyvän kirjauksen kuvaus.");
-        Instant at = now();
+        Instant at = when(input.at(), row.getStartedAt());
         // Check the new choice before saving anything.
         Row next = new Row();
         choose(user, next, input.projectId(), input.workTypeId());
@@ -181,7 +190,7 @@ public class WorkClock {
         if (blank(input.description())) throw bad("Kirjoita työn kuvaus.");
         int lunch = input.lunchMinutes() == null ? 0 : input.lunchMinutes();
         if (lunch < 0 || lunch > 180) throw bad("Ruokatauko 0–180 minuuttia.");
-        Instant at = now();
+        Instant at = when(input.at(), row.getStartedAt());
         LocalDate day = ZonedDateTime.ofInstant(row.getStartedAt(), FINLAND).toLocalDate();
         var saved = finish(user, row, at, input.description(), lunch);
         int claims = 0;
@@ -192,6 +201,12 @@ public class WorkClock {
             workforce.addExpense(user, new Workforce.ExpenseInput(null, row.getProjectId(), day, extra.kind(), quantity, extra.amount(),
                 trim(extra.description(), 500), trim(extra.route(), 300)));
             claims++;
+            // Kilometres billed to the customer as well: an approved extra-work row on the job, km × price.
+            if ("KM".equals(extra.kind()) && Boolean.TRUE.equals(extra.billable()) && quantity != null && quantity.signum() > 0) {
+                BigDecimal price = extra.billPrice() == null ? BigDecimal.ZERO : extra.billPrice();
+                if (price.signum() <= 0 || price.compareTo(BigDecimal.TEN) > 0) throw bad("Kilometrihinta asiakkaalle 0,01–10 €.");
+                billKilometres(user, row.getProjectId(), quantity, price, trim(extra.route(), 300));
+            }
         }
         clocks.delete(row);
         return new Result(saved == null ? null : saved.getId(), saved == null ? BigDecimal.ZERO : saved.getTotalHours(), claims, View.idle());
@@ -250,6 +265,41 @@ public class WorkClock {
     Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.SECONDS);
     }
+
+    /**
+     * The time of an action: the phone's time when it was queued offline (within two days, not in the
+     * future, not before the clock's earlier step), else now.
+     */
+    Instant when(Instant at, Instant notBefore) {
+        Instant now = now();
+        if (at == null) return now;
+        Instant t = at.truncatedTo(ChronoUnit.SECONDS);
+        if (t.isAfter(now.plusSeconds(120)) || t.isBefore(now.minus(Duration.ofDays(2)))) throw bad("Tarkista laitteen kellonaika.");
+        if (t.isAfter(now)) t = now;
+        if (notBefore != null && t.isBefore(notBefore)) t = notBefore;
+        return t;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.repositories.ExtraWorkRepository extraWorks;
+
+    private void billKilometres(User user, Long projectId, BigDecimal km, BigDecimal price, String route) {
+        Project project = projects.findByIdAndTenantId(projectId, tenant(user)).orElseThrow(() -> bad("Työtä ei löydy."));
+        var work = new com.erp.backend.entities.ExtraWork();
+        work.setTenant(project.getTenant());
+        work.setProject(project);
+        work.setTitle("Kilometrit " + km.stripTrailingZeros().toPlainString().replace('.', ',') + " km");
+        work.setDescription(route);
+        work.setAmount(km.multiply(price).setScale(2, java.math.RoundingMode.HALF_UP));
+        work.setWorkSharePercent(0);
+        work.setStatus(com.erp.backend.enums.ExtraWorkStatus.APPROVED);
+        work.setDecisionName("Työaikakello");
+        work.setDecidedAt(java.time.LocalDateTime.now());
+        work.setCreatedBy(user);
+        work.setCreatedAt(java.time.LocalDateTime.now());
+        extraWorks.save(work);
+    }
+
 
     private static Long tenant(User user) {
         return user.getTenant().getId();

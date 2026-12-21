@@ -1674,3 +1674,12 @@ label.template-card:focus-within { outline: 2px solid var(--brand); outline-offs
 .extra-chip.on { background: var(--good-soft, #e3f5ea); border-color: var(--good, #1a7f4b); color: var(--good, #1a7f4b); }
 .extra-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2); }
 .dark-mode .clock-face strong { color: var(--ink); }
+.month-deadline { display: flex; align-items: center; gap: 4px; border: 1px dashed var(--bad); border-radius: 5px; background: var(--bad-soft); color: var(--bad); font: inherit; font-size: 11.5px; font-weight: 600; padding: 2px 6px; cursor: pointer; text-align: left; }
+.deadline-row b { color: var(--bad); }
+@media (max-width: 900px) { .month-deadline { font-size: 0; padding: 0; height: 6px; border: 0; background: var(--bad); } .month-deadline svg { display: none; } }
+.attention h2 { margin: 0 0 8px; }
+.attention ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.attention-row { display: grid; grid-template-columns: 28px 1fr 16px; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.attention-row:hover { background: var(--surface-2); }
+.attention-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--brand); }
+.attention-row.bad .attention-icon { background: var(--bad-soft); color: var(--bad); }
