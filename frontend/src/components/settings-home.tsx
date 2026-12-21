@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, Globe, Scale, BookOpenCheck, Bot, ListChecks, CalendarClock, KeyRound, Building2, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Clock, Code2, CreditCard, Flag, MessageSquareText, Package,
+import { ArrowLeft, BellRing, Globe, Scale, BookOpenCheck, Bot, ListChecks, CalendarClock, KeyRound, Building2, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Clock, Code2, CreditCard, Flag, MessageSquareText, Package,
   Plug, Receipt, Search, ShieldCheck, Tag, Upload, Users, Wallet } from "lucide-react";
 import type { Section } from "@/lib/navigation";
 
@@ -43,6 +43,7 @@ export const SETTINGS_TOPICS: SettingsTopic[] = [
   { id: "forms", group: "Työt ja hinnat", section: "Lomakepohjat", icon: <ClipboardCheck size={size} />, title: "Lomakkeet", text: "Tarkastus-, käyttöönotto- ja luovutuslomakkeiden pohjat." },
 
   { id: "invoicing", group: "Laskutus ja asiakkaat", section: "Asetukset", part: "invoicing", needs: "office", icon: <Receipt size={size} />, title: "Laskutus", text: "Laskun tilit, viivästyskorko, aputoiminimet ja maksumuistutus." },
+  { id: "quote-follow-up", group: "Laskutus ja asiakkaat", section: "Asetukset", part: "quoteFollowUp", needs: "office", icon: <BellRing size={size} />, title: "Tarjousten muistutukset", text: "Automaattinen muistutus asiakkaalle, jos lähetettyyn tarjoukseen ei ole vastattu." },
   { id: "portal", group: "Laskutus ja asiakkaat", section: "Asetukset", part: "portal", needs: "office", icon: <Globe size={size} />, title: "Kotisivun lomake ja asiakasportaali", text: "Tarjouspyyntölomake kotisivuille ja asiakkaiden oma portaali: tarjoukset, käynnit, laskut ja uudet pyynnöt." },
   { id: "messages", group: "Laskutus ja asiakkaat", section: "Asetukset", part: "messages", needs: "office", icon: <MessageSquareText size={size} />, title: "Asiakasviestit", text: "Tekstiviestimuistutukset asiakkaalle ja arvostelulinkki." },
 

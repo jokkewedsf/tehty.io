@@ -89,6 +89,10 @@ export type Quote = {
   ownerId?: number | null;
   ownerName?: string | null;
   followUpDate?: string | null;
+  /** When the quote was first shared, and the follow-up e-mails sent since. */
+  sentAt?: string | null;
+  followUpsSent?: number;
+  lastFollowUpAt?: string | null;
   source?: string | null;
   requestDescription?: string | null;
   lostReason?: string | null;

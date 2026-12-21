@@ -43,29 +43,39 @@ public class PortalController {
         }
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.quotes.QuoteOptionService quoteOptions;
+
     @GetMapping("/{token}")
     public ResponseEntity<PortalPayload> view(@PathVariable String token) {
         Quote quote = portalService.requireByToken(token);
-        return ResponseEntity.ok(PortalPayload.from(quote, portalService.invoicesFor(quote)));
+        return ResponseEntity.ok(PortalPayload.from(quote, portalService.invoicesFor(quote), quoteOptions.of(quote.getId())));
     }
 
+    /** Accepting keeps the customer's ticked options (Lisävalinnat). */
     @PostMapping("/{token}/respond")
     public ResponseEntity<PortalPayload> respond(@PathVariable String token, @RequestBody RespondRequest request) {
         Quote quote = portalService.respond(token, request.decision(), request.name(), request.comment());
-        return ResponseEntity.ok(PortalPayload.from(quote, portalService.invoicesFor(quote)));
+        if (quote.getStatus() == com.erp.backend.enums.QuoteStatus.ACCEPTED) quoteOptions.choose(quote.getId(), request.options());
+        return ResponseEntity.ok(PortalPayload.from(quote, portalService.invoicesFor(quote), quoteOptions.of(quote.getId())));
     }
 
-    public record RespondRequest(String decision, String name, String comment) {
+    public record RespondRequest(String decision, String name, String comment, List<Long> options) {
+        /** Without options (older pages, extra work). */
+        public RespondRequest(String decision, String name, String comment) {
+            this(decision, name, comment, null);
+        }
     }
 
     public record PortalPayload(QuoteController.QuoteSummary quote, String customerAddress, String customerCity,
-                                List<InvoiceController.InvoiceSummary> invoices, CompanyController.CompanyResponse seller) {
-        static PortalPayload from(Quote quote, List<com.erp.backend.entities.Invoice> invoices) {
+                                List<InvoiceController.InvoiceSummary> invoices, CompanyController.CompanyResponse seller,
+                                List<com.erp.backend.quotes.QuoteOptions.View> options) {
+        static PortalPayload from(Quote quote, List<com.erp.backend.entities.Invoice> invoices, List<com.erp.backend.quotes.QuoteOptions.View> options) {
             String address = quote.getCustomer() == null ? null : quote.getCustomer().getAddress();
             String city = quote.getCustomer() == null ? null : quote.getCustomer().getCity();
             return new PortalPayload(QuoteController.QuoteSummary.from(quote), address, city,
                 invoices.stream().map(InvoiceController.InvoiceSummary::from).toList(),
-                CompanyController.CompanyResponse.from(quote.getTenant()));
+                CompanyController.CompanyResponse.from(quote.getTenant()), options);
         }
     }
 }

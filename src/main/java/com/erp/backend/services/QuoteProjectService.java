@@ -15,6 +15,10 @@ import java.time.LocalDate;
 @Service
 public class QuoteProjectService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.backend.quotes.QuoteOptionService quoteOptions;
+
+
     private final QuoteRepository quoteRepository;
     private final ProjectRepository projectRepository;
 
@@ -42,7 +46,9 @@ public class QuoteProjectService {
         project.setStatus(ProjectStatus.PLANNING);
         project.setStartDate(LocalDate.now());
         project.setEndDate(LocalDate.now().plusDays(90));
-        project.setBudget(quote.getTotalAmount() == null ? BigDecimal.ZERO : quote.getTotalAmount());
+        // The options the customer chose (Lisävalinnat) belong to the job too.
+        BigDecimal chosen = quoteOptions == null ? BigDecimal.ZERO : quoteOptions.chosenWithVat(quote.getId());
+        project.setBudget((quote.getTotalAmount() == null ? BigDecimal.ZERO : quote.getTotalAmount()).add(chosen));
         project.setRealizedCost(BigDecimal.ZERO);
         project.setProgressPercent(BigDecimal.ZERO);
         project.setDescription("Luotu tarjouksesta " + quote.getQuoteNumber());

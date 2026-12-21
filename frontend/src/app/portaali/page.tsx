@@ -14,6 +14,8 @@ type PortalPayload = {
   customerCity: string | null;
   invoices: Invoice[];
   seller: Company;
+  /** Lisävalinnat the customer may tick; amounts with VAT. */
+  options?: { id: number; title: string; description: string | null; amountWithVat: number; selected: boolean }[];
 };
 
 function Portal() {
@@ -23,6 +25,7 @@ function Portal() {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [comment, setComment] = useState("");
+  const [picked, setPicked] = useState<number[]>([]);
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.search).get("t") || "";
@@ -48,6 +51,7 @@ function Portal() {
         decision,
         name,
         comment,
+        options: decision === "ACCEPTED" ? picked : [],
       });
       setData(updated);
     } catch (reason) {
@@ -62,6 +66,9 @@ function Portal() {
   const quote = data.quote;
   const answered = quote.status === "ACCEPTED" || quote.status === "REJECTED";
   const seller = sellerFromCompany(data.seller);
+  const options = data.options ?? [];
+  const chosen = answered ? options.filter((o) => o.selected) : options.filter((o) => picked.includes(o.id));
+  const grandTotal = quote.totalAmount + chosen.reduce((sum, o) => sum + o.amountWithVat, 0);
   return (
     <main className="portal">
       <header className="portal-brand">
@@ -77,8 +84,23 @@ function Portal() {
         <div className="kv"><span>Materiaalit, veroton</span><b>{formatEuro(quote.materialAmount)}</b></div>
         <div className="kv"><span>ALV 25,5 %</span><b>{formatEuro(quote.vat)}</b></div>
         <div className="kv"><span>Yhteensä</span><b>{formatEuro(quote.totalAmount)}</b></div>
+        {options.length > 0 && (
+          <fieldset className="portal-options">
+            <legend>Lisävalinnat</legend>
+            {!answered && <p className="hint">Rastita haluamasi lisävalinnat. Hinnat sisältävät alv:n.</p>}
+            {options.map((o) => (
+              <label key={o.id} className="portal-option">
+                <input type="checkbox" disabled={answered} checked={answered ? o.selected : picked.includes(o.id)}
+                  onChange={(event) => setPicked((list) => event.target.checked ? [...list, o.id] : list.filter((id) => id !== o.id))} />
+                <span><b>{o.title}</b>{o.description && <small>{o.description}</small>}</span>
+                <b className="option-price">+ {formatEuro(o.amountWithVat)}</b>
+              </label>
+            ))}
+            {chosen.length > 0 && <div className="kv"><span>Yhteensä valinnoilla</span><b>{formatEuro(grandTotal)}</b></div>}
+          </fieldset>
+        )}
         <p className="credit-note">{quoteSheet(quote, seller).householdNote}</p>
-        <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(quote, seller))}>Lataa tarjouksen PDF</button>
+        <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet({ ...quote, options }, seller))}>Lataa tarjouksen PDF</button>
         {answered ? (
           <p className="portal-result">{quote.status === "ACCEPTED" ? "Tarjous on hyväksytty" : "Tarjous on hylätty"}{quote.responseName ? ` · ${quote.responseName}` : ""}{quote.responseComment ? ` · ${quote.responseComment}` : ""}</p>
         ) : (

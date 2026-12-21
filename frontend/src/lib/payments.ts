@@ -118,6 +118,8 @@ export type QuoteSheet = {
   vat: number;
   total: number;
   householdNote: string;
+  /** Lisävalinnat: extras the customer may add, with their price with VAT. */
+  options?: { title: string; description: string | null; amountWithVat: number; selected: boolean }[];
 };
 
 export type InvoiceSheet = {
@@ -159,6 +161,7 @@ export function quoteSheet(input: {
   marginPercent: number;
   vat: number;
   totalAmount: number;
+  options?: { title: string; description: string | null; amountWithVat: number; selected: boolean }[];
 }, seller: Seller = DEMO_SELLER): QuoteSheet {
   const margin = money((input.labourAmount + input.materialAmount) * (input.marginPercent / 100));
   const rows: MoneyRow[] = [
@@ -178,6 +181,7 @@ export function quoteSheet(input: {
     rows,
     vat: money(input.vat),
     total: money(input.totalAmount),
+    options: input.options ?? [],
     householdNote: credit.applies
       ? `Kotitalousvähennysarvio ${credit.estimate.toFixed(2)} €. 40 % työn osuudesta sis. alv (${credit.labourGross.toFixed(2)} €) on ${credit.raw.toFixed(2)} €, josta on vähennetty 150 €:n omavastuu. Katto 2 100 € / henkilö / vuosi (2026). Arvio tästä tarjouksesta, ei veropäätös.`
       : "Kotitalousvähennys koskee vain yksityisasiakkaan työn osuutta.",
