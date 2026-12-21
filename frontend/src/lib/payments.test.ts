@@ -115,9 +115,9 @@ function ibanCompact(value: string) {
 }
 
 test("quote sheet carries the optional lines for the PDF", () => {
-  const sheet = quoteSheet({ quoteNumber: "TAR-1", title: "Lämpöpumppu", customerName: "Asiakas", validityDate: "2026-12-31", paymentTerms: "14 pv netto",
-    labourAmount: 100, materialAmount: 200, marginAmount: 0, vat: 75.3, totalAmount: 375.3,
-    options: [{ title: "Seinäteline", description: null, amountWithVat: 225.9, selected: true }] } as Parameters<typeof quoteSheet>[0]);
+  const sheet = quoteSheet({ quoteNumber: "TAR-1", title: "Lämpöpumppu", customerName: "Asiakas", customerType: null, validityDate: "2026-12-31", paymentTerms: "14 pv netto",
+    labourAmount: 100, materialAmount: 200, marginPercent: 0, vat: 75.3, totalAmount: 375.3,
+    options: [{ title: "Seinäteline", description: null, amountWithVat: 225.9, selected: true }] });
   assert.equal(sheet.options?.length, 1);
   assert.equal(sheet.options?.[0].title, "Seinäteline");
 });
