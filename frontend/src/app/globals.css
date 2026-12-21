@@ -1683,3 +1683,23 @@ label.template-card:focus-within { outline: 2px solid var(--brand); outline-offs
 .attention-row:hover { background: var(--surface-2); }
 .attention-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--brand); }
 .attention-row.bad .attention-icon { background: var(--bad-soft); color: var(--bad); }
+
+/* Website request form and customer portal */
+.company-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #fff; }
+.portal h1 { font-size: 24px; margin: 4px 0 8px; }
+.portal-form label { display: grid; gap: 4px; }
+.portal-form .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 560px) { .portal-form .form-row { grid-template-columns: 1fr; } }
+.portal-form label.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.portal-footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 16px; }
+.hub-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hub-list li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.hub-list li span { color: var(--muted); font-size: 14px; }
+.hub-list li a { justify-self: start; margin-top: 6px; }
+.request-page { background: transparent; }
+.link-box h3 { font-size: 15px; margin: 8px 0 4px; }
+.link-code { display: block; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 13px; overflow-wrap: anywhere; }
+.portal-buttons .detail-subhead { display: flex; align-items: center; gap: 6px; }
+.portal-form select, .portal-form input, .portal-form textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; }
+.portal-form textarea { min-height: 96px; }
+.hub-list li a, .portal a.primary-button { text-decoration: none; display: inline-flex; align-items: center; }

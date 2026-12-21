@@ -24,6 +24,7 @@ import { StockView } from "./stock-view";
 import { AgreementSettings } from "./agreement-view";
 import { WorkClock } from "./work-clock";
 import { Attention } from "./attention";
+import { PortalSettings } from "./portal-settings";
 import { BookkeepingCard } from "./bookkeeping-card";
 import { SettingsBack, SettingsHome, SettingsTopicPage, topicsFor } from "./settings-home";
 import { Customers, Invoices, Jobs, Materials, Overview, Schedule, Settings as SettingsView, Tasks } from "./modules";
@@ -291,6 +292,7 @@ function App() {
                   <WorkSettings only={openTopic.part} canEdit={isOwner(session.role)} />
                 )}
                 {openTopic.part === "agreement" && <AgreementSettings canEdit={isOwner(session.role)} />}
+                {openTopic.part === "portal" && <PortalSettings canEdit={isOwner(session.role)} />}
                 {openTopic.part === "bookkeeping" && <BookkeepingCard canInvite={canManageUsers} onInvite={() => { setSettingsPart(null); setSection("Käyttäjät"); }} />}
                 {openTopic.part === "privacy" && <PrivacyCard isOwner={session.role === "OWNER"} companyName={session.company ?? ""} />}
               </SettingsTopicPage>

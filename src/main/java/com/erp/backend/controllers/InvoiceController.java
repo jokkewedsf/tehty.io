@@ -147,7 +147,7 @@ public class InvoiceController {
                                  String extraText, java.time.Instant remindedAt, BigDecimal paidAmount, LocalDate paidOn,
                                  String language, String delivery, String customerEmail, String einvoiceAddress, String einvoiceOperator,
                                  java.time.Instant sentAt, String sentVia, boolean unitPricesWithVat) {
-        static InvoiceSummary from(Invoice invoice) {
+        public static InvoiceSummary from(Invoice invoice) {
             String status = displayedStatus(invoice);
             return new InvoiceSummary(invoice.getId(), invoice.getNumber(), invoice.getReferenceNumber(), status,
                 invoice.getIssueDate(), invoice.getDueDate(), invoice.getPaymentTerms(),
