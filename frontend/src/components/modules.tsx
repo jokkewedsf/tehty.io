@@ -31,6 +31,7 @@ import { SurveyCard } from "./survey-card";
 import { CustomerFields, customerBody } from "./customer-form";
 import { CustomerContactsEditor } from "./customer-contacts";
 import { JobEditFields, jobBody } from "./job-form";
+import { CustomerPortalButtons } from "./portal-settings";
 import { InvoiceDraftEditor, NewInvoiceDialog } from "./invoice-editor";
 import type { CompanySettings } from "@/lib/company-settings";
 import { JobReportPanel } from "./job-report";
@@ -256,6 +257,7 @@ function CustomerDetail({ customer, onEdit }: { customer: Customer; onEdit: () =
       {customer.purchaseMarginPercent != null && <div className="kv"><span>Ostolaskujen kate</span><b>{String(customer.purchaseMarginPercent).replace(".", ",")} % {b?.marginMethod === "MARGIN" ? "myyntihinnasta" : "lisä ostohintaan"}</b></div>}
       {(b?.accountingId || b?.organisationId) && <div className="kv"><span>Tunnisteet</span><b>{[b?.accountingId && `kirjanpito ${b.accountingId}`, b?.organisationId && `organisaatio ${b.organisationId}`].filter(Boolean).join(" · ")}</b></div>}
       {customer.notes && <div className="kv"><span>Muistiinpanot</span><b>{customer.notes}</b></div>}
+      <CustomerPortalButtons customerId={customer.id} hasEmail={Boolean(customer.email || b?.invoiceEmail)} />
       <button className="ghost-button" type="button" onClick={onEdit}>Muokkaa</button>
     </>
   );

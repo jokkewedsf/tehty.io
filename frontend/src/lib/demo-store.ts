@@ -629,6 +629,9 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
   const record = (body ?? {}) as Record<string, unknown>;
 
   if (path.startsWith("/clock")) return clockRequest(db, method, path, record);
+  if (path === "/request-form" || path === "/request-form/new-key" || /^\/portal\/(form|customer)\//.test(path) || /^\/customers\/\d+\/portal-link$/.test(path)) {
+    return portalDemo(db, method, path, record);
+  }
 
   const boards = boardRequest(db, method, path, body, () => nextId(db), (message, status) => { throw new DemoError(message, status); });
   if (boards.handled) return boards.result;
@@ -2268,6 +2271,105 @@ function clockRequest(db: DemoDb, method: string, path: string, record: Record<s
     }
     delete holder.clocks[me];
     return { timesheetId: saved?.id ?? null, hours: saved?.totalHours ?? 0, claims, clock: view(undefined) };
+  }
+  throw new DemoError("Tuntematon toiminto", 404);
+}
+
+// ---- Website request form and customer portal in the demo (as the server's CustomerPortal) ----
+
+type DemoPortal = { key: string; enabled: boolean; intro: string | null; services: string[]; thanks: string | null; links: Record<string, number> };
+
+function portalDemo(db: DemoDb, method: string, path: string, record: Record<string, unknown>): unknown {
+  const holder = db as DemoDb & { portal?: DemoPortal };
+  holder.portal ??= { key: "demolomake", enabled: true, intro: "Kerro, mitä tarvitset. Palaamme asiaan arkipäivän aikana.",
+    services: ["Ilmalämpöpumpun asennus", "Huolto tai korjaus", "Sähkötyöt", "Muu asia"], thanks: "Kiitos yhteydenotosta! Soitamme arkipäivän aikana.", links: {} };
+  const portal = holder.portal;
+  const base = typeof window === "undefined" ? "" : `${window.location.origin}${window.location.pathname.replace(/\/[^/]*$/, "")}`;
+  const settings = () => ({ enabled: portal.enabled, formKey: portal.key, intro: portal.intro, services: portal.services, thanks: portal.thanks,
+    formUrl: `${base}/pyynto/?f=${portal.key}`, portalUrl: `${base}/asiakas/?f=${portal.key}` });
+  const company = companyOf(db);
+  const newRequest = (customer: Customer, service: string | null, description: string, preferred: string | null, source: string) => {
+    let text = description;
+    if (preferred) text += `\n\nToivottu ajankohta: ${new Date(`${preferred}T00:00:00`).toLocaleDateString("fi-FI")}`;
+    const quote = route(db, "POST", "/quotes/requests", { title: service || (description.length > 60 ? `${description.slice(0, 57)}…` : description),
+      customerId: customer.id, description: text, source, followUpDate: addDays(todayIso(), 1) }, new URLSearchParams()) as Quote;
+    return quote;
+  };
+  if (path === "/request-form") {
+    if (method === "PUT") {
+      if (demoSession().role !== "OWNER") throw new DemoError("Lomakkeen asetuksia muuttaa yrityksen omistaja.", 403);
+      portal.enabled = Boolean(record.enabled);
+      portal.intro = optional(record.intro);
+      portal.thanks = optional(record.thanks);
+      portal.services = Array.isArray(record.services) ? [...new Set((record.services as string[]).map((v) => String(v).trim()).filter(Boolean))].slice(0, 30) : portal.services;
+    }
+    return settings();
+  }
+  if (path === "/request-form/new-key") {
+    portal.key = `demo${Math.random().toString(36).slice(2, 10)}`;
+    return settings();
+  }
+  const linkMatch = path.match(/^\/customers\/(\d+)\/portal-link$/);
+  if (linkMatch) {
+    const customer = must(db.customers.find((c) => c.id === Number(linkMatch[1])), "Asiakasta ei löydy");
+    const token = `demo-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+    portal.links[token] = customer.id;
+    const to = customer.billing?.invoiceEmail || customer.email || "";
+    if (record.send && !to) throw new DemoError("Asiakkaalla ei ole sähköpostiosoitetta.");
+    return { url: `${base}/asiakas/?t=${token}`, sent: Boolean(record.send), to: record.send ? to : "" };
+  }
+  const formMatch = path.match(/^\/portal\/form\/([^/]+)$/);
+  if (formMatch) {
+    if (!portal.enabled || formMatch[1] !== portal.key) throw new DemoError("Lomake ei ole käytössä.", 404);
+    if (method === "GET") return { companyName: company.name, logoDataUrl: company.logoDataUrl ?? null, phone: company.phone, email: company.email,
+      intro: portal.intro, services: portal.services, thanks: portal.thanks };
+    if (optional(record.website)) return { ok: true, message: portal.thanks ?? "Kiitos!" };
+    const name = optional(record.name);
+    const email = optional(record.email);
+    const phone = optional(record.phone);
+    const description = optional(record.description);
+    if (!name) throw new DemoError("Kirjoita nimesi.");
+    if (!email && !phone) throw new DemoError("Anna sähköposti tai puhelinnumero, jotta voimme vastata.");
+    if (!description) throw new DemoError("Kerro lyhyesti, mitä tarvitset.");
+    let customer = email ? db.customers.find((c) => c.email?.toLowerCase() === email.toLowerCase()) : undefined;
+    if (!customer) {
+      customer = { id: nextId(db), name, type: "PRIVATE", status: "ACTIVE", email, phone, city: optional(record.city), address: optional(record.address),
+        businessId: null, postalCode: optional(record.postalCode) };
+      db.customers.unshift(customer);
+    }
+    newRequest(customer, optional(record.service), description, optional(record.preferredDate), "Kotisivun lomake");
+    return { ok: true, message: portal.thanks ?? "Kiitos yhteydenotosta! Palaamme asiaan pian." };
+  }
+  if (path === "/portal/customer/login") {
+    return { ok: true, message: "Jos osoite löytyy asiakasrekisteristä, lähetimme siihen kirjautumislinkin. (Demo: sähköpostia ei lähetetä – avaa portaali asiakaskortin Kopioi linkki -napilla.)" };
+  }
+  const hubMatch = path.match(/^\/portal\/customer\/([^/]+)(\/request)?$/);
+  if (hubMatch) {
+    const customerId = portal.links[hubMatch[1]];
+    const customer = customerId ? db.customers.find((c) => c.id === customerId) : undefined;
+    if (!customer) throw new DemoError("Linkki ei ole voimassa. Pyydä uusi kirjautumislinkki.", 404);
+    if (hubMatch[2]) {
+      const description = optional(record.description);
+      if (!description) throw new DemoError("Kerro lyhyesti, mitä tarvitset.");
+      newRequest(customer, optional(record.service), description, optional(record.preferredDate), "Asiakasportaali");
+      return { ok: true, message: "Kiitos! Pyyntösi on vastaanotettu. Otamme yhteyttä pian." };
+    }
+    const now = new Date();
+    return {
+      company, customerName: customer.name,
+      address: customer.address && customer.city && customer.address.includes(customer.city) ? customer.address
+        : [customer.address, [customer.postalCode, customer.city].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+      quotes: db.quotes.filter((q) => q.customerId === customer.id && q.status !== "DRAFT" && q.status !== "ARCHIVED")
+        .map((q) => ({ number: q.quoteNumber, title: q.title, status: q.status, total: q.status === "REQUEST" ? null : q.totalAmount, validUntil: q.validityDate,
+          shareToken: q.status === "SENT" ? q.shareToken : null })),
+      visits: db.projects.filter((p) => p.customerId === customer.id && p.scheduledStart && new Date(p.scheduledStart).getTime() > now.getTime() - 12 * 3600000)
+        .sort((a, b) => (a.scheduledStart ?? "").localeCompare(b.scheduledStart ?? ""))
+        .map((p) => ({ code: p.code, name: p.name, start: p.scheduledStart, end: p.scheduledEnd, address: p.siteAddress, status: p.visitStatus ?? "SCHEDULED" })),
+      jobs: db.projects.filter((p) => p.customerId === customer.id && p.status !== "CANCELLED" && p.status !== "LEAD")
+        .map((p) => ({ code: p.code, name: p.name, status: p.status, startDate: p.startDate, endDate: p.endDate })),
+      invoices: db.invoices.filter((i) => i.customerId === customer.id && i.status !== "DRAFT").map((i) => displayInvoice(i)),
+      services: portal.services,
+    };
   }
   throw new DemoError("Tuntematon toiminto", 404);
 }
