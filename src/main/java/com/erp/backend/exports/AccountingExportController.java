@@ -44,7 +44,20 @@ public class AccountingExportController {
     }
 
     record Row(String kind, LocalDate date, String number, String party, String businessId, LocalDate dueDate,
-               BigDecimal net, BigDecimal vat, BigDecimal total, String status, LocalDate paidOn, String reference) {
+               BigDecimal net, BigDecimal vat, BigDecimal total, String status, LocalDate paidOn, String reference, String job, String codes) {
+    }
+
+    /** A purchase invoice's job: the job its (first) allocation is booked to. */
+    private static String[] purchaseJob(com.erp.backend.entities.PurchaseInvoice p) {
+        return jobOf(p.getAllocations().stream().map(com.erp.backend.entities.PurchaseAllocation::getProject)
+            .filter(java.util.Objects::nonNull).findFirst().orElse(null));
+    }
+
+    /** The job's number and its tracking codes ("Kustannuspaikka 120, Hanke H-7"), for the bookkeeper's dimensions. */
+    private static String[] jobOf(com.erp.backend.entities.Project p) {
+        if (p == null) return new String[] {"", ""};
+        String codes = String.join(", ", com.erp.backend.jobs.ProjectDetails.codes(p).stream().map((c) -> c.name() + " " + c.value()).toList());
+        return new String[] {p.getCode(), codes};
     }
 
     @GetMapping("/api/exports/accounting.csv")
@@ -57,21 +70,22 @@ public class AccountingExportController {
             if (i.getStatus() == InvoiceStatus.DRAFT || i.getIssueDate() == null || i.getIssueDate().isBefore(from) || i.getIssueDate().isAfter(to)) continue;
             rows.add(new Row("MYYNTI", i.getIssueDate(), i.getNumber(), i.getCustomer() == null ? "" : i.getCustomer().getName(),
                 i.getCustomer() == null ? null : i.getCustomer().getBusinessId(), i.getDueDate(), i.getSubtotal(), i.getVat(), i.getTotal(),
-                i.getStatus().name(), i.getPaidOn(), i.getReferenceNumber()));
+                i.getStatus().name(), i.getPaidOn(), i.getReferenceNumber(), jobOf(i.getProject())[0], jobOf(i.getProject())[1]));
         }
         for (var p : purchases.findByTenant(tenantId)) {
             if (p.getInvoiceDate() == null || p.getInvoiceDate().isBefore(from) || p.getInvoiceDate().isAfter(to)) continue;
             rows.add(new Row("OSTO", p.getInvoiceDate(), p.getInvoiceNumber(), p.getSupplierName(), p.getSupplierBusinessId(), p.getDueDate(),
                 p.getNetAmount(), p.isReverseCharge() ? BigDecimal.ZERO : p.getVatAmount(), p.total(),
-                p.getPaymentStatus() == null ? "OPEN" : p.getPaymentStatus(), p.getPaidOn(), p.getPaymentReference()));
+                p.getPaymentStatus() == null ? "OPEN" : p.getPaymentStatus(), p.getPaidOn(), p.getPaymentReference(),
+                purchaseJob(p)[0], purchaseJob(p)[1]));
         }
         rows.sort(Comparator.comparing(Row::date).thenComparing(Row::kind).thenComparing((r) -> r.number() == null ? "" : r.number()));
         StringBuilder csv = new StringBuilder("﻿");
-        csv.append("Laji;Päivä;Numero;Asiakas tai toimittaja;Y-tunnus;Eräpäivä;Veroton;ALV;Yhteensä;Tila;Maksettu;Viite\r\n");
+        csv.append("Laji;Päivä;Numero;Asiakas tai toimittaja;Y-tunnus;Eräpäivä;Veroton;ALV;Yhteensä;Tila;Maksettu;Viite;Työ;Seurantakoodit\r\n");
         for (Row r : rows) {
             csv.append(String.join(";", r.kind(), r.date().format(FI), cell(r.number()), cell(r.party()), cell(r.businessId()),
                 r.dueDate() == null ? "" : r.dueDate().format(FI), euro(r.net()), euro(r.vat()), euro(r.total()), r.status(),
-                r.paidOn() == null ? "" : r.paidOn().format(FI), cell(r.reference()))).append("\r\n");
+                r.paidOn() == null ? "" : r.paidOn().format(FI), cell(r.reference()), cell(r.job()), cell(r.codes()))).append("\r\n");
         }
         String name = "kirjanpitoaineisto-" + from + "-" + to + ".csv";
         return ResponseEntity.ok()

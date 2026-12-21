@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test src/lib/payments.test.ts src/lib/schedule.test.ts src/lib/budget.test.ts src/lib/roles.test.ts src/lib/offline-queue.test.ts src/lib/navigation.test.ts src/lib/builtin-forms.test.ts src/lib/periods.test.ts src/lib/sepa.test.ts src/lib/invoice-language.test.ts src/lib/calendar-views.test.ts src/lib/tes.test.ts"
+    "test": "tsx --test src/lib/payments.test.ts src/lib/schedule.test.ts src/lib/budget.test.ts src/lib/roles.test.ts src/lib/offline-queue.test.ts src/lib/navigation.test.ts src/lib/builtin-forms.test.ts src/lib/periods.test.ts src/lib/sepa.test.ts src/lib/invoice-language.test.ts src/lib/calendar-views.test.ts src/lib/tes.test.ts src/lib/clock.test.ts"
   },
   "dependencies": {
     "@capacitor/app": "^7.1.2",

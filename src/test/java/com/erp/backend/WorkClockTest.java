@@ -86,6 +86,56 @@ class WorkClockTest {
         assertThat(claims.toString()).contains("\"kind\":\"KM\"", "\"kind\":\"MEAL\"", "Varasto – Oskarintie – Varasto");
     }
 
+    @Autowired private com.erp.backend.clock.ClockReminder reminder;
+
+    @Test
+    void offlineTimesBillableKilometresAndReminder() throws Exception {
+        String owner = signUp();
+        long type = json(call(HttpMethod.GET, "/api/v1/worktypes", null, owner)).get(0).get("id").asLong();
+        long job = json(call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Offline", "clientName", "X"), owner)).get("id").asLong();
+        // A start queued on a phone without a connection keeps the phone's time; a time in the future is refused.
+        call(HttpMethod.POST, "/api/v1/clock/start", Map.of("projectId", job, "workTypeId", type, "at", Instant.now().plusSeconds(3600).toString()), owner)
+            .andExpect(status().isBadRequest());
+        Instant started = ZonedDateTime.now(ZoneId.of("Europe/Helsinki")).toLocalDate().atStartOfDay(ZoneId.of("Europe/Helsinki")).toInstant()
+            .plusSeconds(60).isAfter(Instant.now().minusSeconds(3 * 3600)) ? Instant.now().minusSeconds(60) : Instant.now().minusSeconds(3 * 3600);
+        JsonNode running = json(call(HttpMethod.POST, "/api/v1/clock/start", Map.of("projectId", job, "workTypeId", type, "at", started.toString()), owner)
+            .andExpect(status().isOk()));
+        assertThat(Instant.parse(running.get("startedAt").asText())).isEqualTo(started.truncatedTo(ChronoUnit.SECONDS));
+
+        // The reminder goes to clocks running over ten hours, once.
+        TenantScope.asSystem(() -> {
+            var row = clocks.findAll().stream().filter((r) -> r.getProjectId().equals(job)).findFirst().orElseThrow();
+            row.setStartedAt(Instant.now().minusSeconds(11 * 3600));
+            return clocks.save(row);
+        });
+        reminder.remindForgotten();
+        assertThat(TenantScope.asSystem(() -> clocks.findAll().stream().filter((r) -> r.getProjectId().equals(job)).findFirst().orElseThrow().getRemindedAt())).isNotNull();
+        moveStart(owner, 120, 0);
+
+        // Kilometres billed to the customer become an approved extra-work row (km × price).
+        call(HttpMethod.POST, "/api/v1/clock/stop", Map.of("description", "Huolto", "extras",
+            List.of(Map.of("kind", "KM", "quantity", 30, "route", "A – B", "billable", true, "billPrice", 50))), owner).andExpect(status().isBadRequest());
+        call(HttpMethod.POST, "/api/v1/clock/stop", Map.of("description", "Huolto", "extras",
+            List.of(Map.of("kind", "KM", "quantity", 30, "route", "A – B", "billable", true, "billPrice", 0.8))), owner).andExpect(status().isOk());
+        JsonNode extras = json(call(HttpMethod.GET, "/api/v1/projects/" + job + "/extra-works", null, owner));
+        assertThat(extras.toString()).contains("Kilometrit 30 km", "\"status\":\"APPROVED\"");
+        assertThat(extras.get(0).get("amount").decimalValue()).isEqualByComparingTo("24");
+    }
+
+    @Test
+    void contractValueIsTheFixedPriceAndExportCarriesTrackingCodes() throws Exception {
+        String owner = signUp();
+        long job = json(call(HttpMethod.POST, "/api/v1/projects", Map.of("name", "Urakka", "clientName", "X",
+            "details", Map.of("contractValue", 15000, "trackingCodes", List.of(Map.of("name", "Kustannuspaikka", "value", "120")))), owner)).get("id").asLong();
+        call(HttpMethod.PUT, "/api/v1/projects/" + job + "/billing", Map.of("mode", "FIXED_PRICE"), owner).andExpect(status().isOk());
+        JsonNode economy = json(call(HttpMethod.GET, "/api/v1/projects/" + job + "/economy", null, owner).andExpect(status().isOk()));
+        assertThat(economy.get("value").decimalValue()).isEqualByComparingTo("15000");
+        String today = java.time.LocalDate.now().toString();
+        String csv = new String(call(HttpMethod.GET, "/api/v1/exports/accounting.csv?from=" + today + "&to=" + today, null, owner)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+        assertThat(csv).contains("Viite;Työ;Seurantakoodit");
+    }
+
     /** Moves the running clock's start (and a running pause) back, as if that much time had passed. */
     private void moveStart(String token, int minutesAgo, int pausedMinutesAgo) throws Exception {
         JsonNode me = json(call(HttpMethod.GET, "/api/v1/clock", null, token));
