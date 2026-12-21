@@ -39,6 +39,8 @@ public class PortalService {
         if (quote.getStatus() == QuoteStatus.DRAFT) {
             quote.setStatus(QuoteStatus.SENT);
         }
+        // Follow-ups count from when the quote first went to the customer.
+        if (quote.getSentAt() == null) quote.setSentAt(LocalDateTime.now());
         return quoteRepository.save(quote);
     }
 

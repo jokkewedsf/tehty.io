@@ -100,7 +100,10 @@ public class CompanySettingsService {
             a.nightEnd() == null ? da.nightEnd() : a.nightEnd(), or(a.nightEuro(), BigDecimal.ZERO), or(a.saturdayEuro(), BigDecimal.ZERO),
             or(a.sundayPercent(), da.sundayPercent()), or(a.holidayDays(), da.holidayDays()), or(a.holidayDaysLong(), da.holidayDaysLong()),
             or(a.holidayBonusPercent(), BigDecimal.ZERO), a.payrollCodes() == null ? Map.of() : a.payrollCodes());
-        return new CompanySettings(i, t, c, j, sms, reviews, permissions, p, k, a);
+        var f = s.quoteFollowUp() == null ? d.quoteFollowUp() : s.quoteFollowUp();
+        f = new CompanySettings.QuoteFollowUp(f.enabled(), f.firstDays(), f.secondDays(),
+            f.text() == null || f.text().isBlank() ? CompanySettings.DEFAULT_FOLLOW_UP : f.text());
+        return new CompanySettings(i, t, c, j, sms, reviews, permissions, p, k, a, f);
     }
 
     private static BigDecimal or(BigDecimal value, BigDecimal fallback) {
@@ -180,7 +183,14 @@ public class CompanySettingsService {
         var kinds = new CompanySettings.Kinds(kinds(s.kinds().absences(), CompanySettings.DEFAULT_ABSENCES, "poissaolo"),
             kinds(s.kinds().expenses(), CompanySettings.DEFAULT_EXPENSES, "kulukorvaus"));
         return new CompanySettings(invoicing, timeRules, calendar, jobs, sms, new CompanySettings.Reviews(reviewUrl), s.permissions(),
-            new CompanySettings.Payroll(payroll.payPeriod(), anchor, payroll.flexPeriod()), kinds, agreement(s.agreement()));
+            new CompanySettings.Payroll(payroll.payPeriod(), anchor, payroll.flexPeriod()), kinds, agreement(s.agreement()), followUp(s.quoteFollowUp()));
+    }
+
+    private static CompanySettings.QuoteFollowUp followUp(CompanySettings.QuoteFollowUp f) {
+        if (f.firstDays() < 1 || f.firstDays() > 60) throw bad("Ensimmäinen muistutus 1–60 päivän päästä.");
+        if (f.secondDays() != 0 && (f.secondDays() <= f.firstDays() || f.secondDays() > 90)) throw bad("Toinen muistutus ensimmäisen jälkeen, enintään 90 päivän päästä (0 = ei toista).");
+        if (f.text().length() > 2000) throw bad("Muistutusteksti on liian pitkä.");
+        return new CompanySettings.QuoteFollowUp(f.enabled(), f.firstDays(), f.secondDays(), f.text().strip());
     }
 
     static final Set<String> AGREEMENTS = Set.of("NONE", "LAW", "CONSTRUCTION", "BUILDING_SERVICES", "ELECTRICAL", "PROPERTY_SERVICES", "TECHNOLOGY", "CUSTOM");

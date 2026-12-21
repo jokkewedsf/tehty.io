@@ -9,7 +9,8 @@ import java.util.Map;
  * that never opens the settings works as before. Stored as JSON (company_settings).
  */
 public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar calendar, Jobs jobs, Sms sms, Reviews reviews,
-                              Permissions permissions, Payroll payroll, Kinds kinds, Agreement agreement) {
+                              Permissions permissions, Payroll payroll, Kinds kinds, Agreement agreement,
+                              QuoteFollowUp quoteFollowUp) {
 
     /** Invoices: a second bank account, website, default late-payment interest and purchase margin, trade names. */
     public record Invoicing(String secondIban, String secondBic, String website, BigDecimal lateInterest, BigDecimal purchaseMarginPercent,
@@ -89,6 +90,16 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
         }
     }
 
+    /**
+     * Tarjousten muistutukset: an e-mail to the customer when a sent quote has had no answer after
+     * {@code firstDays} days, and a second after {@code secondDays} (0 = none), with the quote link.
+     */
+    public record QuoteFollowUp(boolean enabled, int firstDays, int secondDays, String text) {
+    }
+
+    public static final String DEFAULT_FOLLOW_UP = "Hei! Lähetimme teille tarjouksen. Ehditkö jo katsoa sen? Voit hyväksyä tarjouksen alla olevasta linkistä, "
+        + "tai vastata tähän viestiin, jos haluat muuttaa jotain.";
+
     public static final List<String> SUPPLEMENTS = List.of("OT1", "OT2", "WEEKLY_OT", "EVENING", "NIGHT", "SATURDAY", "SUNDAY");
 
     /** Not in use; the numbers are the Working Hours Act and Annual Holidays Act, ready when a template is picked. */
@@ -122,6 +133,7 @@ public record CompanySettings(Invoicing invoicing, TimeRules time, Calendar cale
             new Permissions(true, true, true),
             new Payroll("MONTH", null, "MONTH"),
             new Kinds(DEFAULT_ABSENCES, DEFAULT_EXPENSES),
-            defaultAgreement());
+            defaultAgreement(),
+            new QuoteFollowUp(false, 3, 7, DEFAULT_FOLLOW_UP));
     }
 }

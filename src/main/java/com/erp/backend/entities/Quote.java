@@ -115,6 +115,16 @@ public class Quote {
     @Column(name = "decided_at")
     private LocalDateTime decidedAt;
 
+    /** When the quote was first shared with the customer, and the follow-ups sent since (V54). */
+    @Column(name = "sent_at")
+    private LocalDateTime sentAt;
+
+    @Column(name = "follow_ups_sent", nullable = false)
+    private int followUpsSent;
+
+    @Column(name = "last_follow_up_at")
+    private LocalDateTime lastFollowUpAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tenant_id", nullable = false)
     private Tenant tenant;

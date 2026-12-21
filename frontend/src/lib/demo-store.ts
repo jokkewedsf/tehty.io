@@ -410,7 +410,32 @@ function portalView(db: DemoDb, token: string) {
     customerCity: customer?.city ?? null,
     invoices: db.invoices.filter((item) => item.customerId === quote.customerId).map(displayInvoice),
     seller: companyOf(db),
+    options: quoteOptionsOf(db).filter((o) => o.quoteId === quote.id).sort((a, b) => a.position - b.position || a.id - b.id).map(optionView),
   };
+}
+
+/** Lisävalinnat on demo quotes, kept lazily on the demo database. */
+type DemoQuoteOption = { id: number; quoteId: number; title: string; description: string | null; amount: number; selected: boolean; position: number };
+
+function quoteOptionsOf(db: DemoDb): DemoQuoteOption[] {
+  const holder = db as DemoDb & { quoteOptions?: DemoQuoteOption[] };
+  if (!holder.quoteOptions) {
+    // The demo's first open quote gets two options so the feature is visible straight away.
+    const open = db.quotes.find((q) => q.status === "SENT") ?? db.quotes.find((q) => q.status === "DRAFT");
+    holder.quoteOptions = open ? [
+      { id: 990001, quoteId: open.id, title: "Ulkoyksikön seinäteline", description: "Galvanoitu teline ja tärinänvaimentimet", amount: 180, selected: false, position: 0 },
+      { id: 990002, quoteId: open.id, title: "Huoltosopimus 1. vuosi", description: "Vuosihuolto ja suodattimien vaihto", amount: 149, selected: false, position: 1 },
+    ] : [];
+  }
+  return holder.quoteOptions;
+}
+
+function withVat(net: number) {
+  return Math.round(net * 1.255 * 100) / 100;
+}
+
+function optionView(o: DemoQuoteOption) {
+  return { id: o.id, title: o.title, description: o.description, amount: o.amount, amountWithVat: withVat(o.amount), selected: o.selected };
 }
 
 export function demoRequest(method: string, path: string, body?: unknown): unknown {
@@ -777,6 +802,46 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
 
   if (path === "/quotes" && method === "GET") return db.quotes;
 
+  const optionsMatch = path.match(/^\/quotes\/(\d+)\/options(?:\/(\d+))?$/);
+  if (optionsMatch) {
+    // Lisävalinnat: same rules as the backend's QuoteOptions (fixed once the customer has answered).
+    const quote = must(db.quotes.find((item) => item.id === Number(optionsMatch[1])), "Tarjousta ei löydy");
+    const all = quoteOptionsOf(db);
+    const list = () => all.filter((o) => o.quoteId === quote.id).sort((a, b) => a.position - b.position || a.id - b.id);
+    if (method === "GET") return list().map(optionView);
+    if (quote.respondedAt || quote.status === "ACCEPTED" || quote.status === "REJECTED") throw new DemoError("Asiakas on jo vastannut tarjoukseen, joten lisävalintoja ei voi muuttaa", 409);
+    const validate = () => {
+      const title = text(record.title, "");
+      if (!title) throw new DemoError("Kirjoita lisävalinnan nimi");
+      const amount = Number(record.amount);
+      if (!Number.isFinite(amount) || amount < 0) throw new DemoError("Hinnan on oltava 0 tai enemmän");
+      return { title: title.slice(0, 160), description: optional(record.description), amount: money(amount) };
+    };
+    if (!optionsMatch[2] && method === "POST") {
+      if (list().length >= 20) throw new DemoError("Tarjouksessa voi olla enintään 20 lisävalintaa");
+      const created = { id: nextId(db), quoteId: quote.id, selected: false, position: list().length, ...validate() };
+      all.push(created);
+      return optionView(created);
+    }
+    const option = must(list().find((o) => o.id === Number(optionsMatch[2])), "Lisävalintaa ei löydy");
+    if (method === "PUT") return optionView(Object.assign(option, validate()));
+    if (method === "DELETE") {
+      (db as DemoDb & { quoteOptions: DemoQuoteOption[] }).quoteOptions = all.filter((o) => o.id !== option.id);
+      return undefined;
+    }
+  }
+
+  const followUp = path.match(/^\/quotes\/(\d+)\/follow-up$/);
+  if (followUp && method === "POST") {
+    const quote = must(db.quotes.find((item) => item.id === Number(followUp[1])), "Tarjousta ei löydy");
+    if (quote.status !== "SENT" || !quote.shareToken) throw new DemoError("Muistutuksen voi lähettää vain lähetetystä tarjouksesta, johon ei ole vastattu", 409);
+    const customer = db.customers.find((item) => item.id === quote.customerId);
+    if (!customer?.email) throw new DemoError("Asiakkaalla ei ole sähköpostiosoitetta");
+    quote.followUpsSent = (quote.followUpsSent ?? 0) + 1;
+    quote.lastFollowUpAt = new Date().toISOString();
+    return quote;
+  }
+
   const portal = path.match(/^\/portal\/([^/]+)$/);
   if (portal && method === "GET") return portalView(db, decodeURIComponent(portal[1]));
   const portalReply = path.match(/^\/portal\/([^/]+)\/respond$/);
@@ -790,6 +855,10 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     quote.responseName = text(record.name, "");
     quote.responseComment = optional(record.comment);
     quote.respondedAt = new Date().toISOString();
+    if (decision === "ACCEPTED") {
+      const ids = Array.isArray(record.options) ? (record.options as unknown[]).map(Number) : [];
+      for (const option of quoteOptionsOf(db)) if (option.quoteId === quote.id) option.selected = ids.includes(option.id);
+    }
     return portalView(db, quote.shareToken || "");
   }
 
@@ -798,6 +867,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
     const quote = must(db.quotes.find((item) => item.id === Number(share[1])), "Tarjousta ei löydy");
     if (!quote.shareToken) quote.shareToken = `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     if (quote.status === "DRAFT") quote.status = "SENT";
+    if (!quote.sentAt) quote.sentAt = new Date().toISOString();
     return quote;
   }
 
@@ -963,7 +1033,7 @@ function route(db: DemoDb, method: string, path: string, body: unknown, query: U
         clientName: quote.customerName ?? "Asiakas",
         customerId: quote.customerId,
         status: "PLANNING",
-        budget: quote.totalAmount,
+        budget: money(quote.totalAmount + quoteOptionsOf(db).filter((o) => o.quoteId === quote.id && o.selected).reduce((sum, o) => sum + withVat(o.amount), 0)),
         progressPercent: 0,
         siteAddress: null,
         description: `Luotu tarjouksesta ${quote.quoteNumber}`,

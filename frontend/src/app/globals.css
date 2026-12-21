@@ -1703,3 +1703,18 @@ label.template-card:focus-within { outline: 2px solid var(--brand); outline-offs
 .portal-form select, .portal-form input, .portal-form textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; }
 .portal-form textarea { min-height: 96px; }
 .hub-list li a, .portal a.primary-button { text-decoration: none; display: inline-flex; align-items: center; }
+/* Lisävalinnat and follow-ups */
+.quote-options { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.quote-options h3 { margin: 0; font-size: 15px; }
+.option-list li { gap: 8px; }
+.option-list li > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.option-list small { color: var(--muted); }
+.option-list li.chosen { background: var(--good-soft); }
+.option-price { white-space: nowrap; font-weight: 600; }
+.follow-up-line { display: grid; gap: 6px; margin: 8px 0; justify-items: start; }
+.portal-options { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin: 12px 0; display: grid; gap: 8px; }
+.portal-options legend { font-weight: 700; padding: 0 4px; }
+.portal-option { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.portal-option input { width: 22px; height: 22px; flex: 0 0 22px; }
+.portal-option > span { display: grid; flex: 1; }
+.portal-option small { color: var(--muted); }

@@ -122,7 +122,8 @@ public class QuoteController {
                                LocalDate validityDate, String paymentTerms, Long convertedProjectId,
                                String shareToken, String responseName, String responseComment, LocalDateTime respondedAt,
                                Long ownerId, String ownerName, LocalDate followUpDate, String source, String requestDescription,
-                               String lostReason, LocalDateTime decidedAt, LocalDateTime createdAt) {
+                               String lostReason, LocalDateTime decidedAt, LocalDateTime createdAt,
+                               LocalDateTime sentAt, int followUpsSent, LocalDateTime lastFollowUpAt) {
         public static QuoteSummary from(Quote quote) {
             return new QuoteSummary(quote.getId(), quote.getQuoteNumber(), quote.getTitle(),
                 quote.getStatus() == null ? null : quote.getStatus().name(),
@@ -138,7 +139,7 @@ public class QuoteController {
                 quote.getOwner() == null ? null : quote.getOwner().getId(),
                 quote.getOwner() == null ? null : (quote.getOwner().getFirstName() + " " + quote.getOwner().getLastName()).trim(),
                 quote.getFollowUpDate(), quote.getSource(), quote.getRequestDescription(), quote.getLostReason(), quote.getDecidedAt(),
-                quote.getCreatedAt());
+                quote.getCreatedAt(), quote.getSentAt(), quote.getFollowUpsSent(), quote.getLastFollowUpAt());
         }
     }
 }

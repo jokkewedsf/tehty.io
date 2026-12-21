@@ -18,7 +18,14 @@ export type CompanySettings = {
   kinds: { absences: Kind[]; expenses: Kind[] };
   /** Työehtosopimus: rules for supplements and holiday accrual; template NONE when not in use. */
   agreement: Agreement;
+  /** Tarjousten muistutukset: e-mails to the customer when a sent quote has no answer. */
+  quoteFollowUp: QuoteFollowUp;
 };
+
+export type QuoteFollowUp = { enabled: boolean; firstDays: number; secondDays: number; text: string };
+
+export const DEFAULT_FOLLOW_UP = "Hei! Lähetimme teille tarjouksen. Ehditkö jo katsoa sen? Voit hyväksyä tarjouksen alla olevasta linkistä, "
+  + "tai vastata tähän viestiin, jos haluat muuttaa jotain.";
 
 export type Kind = { code: string; label: string; payrollCode: string | null; enabled: boolean };
 
@@ -56,5 +63,6 @@ export function defaultSettings(): CompanySettings {
     payroll: { payPeriod: "MONTH", payPeriodStart: null, flexPeriod: "MONTH" },
     kinds: { absences: DEFAULT_ABSENCE_KINDS, expenses: DEFAULT_EXPENSE_KINDS },
     agreement: defaultAgreement(),
+    quoteFollowUp: { enabled: false, firstDays: 3, secondDays: 7, text: DEFAULT_FOLLOW_UP },
   };
 }

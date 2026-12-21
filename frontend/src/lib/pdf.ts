@@ -126,7 +126,21 @@ export async function downloadQuotePdf(sheet: QuoteSheet) {
   pdf.text(sheet.title, 120, 46);
   pdf.text(`Voimassa ${sheet.validityDate}`, 120, 52);
   pdf.text(sheet.paymentTerms, 120, 57);
-  const y = rows(pdf, 78, sheet.rows, sheet.vat, sheet.total);
+  let y = rows(pdf, 78, sheet.rows, sheet.vat, sheet.total);
+  if (sheet.options && sheet.options.length > 0) {
+    // Lisävalinnat: not in the total above; the customer may add them.
+    pdf.setFont("Kentta", "bold");
+    pdf.setFontSize(10);
+    pdf.text("Lisävalinnat (valittavissa, eivät sisälly yllä olevaan summaan)", 16, y + 6);
+    pdf.setFont("Kentta", "normal");
+    pdf.setFontSize(9);
+    y += 12;
+    for (const option of sheet.options) {
+      pdf.text(`${option.selected ? "[x] " : ""}${option.title}${option.description ? ` – ${option.description}` : ""}`.slice(0, 110), 16, y);
+      pdf.text(`${option.amountWithVat.toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € sis. alv`, 194, y, { align: "right" });
+      y += 6;
+    }
+  }
   pdf.setFont("Kentta", "normal");
   pdf.setFontSize(8);
   const note = pdf.splitTextToSize(sheet.householdNote, 178);

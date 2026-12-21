@@ -9,6 +9,7 @@ import { quoteSheet, sellerFromCompany } from "@/lib/payments";
 import { portalHref } from "@/lib/portal-link";
 import { useData } from "@/lib/use-data";
 import type { Company, Customer, Project, Quote } from "@/lib/types";
+import { QuoteFollowUpLine, QuoteOptionsCard, type QuoteOption } from "./quote-options";
 import { Editor, Field, StateMessage, StatusBadge } from "./ui";
 import { AiButton, useAi } from "./ai";
 import { QuoteRequestDialog, type QuotePrefill } from "./ai-features";
@@ -247,6 +248,8 @@ function QuoteDetail({ quote, people, company, onPrice, onChanged }: { quote: Qu
       {quote.requestDescription && <p className="pre request-text">{quote.requestDescription}</p>}
       {!request_ && <div className="kv"><span>Arvo alv 0 %</span><b>{formatEuro(quote.subtotal)}</b></div>}
       {!request_ && <div className="kv"><span>Yhteensä</span><b>{formatEuro(quote.totalAmount)}</b></div>}
+      <QuoteOptionsCard key={`o-${quote.id}-${quote.status}`} quote={quote} onChanged={onChanged} />
+      <QuoteFollowUpLine quote={quote} onChanged={onChanged} />
       {quote.lostReason && <p className="hint">Häviön syy: {quote.lostReason}</p>}
       {quote.responseName && <p className="hint">Asiakas vastasi: {quote.responseName}{quote.responseComment ? ` · ${quote.responseComment}` : ""}</p>}
 
@@ -265,7 +268,7 @@ function QuoteDetail({ quote, people, company, onPrice, onChanged }: { quote: Qu
       <div className="hub-actions">
         {request_ && <button className="primary-button" type="button" disabled={busy} onClick={onPrice}>Hinnoittele</button>}
         {quote.status === "DRAFT" && <button className="primary-button" type="button" disabled={busy} onClick={() => void share(false)}><Send size={15} aria-hidden="true" /> Lähetä asiakkaalle</button>}
-        {!request_ && company && <button className="ghost-button" type="button" onClick={() => void downloadQuotePdf(quoteSheet(quote, sellerFromCompany(company)))}><FileText size={15} aria-hidden="true" /> PDF</button>}
+        {!request_ && company && <button className="ghost-button" type="button" onClick={() => void request<QuoteOption[]>("GET", `/quotes/${quote.id}/options`).then((options) => downloadQuotePdf(quoteSheet({ ...quote, options }, sellerFromCompany(company))))}><FileText size={15} aria-hidden="true" /> PDF</button>}
         {(quote.status === "SENT" || quote.status === "DRAFT") && <button className="ghost-button" type="button" disabled={busy} onClick={() => void share(true)}>Asiakkaan näkymä</button>}
         {["DRAFT", "SENT", "REJECTED"].includes(quote.status) && <button className="ghost-button" type="button" disabled={busy} onClick={() => void change({ status: "ACCEPTED" })}><ThumbsUp size={15} aria-hidden="true" /> Voitettu</button>}
         {["REQUEST", "DRAFT", "SENT", "ACCEPTED"].includes(quote.status) && !quote.convertedProjectId && <button className="ghost-button" type="button" disabled={busy} onClick={() => setLosing(true)}><ThumbsDown size={15} aria-hidden="true" /> Hävitty</button>}
